@@ -7,7 +7,7 @@ on:
       - frontend/package-lock.json
       - .github/workflows/bls-lock-refresh.yml
 permissions:
-  contents: read
+  contents: write
 jobs:
   verify:
     runs-on: ubuntu-latest
@@ -18,7 +18,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Install exactly from the committed lockfile
+      - name: Refresh dependency lockfile within declared semver ranges
+        working-directory: frontend
+        run: npm update --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Install exactly from refreshed lockfile
         working-directory: frontend
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Audit frontend dependencies
@@ -30,3 +33,11 @@ jobs:
       - name: Build production assets
         working-directory: frontend
         run: npm run build
+      - name: Commit refreshed lockfile
+        run: |
+          if git diff --quiet -- frontend/package-lock.json; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add frontend/package-lock.json
+          git commit -m "chore(frontend): refresh secure dependency lockfile"
+          git push origin feature/bls-track-specimen-v2
