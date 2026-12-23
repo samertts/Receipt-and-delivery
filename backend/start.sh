@@ -4,6 +4,11 @@ set -eu
 ALEMBIC_CONFIG_PATH="${ALEMBIC_CONFIG:-/app/alembic.ini}"
 RUN_MIGRATIONS="${RUN_MIGRATIONS:-false}"
 
+if [ "$RUN_MIGRATIONS" = "true" ] && [ "${ENVIRONMENT:-development}" = "production" ]; then
+    echo "Production web nodes must not run migrations at startup; use the one-shot migration service." >&2
+    exit 1
+fi
+
 case "$RUN_MIGRATIONS" in
     true)
         echo "Applying database migrations with Alembic..."
