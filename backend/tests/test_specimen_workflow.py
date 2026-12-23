@@ -62,3 +62,24 @@ def test_event_hash_changes_when_event_or_previous_hash_changes():
     assert digest == event_digest(event)
     assert digest != event_digest({"specimen_id": "SP-1", "to_state": "rejected"})
     assert digest != event_digest(event, "previous")
+
+
+
+def test_form_datetime_fields_require_timezone():
+    import pytest
+    from app.domain.specimen_workflow import validate_form_payload
+
+    schema = {
+        "fields": [{
+            "key": "collection_datetime",
+            "label": "وقت الجمع",
+            "type": "datetime",
+            "required": True,
+        }]
+    }
+    with pytest.raises(ValueError, match="المنطقة الزمنية"):
+        validate_form_payload(schema, {"collection_datetime": "2026-12-23T12:30"})
+    validate_form_payload(
+        schema,
+        {"collection_datetime": "2026-12-23T09:30:00+00:00"},
+    )
