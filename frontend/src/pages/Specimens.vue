@@ -90,20 +90,23 @@ function state(x){return ({collected:'مجمعة',ready_for_dispatch:'جاهزة
 function shipmentState(x){return ({dispatched:'مرسلة',partially_received:'استلام جزئي',received:'مستلمة',exception:'استثناء'})[x]||x}
 async function catalogs(){
  const ownerId=auth.user?.id,ownerOrg=auth.user?.organization_id,role=auth.userRole;
+ let catalog;
  try{
   if(!online.value)throw Error('offline');
   const [typeResponse,orgFirst]=await Promise.all([blsApi.specimenTypes(),organizationsApi.list({page:1,limit:100,active_only:true})]);
   const orgRows=orgFirst.data?.items||[];
   const pages=Math.ceil((orgFirst.data?.total||orgRows.length)/100);
   for(let page=2;page<=pages;page++){const next=await organizationsApi.list({page,limit:100,active_only:true});orgRows.push(...(next.data?.items||[]))}
-  const catalog={types:typeResponse.data||[],organizations:orgRows};
-  types.value=catalog.types;orgs.value=catalog.organizations;
-  await cacheBlsCatalogs(catalog,ownerId,ownerOrg,role);
+  catalog={types:typeResponse.data||[],organizations:orgRows};
  }catch(error){
-  const cached=await readBlsCatalogs(ownerId,ownerOrg,role);
-  if(!cached)throw Error('تعذر تحميل دليل أنواع العينات والمؤسسات، ولا توجد نسخة محلية صالحة خلال آخر 24 ساعة');
-  types.value=cached.types||[];orgs.value=cached.organizations||[];
-  notice.value='تعمل حالياً على دليل محلي مشفر محفوظ بتاريخ '+date(cached.cachedAt)+'؛ حدّث الدليل عند عودة الاتصال.';
+  catalog=await readBlsCatalogs(ownerId,ownerOrg,role);
+  if(!catalog)throw Error('تعذر تحميل دليل أنواع العينات والمؤسسات، ولا توجد نسخة محلية صالحة خلال آخر 24 ساعة');
+  notice.value='تعمل حالياً على دليل محلي مشفر محفوظ بتاريخ '+date(catalog.cachedAt)+'؛ حدّث الدليل عند عودة الاتصال.';
+ }
+ types.value=catalog.types||[];orgs.value=catalog.organizations||[];
+ if(online.value&&catalog&&!catalog.cachedAt){
+  try{await cacheBlsCatalogs(catalog,ownerId,ownerOrg,role)}
+  catch{notice.value='تم تحميل الدليل من الخادم، لكن تعذر تحديث النسخة المحلية على هذا الجهاز.'}
  }
 }
 async function loadSamples(){const r=await blsApi.specimens({page:samplePage.value,limit:samplePageSize.value,search:search.value});samples.value=r.data?.items||[];sampleTotal.value=r.data?.total||0}
