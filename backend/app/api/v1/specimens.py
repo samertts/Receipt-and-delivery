@@ -979,25 +979,25 @@ def recover_missing_specimen(
     _require_org_access(db, current_user, payload.found_at_organization_id)
     validate_transition(
         SpecimenStatus.MISSING,
-        SpecimenStatus.RECEIVED,
+        SpecimenStatus.QUARANTINED,
         payload.reason,
     )
     previous_organization_id = specimen.current_organization_id
     specimen.current_organization_id = payload.found_at_organization_id
-    specimen.status = SpecimenStatus.RECEIVED.value
+    specimen.status = SpecimenStatus.QUARANTINED.value
     _append_event(
         db,
         specimen=specimen,
         actor=current_user,
         event_type="specimen_recovered",
         from_state=SpecimenStatus.MISSING.value,
-        to_state=SpecimenStatus.RECEIVED.value,
+        to_state=SpecimenStatus.QUARANTINED.value,
         idempotency_key=payload.idempotency_key,
         occurred_at=datetime.now(timezone.utc).replace(tzinfo=None),
         from_org_id=previous_organization_id,
         to_org_id=payload.found_at_organization_id,
         reason=payload.reason,
-        metadata={"recovered": True},
+        metadata={"recovered": True, "requires_laboratory_assessment": True},
     )
     db.commit()
     db.refresh(specimen)

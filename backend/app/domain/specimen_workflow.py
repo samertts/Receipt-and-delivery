@@ -49,7 +49,7 @@ ALLOWED_TRANSITIONS: dict[SpecimenStatus, frozenset[SpecimenStatus]] = {
         }
     ),
     SpecimenStatus.REJECTED: frozenset(),
-    SpecimenStatus.MISSING: frozenset({SpecimenStatus.RECEIVED}),
+    SpecimenStatus.MISSING: frozenset({SpecimenStatus.QUARANTINED}),
     SpecimenStatus.PROCESSING: frozenset(
         {SpecimenStatus.COMPLETED, SpecimenStatus.REJECTED}
     ),

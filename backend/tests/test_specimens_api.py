@@ -705,7 +705,7 @@ def test_missing_specimen_can_be_recovered_with_audited_handover(
     )
     assert recovered.status_code == 200
     recovered_data = _unwrap(recovered)
-    assert recovered_data["status"] == "received"
+    assert recovered_data["status"] == "quarantined"
     assert recovered_data["current_organization_id"] == str(receiver.id)
     replay = client.post(
         f"/api/bls/specimens/{specimen['id']}/recover",
@@ -717,7 +717,7 @@ def test_missing_specimen_can_be_recovered_with_audited_handover(
         headers=_headers(admin_token),
     )
     assert replay.status_code == 200
-    assert _unwrap(replay)["status"] == "received"
+    assert _unwrap(replay)["status"] == "quarantined"
 
 
 def test_specimen_type_can_be_deactivated_without_deleting_history(client, admin_token):
