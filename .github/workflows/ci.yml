@@ -180,7 +180,8 @@ jobs:
                       try:
                           cur.execute(statement, (event_id,))
                       except psycopg.Error as exc:
-                          if exc.sqlstate != "55000":
+                          expected_sqlstate = "P0001" if index < 2 else "55000"
+                          if exc.sqlstate != expected_sqlstate:
                               raise
                           cur.execute(f"ROLLBACK TO SAVEPOINT {savepoint}")
                           cur.execute(f"RELEASE SAVEPOINT {savepoint}")
