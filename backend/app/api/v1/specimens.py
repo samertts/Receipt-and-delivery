@@ -620,6 +620,9 @@ def create_shipment(
         raise NotFoundError("الجهة المستلمة غير موجودة أو غير فعالة")
     if str(sender.id) == str(receiver.id):
         raise ValidationError("لا يمكن إرسال شحنة إلى المؤسسة نفسها")
+    requested_dispatch_time = _utc_naive(payload.dispatched_at)
+    if requested_dispatch_time > datetime.now(timezone.utc).replace(tzinfo=None):
+        raise ValidationError("وقت إرسال الشحنة لا يمكن أن يكون في المستقبل")
     existing = db.query(SpecimenShipment).filter(
         SpecimenShipment.idempotency_key == payload.idempotency_key
     ).first()
@@ -633,6 +636,12 @@ def create_shipment(
             existing.sender_organization_id == str(sender.id)
             and existing.receiver_organization_id == str(receiver.id)
             and prior_ids == set(payload.specimen_ids)
+            and existing.transport_mode == payload.transport_mode
+            and existing.courier_name == payload.courier_name
+            and existing.seal_code == payload.seal_code
+            and existing.temperature_at_dispatch_c == payload.temperature_at_dispatch_c
+            and existing.dispatched_at.replace(tzinfo=None) == requested_dispatch_time
+            and existing.notes == payload.notes
         ):
             return _shipment_dict(db, existing)
         raise ConflictError("مفتاح الشحنة مستخدم مع بيانات مختلفة")
@@ -642,7 +651,7 @@ def create_shipment(
     if len(specimens) != len(payload.specimen_ids):
         raise ValidationError("بعض معرفات العينات غير موجودة")
     by_id = {str(row.id): row for row in specimens}
-    dispatched_at = _utc_naive(payload.dispatched_at)
+    dispatched_at = requested_dispatch_time
     for specimen_id in payload.specimen_ids:
         specimen = by_id[specimen_id]
         route = db.query(SpecimenRoute).filter(
