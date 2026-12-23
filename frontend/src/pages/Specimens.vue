@@ -18,6 +18,38 @@
  <div class="rounded-xl border bg-white p-5"><h2 class="mb-4 font-semibold">إنشاء شحنة وتسليم</h2><form @submit.prevent="dispatch" class="grid gap-3 sm:grid-cols-2"><fieldset :disabled="!!pendingDispatch" class="contents"><label class="text-sm">الجهة المرسلة<select v-model="shipment.sender_organization_id" required class="mt-1 w-full rounded border p-2.5"><option value="">اختر</option><option v-for="o in orgs" :key="o.id" :value="o.id">{{o.name}}</option></select></label><label class="text-sm">الجهة المستلمة<select v-model="shipment.receiver_organization_id" required class="mt-1 w-full rounded border p-2.5"><option value="">اختر</option><option v-for="o in orgs" :key="o.id" :value="o.id">{{o.name}}</option></select></label><label class="text-sm">الناقل<input v-model.trim="shipment.courier_name" class="mt-1 w-full rounded border p-2.5"/></label><label class="text-sm">حرارة الإرسال °C<input v-model.number="shipment.temperature_at_dispatch_c" type="number" step="0.1" :required="selectedRequiresTemperature" class="mt-1 w-full rounded border p-2.5"/></label><label class="text-sm">ختم الحاوية<input v-model.trim="shipment.seal_code" class="mt-1 w-full rounded border p-2.5"/></label><label class="text-sm">ملاحظات<input v-model.trim="shipment.notes" class="mt-1 w-full rounded border p-2.5"/></label></fieldset><div class="sm:col-span-2"><p v-if="pendingDispatch" class="mb-2 text-xs text-amber-700">إعادة المحاولة ستستخدم تفاصيل الشحنة نفسها لمنع إنشاء شحنة مكررة.</p><button :disabled="saving||!online||!selected.length" class="rounded bg-blue-700 px-5 py-2.5 text-white">{{pendingDispatch?"إعادة محاولة الشحنة":"إنشاء الشحنة"}}</button></div></form><p class="mt-2 text-xs text-amber-700">التسليم أو الاستلام المحلي غير المتصل لا يعتبر تأكيداً عالمياً حتى المزامنة.</p></div>
  <article v-for="s in shipments" :key="s.id" class="rounded-xl border bg-white p-4"><div class="flex justify-between gap-2"><b class="font-mono">{{s.shipment_no}}</b><span class="text-xs">{{shipmentState(s.status)}}</span></div><p class="text-xs text-slate-500">{{orgName(s.sender_organization_id)}} ← {{orgName(s.receiver_organization_id)}}</p><div v-for="i in s.items" :key="i.specimen_id" class="flex flex-wrap items-center gap-2 border-t py-2 text-xs"><span class="font-mono">{{i.specimen_no||sampleNo(i.specimen_id)||i.specimen_id}}</span><span>{{i.receipt_status}}</span><template v-if="i.receipt_status==='pending'"><select v-model="outcome[i.specimen_id]" class="rounded border p-1"><option value="received">سليمة</option><option value="damaged">متضررة</option><option value="rejected">مرفوضة</option><option value="missing">مفقودة</option></select><input v-if="outcome[i.specimen_id]&&outcome[i.specimen_id]!=='received'" v-model.trim="reason[i.specimen_id]" placeholder="السبب" class="rounded border p-1"/></template></div><div v-if="s.items.some(x=>x.receipt_status==='pending')" class="mt-3 flex gap-2"><input v-model.number="receiptTemp[s.id]" type="number" step="0.1" :required="shipmentRequiresTemperature(s)" placeholder="حرارة الاستلام" class="w-32 rounded border p-2 text-xs"/><button @click="receive(s)" :disabled="!online||saving" class="rounded bg-emerald-700 px-3 py-2 text-xs text-white">تأكيد الاستلام</button></div></article>
  </section>
+ <section v-else-if="tab==='review'" class="space-y-4">
+  <div v-if="canReview" class="rounded-xl border bg-white p-5 space-y-3">
+   <div class="flex items-center justify-between gap-2"><h2 class="font-semibold">قرارات المختبر</h2><button @click="loadReview" :disabled="!online||saving" class="rounded border px-3 py-1.5 text-xs">تحديث</button></div>
+   <p class="text-xs text-slate-500">تظهر هنا العينات المستلمة أو المحجورة الموجودة حالياً في مختبر ضمن نطاق صلاحيتك. القرار النهائي لا يصدر من المركز أو القطاع.</p>
+   <article v-for="s in reviewSpecimens" :key="s.id" class="rounded-lg border p-3 space-y-2">
+    <div class="flex flex-wrap items-center justify-between gap-2"><b class="font-mono">{{s.specimen_no}}</b><span class="text-xs" :class="s.status==='quarantined'?'text-amber-700':'text-emerald-700'">{{state(s.status)}}</span></div>
+    <p class="text-xs text-slate-500">{{typeName(s.specimen_type_id)}} · {{orgName(s.current_organization_id)}} · {{program(s.program_code)}} · {{date(s.collected_at)}}</p>
+    <input v-model.trim="reviewReason[s.id]" :disabled="!!pendingDecision[s.id]" placeholder="سبب القرار وملاحظات التقييم المختبري" class="w-full rounded border p-2 text-sm"/>
+    <p v-if="pendingDecision[s.id]" class="text-xs text-amber-700">قرار محفوظ للمحاولة بنفس مفتاح منع التكرار.</p>
+    <div class="flex flex-wrap gap-2">
+     <button @click="decide(s,'accepted')" :disabled="!online||saving||(!reviewReason[s.id]?.trim()&&!pendingDecision[s.id])" class="rounded bg-emerald-700 px-3 py-2 text-xs text-white disabled:opacity-40">قبول</button>
+     <button @click="decide(s,'rejected')" :disabled="!online||saving||(!reviewReason[s.id]?.trim()&&!pendingDecision[s.id])" class="rounded bg-red-700 px-3 py-2 text-xs text-white disabled:opacity-40">رفض مختبري</button>
+     <button v-if="s.status!=='quarantined'" @click="decide(s,'quarantined')" :disabled="!online||saving||(!reviewReason[s.id]?.trim()&&!pendingDecision[s.id])" class="rounded border border-amber-400 px-3 py-2 text-xs text-amber-800 disabled:opacity-40">حجر</button>
+     <button v-if="pendingDecision[s.id]" @click="decide(s,pendingDecision[s.id].decision)" :disabled="!online||saving" class="rounded border px-3 py-2 text-xs">إعادة المحاولة</button>
+    </div>
+   </article>
+   <p v-if="!reviewSpecimens.length" class="py-5 text-center text-sm text-slate-400">لا توجد عينات بانتظار قرار مختبري ضمن نطاقك.</p>
+  </div>
+  <div v-if="canRecover" class="rounded-xl border bg-white p-5 space-y-3">
+   <h2 class="font-semibold">استعادة عينة مسجلة كمفقودة</h2>
+   <p class="text-xs text-slate-500">تسجيل العثور لا يعيد العينة مباشرة إلى الحالة المقبولة؛ تُحجر وتُحال إلى المختبر لإعادة التقييم.</p>
+   <article v-for="s in missingSpecimens" :key="s.id" class="rounded-lg border p-3 space-y-2">
+    <div class="flex flex-wrap justify-between gap-2"><b class="font-mono">{{s.specimen_no}}</b><span class="text-xs text-red-700">مفقودة</span></div>
+    <p class="text-xs text-slate-500">{{typeName(s.specimen_type_id)}} · آخر موقع مؤكد: {{orgName(s.current_organization_id)}} · {{program(s.program_code)}}</p>
+    <label class="block text-xs">المؤسسة التي عُثر فيها على العينة<select v-model="recoveryOrganization[s.id]" :disabled="!!pendingRecovery[s.id]" class="mt-1 w-full rounded border p-2 text-sm"><option value="">اختر المؤسسة</option><option v-for="o in orgs" :key="o.id" :value="o.id">{{o.name}}</option></select></label>
+    <input v-model.trim="recoveryReason[s.id]" :disabled="!!pendingRecovery[s.id]" placeholder="كيف تم العثور عليها وكيف تم التحقق من هويتها؟" class="w-full rounded border p-2 text-sm"/>
+    <p v-if="pendingRecovery[s.id]" class="text-xs text-amber-700">عملية الاستعادة محفوظة لإعادة المحاولة بالمفتاح نفسه.</p>
+    <div class="flex gap-2"><button @click="recover(s)" :disabled="!online||saving||!recoveryOrganization[s.id]||(!recoveryReason[s.id]?.trim()&&!pendingRecovery[s.id])" class="rounded bg-blue-700 px-3 py-2 text-xs text-white disabled:opacity-40">تسجيل العثور والحجر</button><button v-if="pendingRecovery[s.id]" @click="recover(s)" :disabled="!online||saving" class="rounded border px-3 py-2 text-xs">إعادة المحاولة</button></div>
+   </article>
+   <p v-if="!missingSpecimens.length" class="py-5 text-center text-sm text-slate-400">لا توجد عينات مفقودة ضمن نطاق صلاحيتك.</p>
+  </div>
+ </section>
  <section v-else-if="tab==='routes'" class="space-y-4">
   <div v-if="canManageRoutes" class="rounded-xl border bg-white p-5">
    <h2 class="mb-4 font-semibold">إنشاء مسار إرسال معتمد</h2>
@@ -70,9 +102,9 @@ import {computed,onMounted,onBeforeUnmount,reactive,ref} from 'vue'
 import {blsApi,organizationsApi} from '../api'
 import {useAuthStore} from '../stores/auth'
 import {createIdempotencyKey,enqueueSpecimen,acknowledgeSpecimen,flushSpecimenQueue,getBlsDeviceId,getPendingSpecimenCount,cacheBlsCatalogs,readBlsCatalogs} from '../offline/blsQueue'
-const auth=useAuthStore(),canManageRoutes=computed(()=>auth.hasPermission('manage_specimen_routes')),canManageCatalog=computed(()=>auth.hasPermission('manage_specimen_catalog'))
-const tabs=computed(()=>[{id:'list',label:'العينات'},{id:'new',label:'تسجيل عينة'},{id:'ship',label:'الشحنات والاستلام'},{id:'routes',label:'مسارات الإرسال'},...(canManageCatalog.value?[{id:'catalog',label:'أنواع العينات'}]:[])])
-const tab=ref('list'),samples=ref([]),samplePage=ref(1),samplePageSize=ref(50),sampleTotal=ref(0),types=ref([]),orgs=ref([]),shipments=ref([]),routes=ref([]),selected=ref([]),barcode=ref(''),search=ref(''),pending=ref(0),pendingRegistration=ref(null),pendingDispatch=ref(null),online=ref(navigator.onLine),saving=ref(false),syncing=ref(false),error=ref(''),notice=ref('')
+const auth=useAuthStore(),canManageRoutes=computed(()=>auth.hasPermission('manage_specimen_routes')),canManageCatalog=computed(()=>auth.hasPermission('manage_specimen_catalog')),canRecover=computed(()=>auth.hasPermission('receive_shipments')),canReview=computed(()=>canRecover.value&&orgs.value.some(o=>isLaboratoryOrg(o)))
+const tabs=computed(()=>[{id:'list',label:'العينات'},{id:'new',label:'تسجيل عينة'},{id:'ship',label:'الشحنات والاستلام'},{id:'routes',label:'مسارات الإرسال'},...(canReview.value||canRecover.value?[{id:'review',label:'مراجعة المختبر والاستعادة'}]:[]),...(canManageCatalog.value?[{id:'catalog',label:'أنواع العينات'}]:[])])
+const tab=ref('list'),samples=ref([]),reviewSpecimens=ref([]),missingSpecimens=ref([]),reviewReason=reactive({}),recoveryOrganization=reactive({}),recoveryReason=reactive({}),pendingDecision=reactive({}),pendingRecovery=reactive({}),samplePage=ref(1),samplePageSize=ref(50),sampleTotal=ref(0),types=ref([]),orgs=ref([]),shipments=ref([]),routes=ref([]),selected=ref([]),barcode=ref(''),search=ref(''),pending=ref(0),pendingRegistration=ref(null),pendingDispatch=ref(null),online=ref(navigator.onLine),saving=ref(false),syncing=ref(false),error=ref(''),notice=ref('')
 const sample=reactive({specimen_type_id:'',origin_organization_id:'',patient_ref:'',order_ref:'',program_code:'',collected_at:new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,16),collected_by:'',priority:'routine'})
 const shipment=reactive({sender_organization_id:'',receiver_organization_id:'',courier_name:'',temperature_at_dispatch_c:null,seal_code:'',notes:''})
 const route=reactive({sender_organization_id:'',receiver_organization_id:'',specimen_type_id:'',program_code:''})
@@ -80,6 +112,7 @@ const typeForm=reactive({code:'',name:'',category:'blood',matrix:'',container_ty
 const selectedRequiresTemperature=computed(()=>selected.value.some(s=>types.value.find(t=>t.id===s.specimen_type_id)?.requires_temperature_record))
 const samplePages=computed(()=>Math.max(1,Math.ceil(sampleTotal.value/samplePageSize.value)))
 const outcome=reactive({}),reason=reactive({}),receiptTemp=reactive({})
+function isLaboratoryOrg(o){const t=(o?.org_type||'').toLowerCase(),l=(o?.facility_level||'').toLowerCase();return ['laboratory','lab','public_health_laboratory','medical_laboratory'].includes(t)||['laboratory','lab'].includes(l)}
 function orgName(id){return orgs.value.find(x=>x.id===id)?.name||id}
 function typeName(id){return types.value.find(x=>x.id===id)?.name||id}
 function sampleNo(id){return samples.value.find(x=>x.id===id)?.specimen_no||selected.value.find(x=>x.id===id)?.specimen_no||''}
@@ -114,9 +147,49 @@ async function loadSamples(){if(!online.value){samples.value=[];sampleTotal.valu
 async function searchSamples(){samplePage.value=1;await loadSamples()}
 async function previousSamplesPage(){if(samplePage.value>1){samplePage.value--;await loadSamples()}}
 async function nextSamplesPage(){if(samplePage.value<samplePages.value){samplePage.value++;await loadSamples()}}
+async function loadReview(){
+ if(!online.value){reviewSpecimens.value=[];missingSpecimens.value=[];return}
+ const [received,quarantined,missing]=await Promise.all([
+  blsApi.specimens({page:1,limit:100,status:'received'}),
+  blsApi.specimens({page:1,limit:100,status:'quarantined'}),
+  blsApi.specimens({page:1,limit:100,status:'missing'})
+ ]);
+ const labs=new Set(orgs.value.filter(isLaboratoryOrg).map(o=>o.id));
+ reviewSpecimens.value=[...(received.data?.items||[]),...(quarantined.data?.items||[])].filter(s=>labs.has(s.current_organization_id));
+ missingSpecimens.value=missing.data?.items||[];
+ for(const s of missingSpecimens.value){if(!recoveryOrganization[s.id]&&auth.user?.organization_id)recoveryOrganization[s.id]=auth.user.organization_id}
+}
+async function decide(s,decision){
+ if(!pendingDecision[s.id])pendingDecision[s.id]={decision,reason:(reviewReason[s.id]||'').trim(),idempotency_key:createIdempotencyKey()};
+ const payload=pendingDecision[s.id];
+ saving.value=true;error.value='';
+ try{
+  await blsApi.decideSpecimen(s.id,payload);
+  delete pendingDecision[s.id];delete reviewReason[s.id];
+  notice.value='تم حفظ القرار المختبري وتوثيقه في سجل الحيازة.';
+  await Promise.all([loadReview(),loadSamples()]);
+ }catch(e){
+  if([400,422].includes(e.response?.status))delete pendingDecision[s.id];
+  error.value=e.apiMessage||'تعذر حفظ القرار المختبري؛ أعد المحاولة بنفس المفتاح.';
+ }finally{saving.value=false}
+}
+async function recover(s){
+ if(!pendingRecovery[s.id])pendingRecovery[s.id]={found_at_organization_id:recoveryOrganization[s.id],reason:(recoveryReason[s.id]||'').trim(),idempotency_key:createIdempotencyKey()};
+ const payload=pendingRecovery[s.id];
+ saving.value=true;error.value='';
+ try{
+  await blsApi.recoverSpecimen(s.id,payload);
+  delete pendingRecovery[s.id];delete recoveryReason[s.id];delete recoveryOrganization[s.id];
+  notice.value='تم تسجيل العثور على العينة وحجرها لإعادة التقييم المختبري.';
+  await Promise.all([loadReview(),loadSamples()]);
+ }catch(e){
+  if([400,422].includes(e.response?.status))delete pendingRecovery[s.id];
+  error.value=e.apiMessage||'تعذر تسجيل الاستعادة؛ أعد المحاولة بنفس المفتاح.';
+ }finally{saving.value=false}
+}
 async function loadShipments(){const r=await blsApi.shipments({page:1,limit:50});shipments.value=r.data?.items||[]}
 async function loadRoutes(){const r=await blsApi.routes();routes.value=r.data||[]}
-async function refresh(){try{await Promise.all([catalogs(),loadSamples(),loadShipments(),loadRoutes()]);pending.value=await getPendingSpecimenCount(auth.user?.id)}catch(e){error.value=e.apiMessage||'تعذر تحميل البيانات أو لا توجد صلاحية للمؤسسة'}}
+async function refresh(){try{await catalogs();await Promise.all([loadSamples(),loadShipments(),loadRoutes(),loadReview()]);pending.value=await getPendingSpecimenCount(auth.user?.id)}catch(e){error.value=e.apiMessage||'تعذر تحميل البيانات أو لا توجد صلاحية للمؤسسة'}}
 async function createSample(){
  saving.value=true;error.value='';notice.value='';
  try{
@@ -161,14 +234,14 @@ async function createSample(){
   error.value=e.apiMessage||e.message||'تعذر التسجيل';
  }finally{saving.value=false}
 }
-async function sync(){syncing.value=true;error.value='';try{const r=await flushSpecimenQueue(p=>blsApi.createSpecimen(p),auth.user?.id);pending.value=await getPendingSpecimenCount(auth.user?.id);await loadSamples();samplePage.value=1;notice.value=`تمت مزامنة ${r.sent}؛ العمليات المتبقية ${r.failed}`}catch(e){error.value=e.apiMessage||'فشلت المزامنة'}finally{syncing.value=false}}
+async function sync(){syncing.value=true;error.value='';try{const r=await flushSpecimenQueue(p=>blsApi.createSpecimen(p),auth.user?.id);pending.value=await getPendingSpecimenCount(auth.user?.id);await loadSamples();samplePage.value=1;await loadReview();notice.value=`تمت مزامنة ${r.sent}؛ العمليات المتبقية ${r.failed}`}catch(e){error.value=e.apiMessage||'فشلت المزامنة'}finally{syncing.value=false}}
 async function addBarcode(){try{const r=await blsApi.specimenByBarcode(barcode.value);if(selected.value.some(x=>x.id===r.data.id))throw Error('العينة مضافة مسبقاً');selected.value.push(r.data);barcode.value=''}catch(e){error.value=e.apiMessage||e.message||'الرمز غير موجود'}}
 async function createRoute(){saving.value=true;error.value='';try{await blsApi.createRoute({...route,specimen_type_id:route.specimen_type_id||null});notice.value='تم اعتماد مسار الإرسال';Object.assign(route,{sender_organization_id:'',receiver_organization_id:'',specimen_type_id:'',program_code:''});await loadRoutes()}catch(e){error.value=e.apiMessage||'تعذر اعتماد المسار'}finally{saving.value=false}}
 async function deactivateRoute(r){saving.value=true;try{await blsApi.deactivateRoute(r.id);notice.value='تم إيقاف المسار';await loadRoutes()}catch(e){error.value=e.apiMessage||'تعذر إيقاف المسار'}finally{saving.value=false}}
 async function setTypeStatus(t,is_active){saving.value=true;error.value='';try{await blsApi.updateSpecimenTypeStatus(t.id,{is_active});notice.value=is_active?'تمت إعادة تفعيل نوع العينة':'تم إيقاف نوع العينة؛ تبقى العينات التاريخية مرتبطة به';await catalogs()}catch(e){error.value=e.apiMessage||'تعذر تحديث حالة النوع'}finally{saving.value=false}}
 async function createType(){saving.value=true;error.value='';try{const acceptance_rules=JSON.parse(typeForm.acceptance_rules_json);if(!acceptance_rules||Array.isArray(acceptance_rules)||typeof acceptance_rules!=='object'||Object.keys(acceptance_rules).length===0)throw Error('أدخل قواعد قبول فعلية ومعتمدة بصيغة JSON');const minTemp=typeForm.transport_temp_min_c===''||typeForm.transport_temp_min_c===null?null:Number(typeForm.transport_temp_min_c);const maxTemp=typeForm.transport_temp_max_c===''||typeForm.transport_temp_max_c===null?null:Number(typeForm.transport_temp_max_c);if((minTemp===null)!==(maxTemp===null))throw Error('أدخل الحدين الأدنى والأعلى للحرارة معاً');if(typeForm.requires_temperature_record&&(minTemp===null||maxTemp===null))throw Error('أدخل حدود الحرارة المعتمدة عند إلزام توثيق الحرارة');await blsApi.createSpecimenType({...typeForm,code:typeForm.code.toUpperCase(),acceptance_rules,max_transport_minutes:typeForm.max_transport_minutes?Number(typeForm.max_transport_minutes):null,transport_temp_min_c:minTemp,transport_temp_max_c:maxTemp});notice.value='تم تسجيل نوع العينة';Object.assign(typeForm,{code:'',name:'',category:'blood',matrix:'',container_type:'',transport_temp_min_c:null,transport_temp_max_c:null,max_transport_minutes:null,requires_temperature_record:false,handling_instructions:'',acceptance_rules_json:'{}'});await catalogs()}catch(e){error.value=e.apiMessage||e.message||'تعذر حفظ نوع العينة'}finally{saving.value=false}}
 async function dispatch(){saving.value=true;try{if(!pendingDispatch.value){pendingDispatch.value={sender_organization_id:shipment.sender_organization_id,receiver_organization_id:shipment.receiver_organization_id,specimen_ids:selected.value.map(x=>x.id),transport_mode:'courier',courier_name:shipment.courier_name,seal_code:shipment.seal_code,notes:shipment.notes,dispatched_at:new Date().toISOString(),temperature_at_dispatch_c:shipment.temperature_at_dispatch_c,idempotency_key:createIdempotencyKey()}}const r=await blsApi.createShipment(pendingDispatch.value);notice.value='تم إنشاء '+r.data.shipment_no;pendingDispatch.value=null;selected.value=[];Object.assign(shipment,{sender_organization_id:'',receiver_organization_id:'',courier_name:'',temperature_at_dispatch_c:null,seal_code:'',notes:''});await Promise.all([loadSamples(),loadShipments()])}catch(e){if(e.response&&e.response.status<500)pendingDispatch.value=null;error.value=e.apiMessage||'تعذر إنشاء الشحنة؛ أعد المحاولة بنفس البيانات إذا كان الخطأ اتصالاً أو خادمياً'}finally{saving.value=false}}
-async function receive(s){saving.value=true;try{const items=s.items.filter(x=>x.receipt_status==='pending').map(x=>{const o=outcome[x.specimen_id]||'received';return{specimen_id:x.specimen_id,outcome:o,temperature_c:receiptTemp[s.id]??null,condition_note:'',reason:o==='received'?'':(reason[x.specimen_id]||'')}});if(items.some(x=>x.outcome!=='received'&&!x.reason.trim()))throw Error('يجب كتابة سبب كل استثناء');const r=await blsApi.receiveShipment(s.id,{items,received_at:new Date().toISOString(),temperature_at_receipt_c:receiptTemp[s.id]??null});notice.value='تم استلام '+r.data.shipment_no;await Promise.all([loadSamples(),loadShipments()])}catch(e){error.value=e.apiMessage||e.message||'تعذر الاستلام'}finally{saving.value=false}}
+async function receive(s){saving.value=true;try{const items=s.items.filter(x=>x.receipt_status==='pending').map(x=>{const o=outcome[x.specimen_id]||'received';return{specimen_id:x.specimen_id,outcome:o,temperature_c:receiptTemp[s.id]??null,condition_note:'',reason:o==='received'?'':(reason[x.specimen_id]||'')}});if(items.some(x=>x.outcome!=='received'&&!x.reason.trim()))throw Error('يجب كتابة سبب كل استثناء');const r=await blsApi.receiveShipment(s.id,{items,received_at:new Date().toISOString(),temperature_at_receipt_c:receiptTemp[s.id]??null});notice.value='تم استلام '+r.data.shipment_no;await Promise.all([loadSamples(),loadShipments(),loadReview()])}catch(e){error.value=e.apiMessage||e.message||'تعذر الاستلام'}finally{saving.value=false}}
 async function label(s){try{const r=await blsApi.specimenLabel(s.id),url=URL.createObjectURL(r.data),a=document.createElement('a');a.href=url;a.download=s.specimen_no+'.pdf';a.click();setTimeout(()=>URL.revokeObjectURL(url),5000)}catch(e){error.value=e.apiMessage||'تعذرت طباعة الملصق'}}
 function onlineEvent(){online.value=true;sync()}function offlineEvent(){online.value=false}
 onMounted(()=>{addEventListener('online',onlineEvent);addEventListener('offline',offlineEvent);refresh()})
