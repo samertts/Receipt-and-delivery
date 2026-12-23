@@ -349,10 +349,30 @@ def test_form_templates_are_versioned_and_submissions_are_idempotent(
     )
     db.add(org)
     db.commit()
+    from app.models.user import User
+    from app.services.security import hash_password
+
+    creator = User(
+        username="form_template_creator",
+        full_name="Form Template Creator",
+        password_hash=hash_password("FormCreator@123"),
+        role="supervisor",
+        status="active",
+        organization_id=str(org.id),
+    )
+    db.add(creator)
+    db.commit()
+    creator_login = client.post(
+        "/api/v1/auth/login",
+        json={"username": "form_template_creator", "password": "FormCreator@123"},
+    )
+    assert creator_login.status_code == 200
+    creator_token = creator_login.json()["data"]["access_token"]
     template_payload = {
         "code": "PHC-TEST-001",
         "title": "نموذج تجريبي",
         "category": "primary_health_care",
+        "organization_scope_id": str(org.id),
         "schema": {
             "fields": [
                 {"key": "local_ref", "label": "المعرف المحلي", "type": "text", "required": True}
@@ -362,10 +382,15 @@ def test_form_templates_are_versioned_and_submissions_are_idempotent(
     created = client.post(
         "/api/bls/form-templates",
         json=template_payload,
-        headers=_headers(admin_token),
+        headers=_headers(creator_token),
     )
     assert created.status_code == 201
     template = _unwrap(created)
+    self_approval = client.post(
+        f"/api/bls/form-templates/{template['id']}/publish",
+        headers=_headers(creator_token),
+    )
+    assert self_approval.status_code == 403
     published = client.post(
         f"/api/bls/form-templates/{template['id']}/publish",
         headers=_headers(admin_token),

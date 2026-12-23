@@ -1315,6 +1315,8 @@ def publish_form_template(
         raise NotFoundError("النموذج غير موجود")
     if row.status != "draft":
         raise ConflictError("يمكن اعتماد المسودات فقط؛ أنشئ إصداراً جديداً للتعديل")
+    if row.created_by == str(current_user.id):
+        raise ForbiddenError("اعتماد النموذج يتطلب مراجعاً مخبرياً مخولاً غير منشئ المسودة")
     scope_id = row.organization_scope_id
     if scope_id:
         _require_org_access(db, current_user, scope_id)
