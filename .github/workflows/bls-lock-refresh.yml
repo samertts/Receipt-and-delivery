@@ -20,7 +20,9 @@ jobs:
           node-version: '22'
       - name: Refresh dependency lockfile within declared semver ranges
         working-directory: frontend
-        run: npm update --package-lock-only --ignore-scripts --no-audit --no-fund
+        run: |
+          rm -f package-lock.json
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
       - name: Install exactly from refreshed lockfile
         working-directory: frontend
         run: npm ci --ignore-scripts --no-audit --no-fund
