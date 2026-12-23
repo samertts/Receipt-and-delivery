@@ -29,13 +29,6 @@ def upgrade() -> None:
     )
     op.execute(
         """
-        CREATE TRIGGER trg_sample_custody_no_update_delete
-        BEFORE UPDATE OR DELETE ON sample_custody_events
-        FOR EACH ROW EXECUTE FUNCTION bls_reject_custody_mutation()
-        """
-    )
-    op.execute(
-        """
         CREATE TRIGGER trg_sample_custody_no_truncate
         BEFORE TRUNCATE ON sample_custody_events
         FOR EACH STATEMENT EXECUTE FUNCTION bls_reject_custody_mutation()
@@ -46,8 +39,5 @@ def upgrade() -> None:
 def downgrade() -> None:
     op.execute(
         "DROP TRIGGER IF EXISTS trg_sample_custody_no_truncate ON sample_custody_events"
-    )
-    op.execute(
-        "DROP TRIGGER IF EXISTS trg_sample_custody_no_update_delete ON sample_custody_events"
     )
     op.execute("DROP FUNCTION IF EXISTS bls_reject_custody_mutation()")

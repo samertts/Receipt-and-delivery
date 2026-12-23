@@ -163,11 +163,11 @@ jobs:
                       INSERT INTO sample_custody_events
                         (id, created_at, updated_at, sample_id, actor_id, event_type,
                          from_state, to_state, occurred_at, idempotency_key,
-                         previous_event_hash, event_hash, metadata_json)
+                         reason, previous_event_hash, event_hash, metadata_json)
                       VALUES
                         (gen_random_uuid(), now(), now(), 'CI-IMMUTABILITY-CHECK',
                          'CI', 'ci_check', 'none', 'none', now(),
-                         'ci-immutability-check', '', 'ci-hash', '{}')
+                         'ci-immutability-check', '', '', 'ci-hash', '{}')
                       RETURNING id
                   """)
                   event_id = cur.fetchone()[0]
