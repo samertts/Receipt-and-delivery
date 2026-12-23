@@ -449,3 +449,16 @@ def test_organization_ancestor_scope_is_visible_for_template_inheritance(db):
     db.flush()
     expected = {str(directorate.id), str(sector.id), str(center.id)}
     assert organization_ancestors(db, str(center.id)) == expected
+
+
+
+def test_specimen_time_helpers_normalize_offsets_and_legacy_event_storage():
+    from datetime import timedelta
+    from app.api.v1.specimens import _as_utc_aware, _iso_utc, _utc_aware, _utc_naive
+
+    local_time = datetime(2026, 12, 23, 12, 0, tzinfo=timezone(timedelta(hours=3)))
+    expected = datetime(2026, 12, 23, 9, 0, tzinfo=timezone.utc)
+    assert _utc_aware(local_time) == expected
+    assert _utc_naive(local_time) == expected.replace(tzinfo=None)
+    assert _as_utc_aware(expected.replace(tzinfo=None)) == expected
+    assert _iso_utc(expected.replace(tzinfo=None)) == "2026-12-23T09:00:00+00:00"
