@@ -126,7 +126,7 @@ docker compose -f docker-compose.prod.yml exec \
   -e BLS_BOOTSTRAP_USERNAME \
   -e BLS_BOOTSTRAP_FULL_NAME \
   -e BLS_BOOTSTRAP_PASSWORD \
-  backend python scripts/bootstrap_admin.py
+  backend python -m scripts.bootstrap_admin
 unset BLS_BOOTSTRAP_USERNAME BLS_BOOTSTRAP_FULL_NAME BLS_BOOTSTRAP_PASSWORD
 ```
 
