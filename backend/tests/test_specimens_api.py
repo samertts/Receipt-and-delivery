@@ -450,6 +450,7 @@ def test_organization_scope_uses_parent_and_descendant_boundaries(db):
     from app.services.organization_access import (
         organization_descendants,
         organization_scope,
+        require_organization_access,
     )
 
     parent = Organization(name="قطاع تجريبي", code="SCOPE-SECTOR")
@@ -477,6 +478,22 @@ def test_organization_scope_uses_parent_and_descendant_boundaries(db):
     assert organization_scope(db, user) == expected
     assert organization_descendants(db, str(parent.id)) == expected
     assert str(sibling.id) not in expected
+
+    ordinary_user = User(
+        username="facility-only-user",
+        full_name="Facility User",
+        password_hash="not-used",
+        role="user",
+        status="active",
+        organization_id=str(parent.id),
+    )
+    db.add(ordinary_user)
+    db.commit()
+    assert organization_scope(db, ordinary_user) == {str(parent.id)}
+    from app.core.exceptions import ForbiddenError
+    import pytest
+    with pytest.raises(ForbiddenError):
+        require_organization_access(db, ordinary_user, str(child.id))
 
 
 

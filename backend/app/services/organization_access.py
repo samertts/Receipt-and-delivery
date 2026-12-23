@@ -13,6 +13,10 @@ def organization_scope(db: Session, user: User) -> set[str] | None:
         return None
     if not user.organization_id:
         raise ForbiddenError("الحساب غير مرتبط بمؤسسة. اطلب من مدير النظام تعيين المؤسسة.")
+    # Ordinary users are restricted to their assigned facility. Supervisors
+    # and auditors receive the assigned organization plus its descendants.
+    if user.role not in {"supervisor", "auditor"}:
+        return {str(user.organization_id)}
     # A recursive CTE follows the indexed parent key instead of loading the
     # entire organization table on every request. UNION (not UNION ALL) also
     # prevents an accidental legacy cycle from recursing forever.
