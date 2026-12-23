@@ -23,6 +23,7 @@ export const blsApi={
  createFormTemplate:d=>client.post('/bls/form-templates',d),
  publishFormTemplate:id=>client.post(`/bls/form-templates/${id}/publish`),
  retireFormTemplate:id=>client.post(`/bls/form-templates/${id}/retire`),
+ formSubmissions:p=>client.get('/bls/form-submissions',{params:p||{}}),
  submitForm:d=>client.post('/bls/form-submissions',d)
 }
 export const auditLogsApi={list:p=>client.get('/audit-logs',{params:p})}

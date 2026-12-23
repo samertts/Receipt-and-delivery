@@ -1197,6 +1197,58 @@ def retire_form_template(
     return {"id": str(row.id), "code": row.code, "version": row.version, "status": row.status}
 
 
+@router.get("/form-submissions")
+def list_form_submissions(
+    page: int = Query(1, ge=1),
+    limit: int = Query(50, ge=1, le=100),
+    organization_id: str | None = Query(None, max_length=64),
+    template_id: str | None = Query(None, max_length=64),
+    specimen_id: str | None = Query(None, max_length=64),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("view_specimens")),
+):
+    query = db.query(FormSubmission, FormTemplate).join(
+        FormTemplate, FormSubmission.template_id == FormTemplate.id
+    )
+    allowed = _organization_scope(db, current_user)
+    if allowed is not None:
+        query = query.filter(FormSubmission.organization_id.in_(allowed))
+    if organization_id:
+        _require_org_access(db, current_user, organization_id, active_only=False)
+        query = query.filter(FormSubmission.organization_id == organization_id)
+    if template_id:
+        query = query.filter(FormSubmission.template_id == template_id)
+    if specimen_id:
+        query = query.filter(FormSubmission.specimen_id == specimen_id)
+    total = query.count()
+    rows = (
+        query.order_by(FormSubmission.submitted_at.desc(), FormSubmission.id.desc())
+        .offset((page - 1) * limit)
+        .limit(limit)
+        .all()
+    )
+    return {
+        "items": [
+            {
+                "id": str(submission.id),
+                "template_id": submission.template_id,
+                "template_code": template.code,
+                "template_title": template.title,
+                "template_version": submission.template_version,
+                "organization_id": submission.organization_id,
+                "specimen_id": submission.specimen_id,
+                "payload": json.loads(submission.payload_json),
+                "status": submission.status,
+                "submitted_at": _iso_utc(submission.submitted_at),
+            }
+            for submission, template in rows
+        ],
+        "total": total,
+        "page": page,
+        "per_page": limit,
+    }
+
+
 @router.post("/form-submissions", status_code=201)
 def submit_form(
     payload: FormSubmissionCreate,

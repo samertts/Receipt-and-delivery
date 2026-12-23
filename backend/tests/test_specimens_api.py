@@ -244,6 +244,17 @@ def test_form_templates_are_versioned_and_submissions_are_idempotent(
 
     assert _unwrap(first)["id"] == _unwrap(second)["id"]
 
+    history = client.get(
+        "/api/bls/form-submissions",
+        params={"organization_id": str(org.id), "template_id": template["id"]},
+        headers=_headers(admin_token),
+    )
+    assert history.status_code == 200
+    history_data = _unwrap(history)
+    assert history_data["total"] == 1
+    assert history_data["items"][0]["payload"] == {"local_ref": "LOCAL-0001"}
+    assert history_data["items"][0]["template_version"] == 1
+
     retired = client.post(
         f"/api/bls/form-templates/{template['id']}/retire",
         headers=_headers(admin_token),
