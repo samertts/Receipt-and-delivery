@@ -59,6 +59,7 @@ from app.schemas.specimens import (
     SpecimenCreate,
     SpecimenDecision,
     SpecimenTypeCreate,
+    SpecimenTypeStatusUpdate,
 )
 
 router = APIRouter(prefix="/bls", tags=["BLS-Track"])
@@ -244,7 +245,7 @@ def list_specimen_types(
     db: Session = Depends(get_db),
     _: User = Depends(require_permission("view_specimens")),
 ):
-    rows = db.query(SpecimenType).filter(SpecimenType.is_active.is_(True)).order_by(
+    rows = db.query(SpecimenType).order_by(
         SpecimenType.category, SpecimenType.name
     ).all()
     return [
@@ -258,6 +259,7 @@ def list_specimen_types(
             "requires_temperature_record": row.requires_temperature_record,
             "handling_instructions": row.handling_instructions,
             "acceptance_rules": json.loads(row.acceptance_rules_json),
+            "is_active": row.is_active,
         }
         for row in rows
     ]
@@ -290,6 +292,29 @@ def create_specimen_type(
     db.commit()
     db.refresh(row)
     return {"id": str(row.id), "code": row.code, "name": row.name}
+
+
+@router.patch("/specimen-types/{type_id}/status")
+def update_specimen_type_status(
+    type_id: str,
+    payload: SpecimenTypeStatusUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("manage_specimen_catalog")),
+):
+    row = db.query(SpecimenType).filter(
+        SpecimenType.id == type_id
+    ).with_for_update().first()
+    if not row:
+        raise NotFoundError("نوع العينة غير موجود")
+    row.is_active = payload.is_active
+    db.commit()
+    db.refresh(row)
+    return {
+        "id": str(row.id),
+        "code": row.code,
+        "name": row.name,
+        "is_active": row.is_active,
+    }
 
 
 @router.post("/specimens", status_code=201)

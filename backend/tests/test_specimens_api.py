@@ -467,6 +467,41 @@ def test_specimen_type_catalog_returns_reference_acceptance_rules(client, admin_
     }
 
 
+def test_specimen_type_can_be_deactivated_without_deleting_history(client, admin_token):
+    created = client.post(
+        "/api/bls/specimen-types",
+        json={
+            "code": "BLS-URINE-STATUS",
+            "name": "بول تجريبي",
+            "category": "urine",
+            "matrix": "urine",
+            "container_type": "sterile cup",
+            "handling_instructions": "تعليمات معتمدة للاختبار",
+            "acceptance_rules": {"policy_reference": "SOP-URINE-01"},
+        },
+        headers=_headers(admin_token),
+    )
+    assert created.status_code == 201
+    type_id = _unwrap(created)["id"]
+    deactivated = client.patch(
+        f"/api/bls/specimen-types/{type_id}/status",
+        json={"is_active": False},
+        headers=_headers(admin_token),
+    )
+    assert deactivated.status_code == 200
+    assert _unwrap(deactivated)["is_active"] is False
+    listed = client.get("/api/bls/specimen-types", headers=_headers(admin_token))
+    row = next(x for x in _unwrap(listed) if x["id"] == type_id)
+    assert row["is_active"] is False
+    reactivated = client.patch(
+        f"/api/bls/specimen-types/{type_id}/status",
+        json={"is_active": True},
+        headers=_headers(admin_token),
+    )
+    assert reactivated.status_code == 200
+    assert _unwrap(reactivated)["is_active"] is True
+
+
 def test_specimen_reference_must_be_a_pseudonymous_code(client, admin_token, db):
     sender, _, specimen_type = _create_orgs_and_type(db)
     base_payload = {

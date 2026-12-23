@@ -6,6 +6,7 @@ export const organizationsApi={list:p=>client.get('/organizations',{params:p}),g
 export const blsApi={
  specimenTypes:()=>client.get('/bls/specimen-types'),
  createSpecimenType:d=>client.post('/bls/specimen-types',d),
+ updateSpecimenTypeStatus:(id,d)=>client.patch(`/bls/specimen-types/${id}/status`,d),
  specimens:p=>client.get('/bls/specimens',{params:p||{}}),
  specimen:id=>client.get(`/bls/specimens/${id}`),
  specimenByBarcode:t=>client.get(`/bls/specimens/by-barcode/${encodeURIComponent(t)}`),

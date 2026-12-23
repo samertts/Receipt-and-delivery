@@ -157,3 +157,8 @@ class FormSubmissionCreate(BaseModel):
     organization_id: str
     specimen_id: str | None = None
     payload: dict[str, Any] = Field(default_factory=dict)
+
+
+
+class SpecimenTypeStatusUpdate(BaseModel):
+    is_active: bool
