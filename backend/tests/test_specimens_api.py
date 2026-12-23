@@ -241,7 +241,32 @@ def test_form_templates_are_versioned_and_submissions_are_idempotent(
     )
     assert first.status_code == 201
     assert second.status_code == 201
+
     assert _unwrap(first)["id"] == _unwrap(second)["id"]
+
+    retired = client.post(
+        f"/api/bls/form-templates/{template['id']}/retire",
+        headers=_headers(admin_token),
+    )
+    assert retired.status_code == 200
+    assert _unwrap(retired)["status"] == "retired"
+
+    retired_list = client.get(
+        "/api/bls/form-templates",
+        params={"status": "retired"},
+        headers=_headers(admin_token),
+    )
+    assert retired_list.status_code == 200
+    assert any(row["id"] == template["id"] for row in _unwrap(retired_list))
+
+    next_version = client.post(
+        "/api/bls/form-templates",
+        json=template_payload,
+        headers=_headers(admin_token),
+    )
+    assert next_version.status_code == 201
+    assert _unwrap(next_version)["version"] == 2
+
 
 
 def test_late_specimen_can_be_reviewed_and_quarantined_at_laboratory_receipt(

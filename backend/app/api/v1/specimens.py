@@ -1174,6 +1174,29 @@ def publish_form_template(
     return {"id": str(row.id), "code": row.code, "version": row.version, "status": row.status}
 
 
+@router.post("/form-templates/{template_id}/retire")
+def retire_form_template(
+    template_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("manage_form_templates")),
+):
+    row = db.query(FormTemplate).filter(
+        FormTemplate.id == template_id
+    ).with_for_update().first()
+    if not row:
+        raise NotFoundError("النموذج غير موجود")
+    if row.status != "published":
+        raise ConflictError("يمكن إيقاف النماذج المعتمدة فقط")
+    if row.organization_scope_id:
+        _require_org_access(db, current_user, row.organization_scope_id)
+    elif current_user.role != "admin":
+        raise ForbiddenError("إيقاف النماذج العامة يتطلب مدير النظام")
+    row.status = "retired"
+    db.commit()
+    db.refresh(row)
+    return {"id": str(row.id), "code": row.code, "version": row.version, "status": row.status}
+
+
 @router.post("/form-submissions", status_code=201)
 def submit_form(
     payload: FormSubmissionCreate,
