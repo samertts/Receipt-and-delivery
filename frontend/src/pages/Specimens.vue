@@ -109,7 +109,7 @@ async function catalogs(){
   catch{notice.value='تم تحميل الدليل من الخادم، لكن تعذر تحديث النسخة المحلية على هذا الجهاز.'}
  }
 }
-async function loadSamples(){const r=await blsApi.specimens({page:samplePage.value,limit:samplePageSize.value,search:search.value});samples.value=r.data?.items||[];sampleTotal.value=r.data?.total||0}
+async function loadSamples(){if(!online.value){samples.value=[];sampleTotal.value=0;return}try{const r=await blsApi.specimens({page:samplePage.value,limit:samplePageSize.value,search:search.value});samples.value=r.data?.items||[];sampleTotal.value=r.data?.total||0}catch(e){if(!e.response){samples.value=[];sampleTotal.value=0;notice.value=notice.value||'قائمة العينات غير متاحة دون اتصال؛ يمكنك تسجيل عينات جديدة من الدليل المحلي المحفوظ.';return}throw e}}
 async function searchSamples(){samplePage.value=1;await loadSamples()}
 async function previousSamplesPage(){if(samplePage.value>1){samplePage.value--;await loadSamples()}}
 async function nextSamplesPage(){if(samplePage.value<samplePages.value){samplePage.value++;await loadSamples()}}
