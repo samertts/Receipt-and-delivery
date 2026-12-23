@@ -1,6 +1,6 @@
 <template>
 <main dir="rtl" class="space-y-5">
- <header><h1 class="text-2xl font-bold">تقارير العينات المختبرية</h1><p class="text-sm text-slate-500">مؤشرات مجمعة حسب الفترة والمؤسسة، دون عرض معرفات المرضى.</p></header>
+ <header><h1 class="text-2xl font-bold">تقارير العينات المختبرية</h1><p class="text-sm text-slate-500">مؤشرات مجمعة حسب الفترة والمؤسسة بتوقيت العراق، دون عرض معرفات المرضى.</p></header>
  <form @submit.prevent="load" class="grid gap-3 rounded-xl border bg-white p-4 sm:grid-cols-3">
   <label class="text-sm">من تاريخ<input v-model="filters.start_date" type="date" class="mt-1 w-full rounded border p-2"/></label>
   <label class="text-sm">إلى تاريخ<input v-model="filters.end_date" type="date" class="mt-1 w-full rounded border p-2"/></label>
@@ -23,7 +23,7 @@
 <script setup>
 import {computed,onMounted,reactive,ref} from 'vue'
 import {blsApi} from '../api'
-const today=new Date().toISOString().slice(0,10)
+const localNow=new Date(),today=new Date(localNow.getTime()-localNow.getTimezoneOffset()*60000).toISOString().slice(0,10)
 const filters=reactive({start_date:today,end_date:today})
 const report=ref(null),loading=ref(false),error=ref('')
 const cards=computed(()=>report.value?[

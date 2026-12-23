@@ -6,6 +6,7 @@ import json
 import secrets
 from datetime import date, datetime, time, timedelta, timezone
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import Response
@@ -972,12 +973,13 @@ def specimen_report_summary(
 
     specimen_query = db.query(Specimen)
     shipment_query = db.query(SpecimenShipment)
+    iraq_timezone = ZoneInfo('Asia/Baghdad')
     if start_date:
-        lower = datetime.combine(start_date, time.min, tzinfo=timezone.utc)
+        lower = datetime.combine(start_date, time.min, tzinfo=iraq_timezone)
         specimen_query = specimen_query.filter(Specimen.collected_at >= lower)
         shipment_query = shipment_query.filter(SpecimenShipment.dispatched_at >= lower)
     if end_date:
-        upper = datetime.combine(end_date + timedelta(days=1), time.min, tzinfo=timezone.utc)
+        upper = datetime.combine(end_date + timedelta(days=1), time.min, tzinfo=iraq_timezone)
         specimen_query = specimen_query.filter(Specimen.collected_at < upper)
         shipment_query = shipment_query.filter(SpecimenShipment.dispatched_at < upper)
 

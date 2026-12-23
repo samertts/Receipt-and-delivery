@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 from app.models.organization import Organization
 from app.models.specimen import SpecimenRoute, SpecimenType
@@ -387,7 +388,7 @@ def test_bls_report_summary_is_aggregated_and_contains_no_patient_reference(
 
     report = client.get(
         "/api/bls/reports/summary",
-        params={"start_date": now.date().isoformat(), "end_date": now.date().isoformat()},
+        params={"start_date": now.astimezone(ZoneInfo("Asia/Baghdad")).date().isoformat(), "end_date": now.astimezone(ZoneInfo("Asia/Baghdad")).date().isoformat()},
         headers=_headers(admin_token),
     )
     assert report.status_code == 200
