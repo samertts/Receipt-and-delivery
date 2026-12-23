@@ -3,13 +3,13 @@ import pytest
 from app.core.config import Settings
 
 
-DEFAULT_DATABASE_URL = "postgresql+psycopg://lab_user:lab_pass@localhost:5432/lab_txn"
+DEFAULT_DATABASE_URL = "postgresql+psycopg://lab_user:lab_pass@localhost:5432/lab_txn"\nSTRONG_SECRET = "test-secret-key-with-at-least-32-bytes"
 
 
 def test_production_rejects_default_database_credentials():
     settings = Settings(
         environment="production",
-        secret_key="configured-secret",
+        secret_key=STRONG_SECRET,
         database_url=DEFAULT_DATABASE_URL,
         allowed_origins="https://lab.example",
     )
@@ -37,3 +37,27 @@ def test_production_accepts_explicit_https_origin_and_database():
         allowed_origins="https://lab.example",
     )
     settings.validate_runtime_security()
+
+
+
+def test_production_rejects_short_jwt_secret():
+    settings = Settings(
+        environment="production",
+        secret_key="too-short",
+        database_url="postgresql+psycopg://user:strong-pass@db:5432/lab_txn",
+        allowed_origins="https://lab.example",
+    )
+    with pytest.raises(ValueError, match="32 UTF-8 bytes"):
+        settings.validate_runtime_security()
+
+
+def test_production_rejects_non_hs256_jwt_algorithm():
+    settings = Settings(
+        environment="production",
+        secret_key=STRONG_SECRET,
+        algorithm="HS512",
+        database_url="postgresql+psycopg://user:strong-pass@db:5432/lab_txn",
+        allowed_origins="https://lab.example",
+    )
+    with pytest.raises(ValueError, match="HS256"):
+        settings.validate_runtime_security()
