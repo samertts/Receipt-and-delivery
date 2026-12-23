@@ -44,6 +44,7 @@ class TestOrganizations:
 def test_organization_scope_returns_only_descendants(db):
     from types import SimpleNamespace
 
+    from app.models.organization import Organization
     from app.services.organization_access import organization_scope
 
     root = Organization(name="Scope Root", code="SCOPE-ROOT", status="active")
