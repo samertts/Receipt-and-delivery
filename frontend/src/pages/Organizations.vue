@@ -11,7 +11,7 @@ const canManage=computed(()=>auth.isAdmin||auth.userRole==='supervisor')
 const form=reactive({name:'',code:'',org_type:'health_center',facility_level:'primary',parent_organization_id:'',governorate:'بابل',address:'',phone:'',email:''})
 const map=computed(()=>new Map(items.value.map(x=>[x.id,x])))
 function nameOf(id){return id?(map.value.get(id)?.name||'—'):'جذر الهيكل'}
-async function load(){items.value=(await organizationsApi.list({page:1,limit:100})).data?.items||[]}
+async function load(){const first=(await organizationsApi.list({page:1,limit:100})).data;const rows=first?.items||[];const pages=Math.ceil((first?.total||rows.length)/100);for(let page=2;page<=pages;page++){const next=await organizationsApi.list({page,limit:100});rows.push(...(next.data?.items||[]))}items.value=rows}
 async function create(){saving.value=true;error.value='';try{await organizationsApi.create({...form,parent_organization_id:form.parent_organization_id||null});notice.value='تمت إضافة المؤسسة';Object.assign(form,{name:'',code:'',org_type:'health_center',facility_level:'primary',parent_organization_id:'',governorate:'بابل',address:'',phone:'',email:''});await load()}catch(e){error.value=e.apiMessage||'تعذر إضافة المؤسسة'}finally{saving.value=false}}
 onMounted(()=>load().catch(e=>error.value=e.apiMessage||'تعذر تحميل المؤسسات'))
 </script>

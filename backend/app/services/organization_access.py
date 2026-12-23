@@ -59,3 +59,21 @@ def organization_descendants(db: Session, root_organization_id: str) -> set[str]
     )
     rows = db.execute(select(scope_tree.c.id)).scalars().all()
     return {str(organization_id) for organization_id in rows}
+
+
+
+def organization_ancestors(db: Session, organization_id: str) -> set[str]:
+    """Return the organization and its ancestors using a recursive CTE."""
+    ancestor_tree = (
+        select(Organization.id.label("id"), Organization.parent_organization_id.label("parent_id"))
+        .where(Organization.id == organization_id)
+        .cte(name="organization_ancestors", recursive=True)
+    )
+    ancestor_tree = ancestor_tree.union(
+        select(Organization.id.label("id"), Organization.parent_organization_id.label("parent_id")).join(
+            ancestor_tree,
+            Organization.id == ancestor_tree.c.parent_id,
+        )
+    )
+    rows = db.execute(select(ancestor_tree.c.id)).scalars().all()
+    return {str(organization_id) for organization_id in rows}

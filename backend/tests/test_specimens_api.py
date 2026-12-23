@@ -432,3 +432,20 @@ def test_organization_scope_uses_parent_and_descendant_boundaries(db):
     assert organization_scope(db, user) == expected
     assert organization_descendants(db, str(parent.id)) == expected
     assert str(sibling.id) not in expected
+
+
+
+def test_organization_ancestor_scope_is_visible_for_template_inheritance(db):
+    from app.services.organization_access import organization_ancestors
+
+    directorate = Organization(name="دائرة اختبار", code="ANCESTOR-DIR")
+    sector = Organization(
+        name="قطاع اختبار", code="ANCESTOR-SEC", parent=directorate
+    )
+    center = Organization(
+        name="مركز اختبار", code="ANCESTOR-CENTER", parent=sector
+    )
+    db.add(directorate)
+    db.flush()
+    expected = {str(directorate.id), str(sector.id), str(center.id)}
+    assert organization_ancestors(db, str(center.id)) == expected

@@ -44,6 +44,7 @@ from app.models.specimen import (
 )
 from app.models.user import User
 from app.services.organization_access import (
+    organization_ancestors,
     organization_descendants,
     organization_scope as _organization_scope,
     require_organization_access as _require_org_access,
@@ -1062,10 +1063,15 @@ def list_form_templates(
     scope = _organization_scope(db, current_user)
     query = db.query(FormTemplate)
     if scope is not None:
+        visible_template_scopes = set(scope)
+        if current_user.organization_id:
+            visible_template_scopes.update(
+                organization_ancestors(db, str(current_user.organization_id))
+            )
         query = query.filter(
             or_(
                 FormTemplate.organization_scope_id.is_(None),
-                FormTemplate.organization_scope_id.in_(scope),
+                FormTemplate.organization_scope_id.in_(visible_template_scopes),
             )
         )
     if status:
@@ -1099,7 +1105,7 @@ def create_form_template(
         raise ValidationError(str(exc)) from exc
     latest = db.query(FormTemplate).filter(
         FormTemplate.code == payload.code
-    ).order_by(FormTemplate.version.desc()).first()
+    ).order_by(FormTemplate.version.desc()).with_for_update().first()
     version = latest.version + 1 if latest else 1
     row = FormTemplate(
         code=payload.code,
@@ -1112,7 +1118,13 @@ def create_form_template(
         created_by=str(current_user.id),
     )
     db.add(row)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise ConflictError(
+            "تم إنشاء إصدار متزامن لهذا النموذج؛ أعد تحميل المكتبة ثم حاول مجدداً"
+        ) from exc
     db.refresh(row)
     return {"id": str(row.id), "code": row.code, "version": row.version, "status": row.status}
 
@@ -1211,7 +1223,29 @@ def submit_form(
         submitted_at=datetime.now(timezone.utc).replace(tzinfo=None),
     )
     db.add(row)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        duplicate = db.query(FormSubmission).filter(
+            FormSubmission.idempotency_key == payload.idempotency_key
+        ).first()
+        if duplicate:
+            same_submission = (
+                duplicate.template_id == payload.template_id
+                and duplicate.organization_id == payload.organization_id
+                and duplicate.specimen_id == payload.specimen_id
+                and duplicate.payload_json == canonical_payload
+            )
+            if same_submission:
+                return {
+                    "id": str(duplicate.id), "template_id": duplicate.template_id,
+                    "template_version": duplicate.template_version,
+                    "status": duplicate.status,
+                    "submitted_at": duplicate.submitted_at.isoformat(),
+                }
+            raise ConflictError("مفتاح إرسال النموذج مستخدم مع بيانات مختلفة") from exc
+        raise ConflictError("تعارض أثناء حفظ النموذج؛ أعد المحاولة بنفس مفتاح العملية") from exc
     db.refresh(row)
     return {
         "id": str(row.id), "template_id": row.template_id,
