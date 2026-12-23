@@ -173,3 +173,8 @@ A specimen marked missing remains assigned to its last confirmed location. If fo
 - The cached profile is a local offline-session convenience only. It is not a server credential and grants no online API access; the server revalidates the actual HttpOnly-cookie session and organization scope when queued work is synchronized.
 - Explicit logout removes the offline profile but leaves queued specimen operations encrypted and bound to their original user ID. The original user must authenticate again online before those operations can synchronize.
 - Use dedicated, physically controlled workstations or devices, operating-system login/lock, and explicit logout at shift handover. Do not use shared public devices for offline specimen registration.
+
+
+## 17. Intermediate-sector forwarding and custody visibility
+
+A specimen received at an intermediate sector may be prepared for dispatch and forwarded along an approved route without being marked finally accepted by a laboratory. A facility retains read access to a specimen it handled in the custody history, including a shipment declared missing at the receiving end; missing shipment events are linked to the recorded shipment endpoints without falsely claiming physical receipt. Recovery requires the operator to be authorized for the specimen's custody history and for the actual organization where it was found.

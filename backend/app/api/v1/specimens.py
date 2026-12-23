@@ -115,10 +115,19 @@ def _specimen_scope_clause(db: Session, organization_ids: set[str]):
     """A facility retains visibility of specimens it handled in the custody chain."""
     if not organization_ids:
         return or_(Specimen.origin_organization_id.is_(None))
-    historical_specimen_ids = db.query(CustodyEvent.sample_id).filter(
-        or_(
-            CustodyEvent.from_organization_id.in_(organization_ids),
-            CustodyEvent.to_organization_id.in_(organization_ids),
+    historical_specimen_ids = (
+        db.query(CustodyEvent.sample_id)
+        .outerjoin(
+            SpecimenShipment,
+            CustodyEvent.shipment_id == SpecimenShipment.id,
+        )
+        .filter(
+            or_(
+                CustodyEvent.from_organization_id.in_(organization_ids),
+                CustodyEvent.to_organization_id.in_(organization_ids),
+                SpecimenShipment.sender_organization_id.in_(organization_ids),
+                SpecimenShipment.receiver_organization_id.in_(organization_ids),
+            )
         )
     )
     return or_(
@@ -988,9 +997,11 @@ def recover_missing_specimen(
     ).with_for_update().first()
     if not specimen:
         raise NotFoundError("العينة غير موجودة")
-    _require_org_access(
-        db, current_user, specimen.current_organization_id, active_only=False
-    )
+    scope = _organization_scope(db, current_user)
+    if scope is not None and not db.query(Specimen.id).filter(
+        Specimen.id == str(specimen.id), _specimen_scope_clause(db, scope)
+    ).first():
+        raise ForbiddenError("لا تملك صلاحية استعادة هذه العينة ضمن سجل عهدتك")
     _require_org_access(db, current_user, payload.found_at_organization_id)
     prior_event = db.query(CustodyEvent).filter(
         CustodyEvent.idempotency_key == payload.idempotency_key

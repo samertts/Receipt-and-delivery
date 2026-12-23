@@ -922,6 +922,25 @@ def test_missing_specimen_can_be_recovered_with_audited_handover(
     )
     assert _unwrap(missing)["status"] == "missing"
 
+    from app.models.user import User
+    from app.services.security import hash_password
+    recovery_user = User(
+        username="sector_recovery_user",
+        full_name="Sector Recovery User",
+        password_hash=hash_password("Sector@123"),
+        role="supervisor",
+        status="active",
+        organization_id=str(receiver.id),
+    )
+    db.add(recovery_user)
+    db.commit()
+    recovery_login = client.post(
+        "/api/v1/auth/login",
+        json={"username": "sector_recovery_user", "password": "Sector@123"},
+    )
+    assert recovery_login.status_code == 200
+    recovery_token = recovery_login.json()["data"]["access_token"]
+
     recovered = client.post(
         f"/api/bls/specimens/{specimen['id']}/recover",
         json={
@@ -929,7 +948,7 @@ def test_missing_specimen_can_be_recovered_with_audited_handover(
             "reason": "تم العثور على العينة والتحقق من هويتها وسلامة ملصقها",
             "idempotency_key": "specimen-recovery-01",
         },
-        headers=_headers(admin_token),
+        headers=_headers(recovery_token),
     )
     assert recovered.status_code == 200
     recovered_data = _unwrap(recovered)
