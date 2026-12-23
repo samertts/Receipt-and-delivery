@@ -404,31 +404,21 @@ Restart:
 sudo systemctl restart postgresql
 ```
 
-### 6.2 Initialize Database Schema
+### 6.2 Apply Database Migrations
 
-The backend automatically runs `Base.metadata.create_all()` on startup via `start.sh`. No manual migration step is needed for the initial deployment.
-
-To initialize manually (e.g. before starting the service):
+Production and staging must use Alembic migrations; `Base.metadata.create_all()` is disabled in these environments. Run migrations once from a designated operator shell after a verified backup, never from every application replica.
 
 ```bash
 cd /opt/lab-receipt-system/backend
 source venv/bin/activate
-python -c "from app.db.session import init_db; init_db()"
+alembic -c alembic.ini upgrade head
+alembic -c alembic.ini current
+alembic -c alembic.ini check
 ```
 
-### 6.3 Seed Initial Data
+### 6.3 Create the Initial Administrator
 
-```bash
-cd /opt/lab-receipt-system/backend
-source venv/bin/activate
-python -c "
-from app.db.session import SessionLocal
-from app.services.user import create_user
-db = SessionLocal()
-create_user(db, email='admin@example.com', password='<strong-password>', is_superuser=True)
-db.close()
-"
-```
+Use the one-time audited bootstrap CLI described in section 2.5. Do not call undocumented `create_user` functions or insert plaintext credentials into scripts. The bootstrap command refuses to run if any administrator already exists.
 
 ---
 
