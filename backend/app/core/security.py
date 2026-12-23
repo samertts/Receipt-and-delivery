@@ -118,7 +118,10 @@ class RedisRateLimiter:
             return fallback_limiter.is_rate_limited(key)
 
 
-fallback_limiter = MemoryRateLimiter(\n    max_requests=settings.rate_limit_api_max,\n    window_seconds=settings.rate_limit_api_window,\n)
+fallback_limiter = MemoryRateLimiter(
+    max_requests=settings.rate_limit_api_max,
+    window_seconds=settings.rate_limit_api_window,
+)
 api_rate_limiter = MemoryRateLimiter(
     max_requests=settings.rate_limit_api_max,
     window_seconds=settings.rate_limit_api_window,
