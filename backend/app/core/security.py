@@ -179,7 +179,7 @@ async def rate_limit_middleware(request: Request, call_next):
         if db_limited:
             logger.warning(
                 "Login rate limit exceeded",
-                extra={"ip_address": client_ip, "path": request.url.path},
+                extra={"path": request.url.path},
             )
             return JSONResponse(
                 status_code=429,
