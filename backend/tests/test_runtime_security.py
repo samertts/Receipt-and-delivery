@@ -3,7 +3,8 @@ import pytest
 from app.core.config import Settings
 
 
-DEFAULT_DATABASE_URL = "postgresql+psycopg://lab_user:lab_pass@localhost:5432/lab_txn"\nSTRONG_SECRET = "test-secret-key-with-at-least-32-bytes"
+DEFAULT_DATABASE_URL = "postgresql+psycopg://lab_user:lab_pass@localhost:5432/lab_txn"
+STRONG_SECRET = "test-secret-key-with-at-least-32-bytes"
 
 
 def test_production_rejects_default_database_credentials():
