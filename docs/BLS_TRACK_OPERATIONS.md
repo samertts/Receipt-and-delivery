@@ -165,3 +165,11 @@ A quarantined specimen cannot be dispatched to another health center or sector. 
 ## 15. Missing specimen recovery
 
 A specimen marked missing remains assigned to its last confirmed location. If found later, an authorized receiving user records the actual finding organization, reason and idempotency key through the recovery workflow. The system appends a new custody event; it does not rewrite the original missing event or shipment record.
+
+
+## 16. Offline authenticated session
+
+- After a successful online profile load, the minimal user profile and permissions are encrypted in IndexedDB for up to 24 hours so the installed PWA can reopen during an outage.
+- The cached profile is a local offline-session convenience only. It is not a server credential and grants no online API access; the server revalidates the actual HttpOnly-cookie session and organization scope when queued work is synchronized.
+- Explicit logout removes the offline profile but leaves queued specimen operations encrypted and bound to their original user ID. The original user must authenticate again online before those operations can synchronize.
+- Use dedicated, physically controlled workstations or devices, operating-system login/lock, and explicit logout at shift handover. Do not use shared public devices for offline specimen registration.

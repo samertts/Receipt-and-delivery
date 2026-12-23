@@ -2,6 +2,7 @@ import { ref, computed } from 'vue'
 import { defineStore } from 'pinia'
 import { authApi } from '../api'
 import { clearSession, getSessionUser, setSession } from '../api/tokenStore'
+import { cacheOfflineProfile, readOfflineProfile, clearOfflineProfile } from '../offline/blsQueue'
 
 export const useAuthStore = defineStore('auth', () => {
   const user = ref(getSessionUser())
@@ -16,11 +17,12 @@ export const useAuthStore = defineStore('auth', () => {
   const isAdmin = computed(() => user.value?.role === 'admin')
   const userRole = computed(() => user.value?.role || '')
 
-  function applyProfile(profile) {
+  function applyProfile(profile, persistOffline = true) {
     user.value = profile
     permissions.value = profile?.permissions || []
     roles.value = profile?.roles || []
     setSession({ user: user.value })
+    if (persistOffline) cacheOfflineProfile(profile).catch(() => {})
     return profile
   }
 
@@ -33,7 +35,15 @@ export const useAuthStore = defineStore('auth', () => {
     try {
       await authApi.refresh()
       return loadProfile(true)
-    } catch {
+    } catch (error) {
+      if (!error.response) {
+        try {
+          const cached = await readOfflineProfile()
+          if (cached) return applyProfile(cached, false)
+        } catch {
+          // Offline profile storage may be unavailable; fail closed below.
+        }
+      }
       await logout(false)
       return null
     }
@@ -53,10 +63,19 @@ export const useAuthStore = defineStore('auth', () => {
       const response = await authApi.me()
       return applyProfile(response.data)
     } catch (error) {
+      if (!error.response) {
+        try {
+          const cached = await readOfflineProfile()
+          if (cached) return applyProfile(cached, false)
+        } catch {
+          // No usable offline profile; clear local authorization state.
+        }
+      }
       user.value = null
       permissions.value = []
       roles.value = []
       clearSession()
+      await clearOfflineProfile().catch(() => {})
       throw error
     } finally {
       sessionLoaded.value = true
@@ -78,6 +97,7 @@ export const useAuthStore = defineStore('auth', () => {
     refreshToken.value = ''
     sessionLoaded.value = true
     clearSession()
+    await clearOfflineProfile().catch(() => {})
   }
 
   async function changePassword(currentPassword, newPassword) {

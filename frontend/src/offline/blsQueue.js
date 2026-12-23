@@ -7,6 +7,33 @@ export async function getBlsDeviceId(){const k='bls-track-device-id';try{let v=l
 async function keyFor(db){if(!crypto?.subtle)throw Error('يتطلب التشفير المحلي HTTPS أو سياقاً آمناً');let r=db.transaction(META,'readonly'),d=done(r),x=await req(r.objectStore(META).get('aes'));await d;if(x?.value)return x.value;const k=await crypto.subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt']);r=db.transaction(META,'readwrite');d=done(r);const s=r.objectStore(META),existing=await req(s.get('aes'));if(existing?.value){await d;return existing.value}s.put({key:'aes',value:k});await d;return k}
 async function enc(k,p){const iv=crypto.getRandomValues(new Uint8Array(12)),plain=new TextEncoder().encode(JSON.stringify(p)),cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv},k,plain);return{iv:[...iv],cipher:[...new Uint8Array(cipher)]}}
 async function dec(k,r){const p=await crypto.subtle.decrypt({name:'AES-GCM',iv:new Uint8Array(r.iv)},k,new Uint8Array(r.cipher));return JSON.parse(new TextDecoder().decode(p))}
+export async function cacheOfflineProfile(profile){
+ if(!profile?.id)throw Error('هوية الحساب غير متاحة للحفظ المحلي');
+ const db=await openDb();
+ try{
+  const k=await keyFor(db),encrypted=await enc(k,profile),tx=db.transaction(META,'readwrite'),d=done(tx);
+  tx.objectStore(META).put({key:'offline-profile',ownerUserId:String(profile.id),ownerOrganizationId:profile.organization_id?String(profile.organization_id):'',role:String(profile.role||''),cachedAt:new Date().toISOString(),...encrypted});
+  await d;
+ }finally{db.close()}
+}
+export async function readOfflineProfile(){
+ const db=await openDb();
+ try{
+  const tx=db.transaction(META,'readonly'),d=done(tx),row=await req(tx.objectStore(META).get('offline-profile'));await d;
+  if(!row)return null;
+  const age=Date.now()-Date.parse(row.cachedAt);
+  if(!Number.isFinite(age)||age<0||age>24*60*60*1000)return null;
+  const k=await keyFor(db),profile=await dec(k,row);
+  if(!profile?.id||String(profile.id)!==row.ownerUserId)return null;
+  if((profile.organization_id?String(profile.organization_id):'')!==row.ownerOrganizationId||String(profile.role||'')!==row.role)return null;
+  return profile;
+ }finally{db.close()}
+}
+export async function clearOfflineProfile(){
+ const db=await openDb();
+ try{const tx=db.transaction(META,'readwrite'),d=done(tx);tx.objectStore(META).delete('offline-profile');await d}
+ finally{db.close()}
+}
 export async function cacheBlsCatalogs(catalogs,ownerUserId,ownerOrganizationId,role){
  if(!ownerUserId)throw Error('هوية الحساب مطلوبة لحفظ بيانات المؤسسات محلياً');
  const db=await openDb();
