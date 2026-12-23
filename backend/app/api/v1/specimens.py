@@ -970,6 +970,10 @@ def recover_missing_specimen(
     ).with_for_update().first()
     if not specimen:
         raise NotFoundError("العينة غير موجودة")
+    _require_org_access(
+        db, current_user, specimen.current_organization_id, active_only=False
+    )
+    _require_org_access(db, current_user, payload.found_at_organization_id)
     prior_event = db.query(CustodyEvent).filter(
         CustodyEvent.idempotency_key == payload.idempotency_key
     ).first()
@@ -984,7 +988,6 @@ def recover_missing_specimen(
         raise ConflictError("مفتاح استعادة العينة مستخدم لعملية مختلفة")
     if specimen.status != SpecimenStatus.MISSING.value:
         raise ConflictError("لا يمكن استعادة عينة ليست مسجلة كمفقودة")
-    _require_org_access(db, current_user, payload.found_at_organization_id)
     validate_transition(
         SpecimenStatus.MISSING,
         SpecimenStatus.QUARANTINED,

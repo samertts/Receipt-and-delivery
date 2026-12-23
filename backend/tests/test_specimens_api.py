@@ -369,6 +369,17 @@ def test_late_specimen_is_quarantined_at_laboratory_receipt_not_registration(
     )
     assert decision.status_code == 200
     assert _unwrap(decision)["status"] == "accepted"
+    replay_decision = client.post(
+        f"/api/bls/specimens/{specimen['id']}/decision",
+        json={
+            "decision": "accepted",
+            "reason": "مراجعة مختبرية موثقة بعد تقييم التأخير",
+            "idempotency_key": "decision-late-specimen-01",
+        },
+        headers=_headers(admin_token),
+    )
+    assert replay_decision.status_code == 200
+    assert _unwrap(replay_decision)["status"] == "accepted"
 
 
 def test_quarantined_specimen_can_only_be_forwarded_to_lab_for_review(
