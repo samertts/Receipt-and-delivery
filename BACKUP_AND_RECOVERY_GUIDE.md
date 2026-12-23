@@ -173,3 +173,38 @@ for b in backups:
 1. Check SQLite version compatibility
 2. Verify backup file is not corrupted
 3. Check for incomplete backups
+
+
+## PostgreSQL production backup and disaster recovery
+
+The SQLite backup instructions above apply only to the legacy desktop application. They are not a production backup plan for BLS-Track.
+
+### Minimum PostgreSQL protection
+
+- Use PostgreSQL physical base backups plus continuous WAL archiving for point-in-time recovery (PITR); a daily logical dump alone cannot meet a five-minute RPO.
+- Use a maintained tool such as pgBackRest or an equivalently reviewed backup system. Store encrypted backups and WAL archives in a separate Iraqi-controlled site or approved storage account, not on the same disk or Docker host as the primary.
+- Also take periodic logical dumps (`pg_dump -Fc`) for portability and selective recovery.
+- Protect credentials and encryption keys outside the repository and outside the backup bucket.
+- Monitor backup completion, archive continuity, storage capacity, and replication lag.
+- Retain at least one immutable/offline recovery copy to reduce ransomware and administrator-error risk.
+
+### Restore verification
+
+A backup is not accepted merely because the command succeeded. On a clean isolated recovery host:
+
+1. Restore the base backup and required WAL to a new data directory.
+2. Start PostgreSQL without network exposure to production clients.
+3. Verify the target recovery timestamp and database consistency.
+4. Run Alembic current/check and BLS-Track integrity checks.
+5. Verify specimen counts, shipment counts, custody event hash chains, foreign keys, and selected anonymized end-to-end specimen journeys.
+6. Record restore duration, recovered timestamp, missing-WAL gaps, and RPO/RTO results.
+7. Destroy or securely sanitize the temporary recovery environment after approval.
+
+### Proposed operational objectives
+
+- RPO: at most 5 minutes for a declared site disaster, only when measured WAL replication/archive lag is within target.
+- RTO: at most 2 hours for central-site failover.
+- Restore test: monthly; failover drill: quarterly.
+- Alert when replication lag exceeds 60 seconds or the latest successful backup is older than 24 hours.
+
+These are proposed targets requiring approval and field validation. A standby replica is not a substitute for independent backups. Never restore over the only production copy as a test.

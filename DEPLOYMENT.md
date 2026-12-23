@@ -58,10 +58,10 @@ The production stack uses `docker-compose.prod.yml` with:
 | Service | Image | Role |
 |---|---|---|
 | `db` | `postgres:16-alpine` | PostgreSQL with tuned config |
-| `backend` | Custom `backend/Dockerfile` | FastAPI via uvicorn workers, auto‑runs `init_db()` on start |
+| `backend` | Custom `backend/Dockerfile` | FastAPI via uvicorn; production schema changes are applied by a separate one-shot migration service |
 | `frontend` | Custom `frontend/Dockerfile` | Multi‑stage build: Vite produces static files → nginx:alpine serves them + proxies `/api/` to backend |
 
-No separate nginx reverse proxy is needed — the frontend container includes it. API calls from the SPA go to `/api/*` (same origin), and nginx forwards them to the backend. CORS is not needed in production since there's no cross-origin traffic.
+No separate nginx reverse proxy is needed for a single-node pilot — the frontend container includes it. API calls from the SPA go to `/api/*` (same origin), and nginx forwards them to the backend. For a multi-site deployment, place an approved TLS-terminating gateway/load balancer in front of the sites. CORS must remain explicitly restricted to approved origins.
 
 ### 2.1 Install Docker
 
@@ -97,12 +97,20 @@ POSTGRES_PASSWORD=<generate a strong random password>
 
 All other variables have sensible defaults. See `deploy/.env.prod.example` for the full list.
 
-### 2.4 Build and Start
+### 2.4 Build, migrate once, and start
+
+Do not let every backend replica run Alembic at startup. Apply migrations exactly once from the designated deployment operator after a verified backup:
 
 ```bash
-docker compose -f docker-compose.prod.yml up -d --build
+docker compose -f docker-compose.prod.yml build
+docker compose -f docker-compose.prod.yml up -d db
+docker compose -f docker-compose.prod.yml ps db
+docker compose -f docker-compose.prod.yml --profile migration run --rm migrate
+docker compose -f docker-compose.prod.yml up -d backend frontend
 docker compose -f docker-compose.prod.yml ps
 ```
+
+Keep `RUN_MIGRATIONS=false` on all application nodes. The migration profile is a one-shot job; do not run it concurrently on primary and standby sites.
 
 ### 2.5 Create Initial Admin User
 
@@ -740,3 +748,42 @@ docker image prune -f
 | 5432 | PostgreSQL | 127.0.0.1 (container) | Database (not exposed) |
 | 8000 | uvicorn | container internal | FastAPI backend (not exposed) |
 | 9100 | node_exporter | 127.0.0.1 | Metrics (optional) |
+
+
+## 13. BLS-Track two-site availability and disaster recovery
+
+The approved target is one central production site and one physically separate standby site, both hosted within Iraqi jurisdiction unless the competent authority explicitly approves otherwise.
+
+### Database topology
+
+- Use one writable PostgreSQL primary at a time.
+- Use PostgreSQL physical streaming replication to a standby. For an inter-site link, asynchronous replication is normally the availability-preserving starting point; monitor replay lag and explicitly accept that failover may lose transactions not yet replicated.
+- Do not run two independently writable databases and do not treat the offline specimen queue as database replication.
+- Promote the standby only through a controlled failover procedure with fencing of the old primary to prevent split-brain writes.
+- Keep independent encrypted base backups and WAL archives. Replication is not a backup: accidental deletion or logical corruption can replicate.
+- Keep encryption keys separate from the backup storage and restrict access to named administrators.
+
+### Initial service objectives (proposed, not yet measured)
+
+| Measure | Initial target |
+|---|---:|
+| RPO for a declared site disaster | 5 minutes maximum, subject to measured replication lag |
+| RTO for central-site failover | 2 hours |
+| Backup restore exercise | Monthly |
+| Full failover exercise | Quarterly |
+| Replication lag alert | 60 seconds |
+| Backup age alert | 24 hours |
+
+These are engineering targets, not current guarantees. The authority must approve them after measuring WAN reliability, storage, and staffing. If replication lag exceeds the approved RPO, the dashboard must show degraded protection and the operator must not claim zero data loss.
+
+### Controlled deployment and failover
+
+1. Confirm the latest backup and WAL archive are complete and verified.
+2. Confirm replication health and standby replay lag.
+3. Apply schema migrations once on the designated primary before rolling out application nodes.
+4. Keep standby application nodes in a non-writable/standby state until failover is declared.
+5. During failover, fence the old primary, promote the standby, verify database identity and schema version, then direct application traffic to the new primary.
+6. Rebuild the former primary as a replica; never reconnect it as an independent writer.
+7. Record approvals, timestamps, operators, data-loss estimate, and post-failover reconciliation in the audit record.
+
+No automatic failover is enabled by this repository alone. It requires infrastructure-level fencing, monitoring, replication, secure networking and rehearsed operator procedures.
