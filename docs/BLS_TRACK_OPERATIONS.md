@@ -194,3 +194,8 @@ For a single controlled deployment operator, after confirming a verified backup 
 6. For a standby database, use a documented PostgreSQL replication/failover design. Do not point two writable application sites at independently writable databases and assume application-level sync will preserve custody integrity.
 
 Never apply migrations to the only production database without a verified, restorable backup. Rehearse upgrades and rollback/forward-recovery procedures on a recent sanitized copy first.
+
+
+### Private PostgreSQL replication network
+
+The Compose database port binds to loopback by default. If a separate standby site requires physical streaming replication, set `POSTGRES_BIND_ADDRESS` to the primary site's private VPN/interface IP only after the network tunnel, host firewall, PostgreSQL `pg_hba.conf`, and a dedicated least-privilege replication account have been configured. Permit TCP 5432 only from the standby's fixed private address; never publish PostgreSQL to the public Internet. If no approved replication link is configured, leave the loopback default unchanged.
