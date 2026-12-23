@@ -171,27 +171,33 @@ jobs:
                       RETURNING id
                   """)
                   event_id = cur.fetchone()[0]
-                  for statement in (
+                  for index, statement in enumerate((
                       "UPDATE sample_custody_events SET reason = 'tamper' WHERE id = %s",
                       "DELETE FROM sample_custody_events WHERE id = %s",
-                  ):
+                  )):
+                      savepoint = f"custody_guard_{index}"
+                      cur.execute(f"SAVEPOINT {savepoint}")
                       try:
                           cur.execute(statement, (event_id,))
                       except psycopg.Error as exc:
                           if exc.sqlstate != "55000":
                               raise
-                          conn.rollback()
-                          with conn.cursor() as verify:
-                              verify.execute("SELECT 1 FROM sample_custody_events WHERE id = %s", (event_id,))
-                              assert verify.fetchone() is not None
+                          cur.execute(f"ROLLBACK TO SAVEPOINT {savepoint}")
+                          cur.execute(f"RELEASE SAVEPOINT {savepoint}")
+                          cur.execute("SELECT 1 FROM sample_custody_events WHERE id = %s", (event_id,))
+                          assert cur.fetchone() is not None
                       else:
                           raise AssertionError("Custody mutation unexpectedly succeeded")
+                  cur.execute("SAVEPOINT custody_guard_truncate")
                   try:
                       cur.execute("TRUNCATE sample_custody_events")
                   except psycopg.Error as exc:
                       if exc.sqlstate != "55000":
                           raise
-                      conn.rollback()
+                      cur.execute("ROLLBACK TO SAVEPOINT custody_guard_truncate")
+                      cur.execute("RELEASE SAVEPOINT custody_guard_truncate")
+                      cur.execute("SELECT 1 FROM sample_custody_events WHERE id = %s", (event_id,))
+                      assert cur.fetchone() is not None
                   else:
                       raise AssertionError("Custody truncate unexpectedly succeeded")
           PY
