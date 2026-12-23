@@ -11,7 +11,11 @@ from app.core.exceptions import ConflictError, ForbiddenError, NotFoundError, Va
 from app.models.organization import Organization
 from app.models.user import User
 from app.repositories import OrganizationRepository
-from app.services.organization_access import organization_scope, require_organization_access
+from app.services.organization_access import (
+    organization_descendants,
+    organization_scope,
+    require_organization_access,
+)
 
 
 class OrganizationService:
@@ -116,12 +120,13 @@ class OrganizationService:
             updates["parent_organization_id"] = parent_organization_id
         if status is not None:
             if status == "inactive":
-                child = self.db.query(Organization).filter(
-                    Organization.parent_organization_id == org_id,
-                    Organization.status == "active"
-                ).first()
-                if child:
-                    raise ConflictError("عطّل المؤسسات التابعة أو انقلها أولاً")
+                descendants = organization_descendants(self.db, org_id) - {str(org_id)}
+                active_descendant = self.db.query(Organization.id).filter(
+                    Organization.id.in_(descendants),
+                    Organization.status == "active",
+                ).first() if descendants else None
+                if active_descendant:
+                    raise ConflictError("لا يمكن تعطيل مؤسسة لها مؤسسات تابعة نشطة؛ عطّلها أو انقلها أولاً")
             updates["status"] = status
         if updates:
             org = self.repo.update(org_id, **updates)

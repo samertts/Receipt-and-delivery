@@ -73,3 +73,39 @@ def test_organization_scope_returns_only_descendants(db):
         str(root.id), str(child.id), str(grandchild.id)
     }
     assert organization_scope(db, SimpleNamespace(role="admin", organization_id=None)) is None
+
+
+
+def test_cannot_deactivate_parent_with_active_grandchild_under_inactive_child(db):
+    import pytest
+
+    from app.core.exceptions import ConflictError
+    from app.models.organization import Organization
+    from app.services.organization_service import OrganizationService
+
+    root = Organization(name="Hierarchy Root", code="HIER-ROOT", status="active")
+    db.add(root)
+    db.flush()
+    child = Organization(
+        name="Hierarchy Child",
+        code="HIER-CHILD",
+        status="inactive",
+        parent_organization_id=str(root.id),
+    )
+    db.add(child)
+    db.flush()
+    grandchild = Organization(
+        name="Hierarchy Grandchild",
+        code="HIER-GRANDCHILD",
+        status="active",
+        parent_organization_id=str(child.id),
+    )
+    db.add(grandchild)
+    db.commit()
+
+    with pytest.raises(ConflictError, match="مؤسسات تابعة نشطة"):
+        OrganizationService(db).update_organization(
+            str(root.id), status="inactive"
+        )
+    db.refresh(root)
+    assert root.status == "active"
