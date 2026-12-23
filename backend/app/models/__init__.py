@@ -14,3 +14,4 @@ from app.models.sync_log import SyncLog as SyncLog  # noqa: F401
 from app.models.transaction import Transaction as Transaction  # noqa: F401
 from app.models.transaction_item import TransactionItem as TransactionItem  # noqa: F401
 from app.models.user import User as User  # noqa: F401
+from app.models.login_rate_limit import LoginRateLimit as LoginRateLimit  # noqa: F401\n

@@ -3,7 +3,7 @@ from app.models.attachment import Attachment
 from app.models.custody_event import CustodyEvent
 from app.models.audit_log import AuditLog
 from app.models.blacklisted_token import BlacklistedToken
-from app.models.organization import Organization
+from app.models.organization import Organization\nfrom app.models.login_rate_limit import LoginRateLimit
 from app.models.specimen import (
     FormSubmission,
     FormTemplate,
@@ -26,7 +26,7 @@ __all__ = [
     "BlacklistedToken",
     "FormSubmission",
     "FormTemplate",
-    "Organization",
+    "Organization",\n    "LoginRateLimit",
     "ShipmentItem",
     "Specimen",
     "SpecimenRoute",

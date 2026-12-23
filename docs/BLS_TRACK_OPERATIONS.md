@@ -203,15 +203,15 @@ The Compose database port binds to loopback by default. If a separate standby si
 
 ## 18. Rate-limiting deployment gate
 
-The current FastAPI rate limiter is process-local memory. It is useful as a per-process secondary control, but it is not a distributed limit across multiple Uvicorn workers, containers, or the primary and standby sites. Restarting a process also resets its counters.
+Login attempts now use an atomic PostgreSQL-backed fixed-window counter shared by application workers and the replicated database. Client addresses are HMAC-hashed before storage; raw IP addresses are not persisted. If the shared counter store is unavailable, login requests fail closed with HTTP 503 rather than falling back to per-process memory.
 
-Until a shared limiter is implemented and tested:
-- Keep one Uvicorn worker per application container (`WEB_CONCURRENCY=1`).
-- Enforce shared login and API limits at the approved central reverse proxy/API gateway, with limits applied consistently across all backend replicas.
-- Do not treat the in-process limiter as the sole defense against credential stuffing or request floods.
-- Verify gateway limits, forwarded-client-IP trust, and failover behavior during the security acceptance test.
+The general API limiter remains process-local unless Redis is explicitly configured. It is a secondary per-process control, not a distributed limit across workers or sites. Therefore:
+- Keep one Uvicorn worker per application container (`WEB_CONCURRENCY=1`) until gateway limits are verified.
+- Enforce shared API request limits at the approved central reverse proxy/API gateway, consistently across all backend replicas.
+- Do not treat the in-process API limiter as the sole defense against request floods.
+- Verify gateway limits, forwarded-client-IP trust, and failover behavior during security acceptance testing.
 
-A future Redis or PostgreSQL-backed distributed limiter must be introduced only after load tests establish the required throughput and failure behavior. When the shared limiter is unavailable, authentication endpoints must fail safely rather than silently bypassing rate limits.
+Login counters use fixed windows (default 5 attempts per 60 seconds) and stale hashed keys are periodically cleaned. The shared database is required for login rate-limit decisions; loss of that database already prevents normal authentication and is surfaced explicitly as a 503.
 
 
 ## 19. Automated backup status

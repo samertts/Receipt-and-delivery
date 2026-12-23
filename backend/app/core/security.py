@@ -10,6 +10,10 @@ from app.core.config import settings
 from app.core.logging import logger
 from fastapi import Request
 from fastapi.responses import JSONResponse
+from starlette.concurrency import run_in_threadpool
+
+from app.db.session import SessionLocal
+from app.services.rate_limit_service import check_login_rate_limit
 
 PASSWORD_MIN_LENGTH = 8
 PASSWORD_MAX_LENGTH = 128
@@ -118,16 +122,14 @@ class RedisRateLimiter:
 
 
 fallback_limiter = MemoryRateLimiter(max_requests=10, window_seconds=60)
-login_rate_limiter = MemoryRateLimiter(max_requests=5, window_seconds=60)
-api_rate_limiter = MemoryRateLimiter(max_requests=100, window_seconds=60)
+api_rate_limiter = MemoryRateLimiter(
+    max_requests=settings.rate_limit_api_max,
+    window_seconds=settings.rate_limit_api_window,
+)
 
 try:
     redis_url = getattr(settings, "redis_url", "")
     if redis_url:
-        login_rate_limiter = RedisRateLimiter(
-            max_requests=settings.rate_limit_login_max,
-            window_seconds=settings.rate_limit_login_window,
-        )
         api_rate_limiter = RedisRateLimiter(
             max_requests=settings.rate_limit_api_max,
             window_seconds=settings.rate_limit_api_window,
@@ -135,6 +137,14 @@ try:
         logger.info("Using Redis-backed rate limiter")
 except (ImportError, Exception) as e:
     logger.info(f"Using in-memory rate limiter ({e})")
+
+
+def _check_database_login_limit(client_ip: str) -> bool:
+    db = SessionLocal()
+    try:
+        return check_login_rate_limit(db, client_ip)
+    finally:
+        db.close()
 
 
 async def rate_limit_middleware(request: Request, call_next):
@@ -155,9 +165,20 @@ async def rate_limit_middleware(request: Request, call_next):
     client_ip = request.client.host if request.client else "unknown"
 
     if "/auth/login" in request.url.path:
-        if login_rate_limiter.is_rate_limited(client_ip):
+        try:
+            db_limited = await run_in_threadpool(_check_database_login_limit, client_ip)
+        except Exception:
+            logger.exception("Shared login rate-limit storage is unavailable")
+            return JSONResponse(
+                status_code=503,
+                content={
+                    "detail": "خدمة تسجيل الدخول غير متاحة مؤقتاً؛ تعذر التحقق من حدود المحاولات",
+                    "error_code": "RATE_LIMIT_BACKEND_UNAVAILABLE",
+                },
+            )
+        if db_limited:
             logger.warning(
-                "Rate limit exceeded",
+                "Login rate limit exceeded",
                 extra={"ip_address": client_ip, "path": request.url.path},
             )
             return JSONResponse(
