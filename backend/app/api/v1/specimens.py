@@ -709,7 +709,7 @@ def create_shipment(
         specimen = by_id[specimen_id]
         old_state = specimen.status
         event_time = dispatched_at
-        if old_state == SpecimenStatus.COLLECTED.value:
+        if old_state in {SpecimenStatus.COLLECTED.value, SpecimenStatus.ACCEPTED.value}:
             validate_transition(old_state, SpecimenStatus.READY_FOR_DISPATCH.value)
             _append_event(
                 db, specimen=specimen, actor=current_user,
