@@ -123,36 +123,39 @@ async function createSample(){
    pendingRegistration.value={...sample,collected_at:new Date(sample.collected_at).toISOString(),origin_device_id:await getBlsDeviceId(),idempotency_key:createIdempotencyKey(),metadata:{}}
   }
   const p=pendingRegistration.value;
-  await enqueueSpecimen(p,auth.user?.id);
+  let queued=false,storageWarning=false;
+  try{await enqueueSpecimen(p,auth.user?.id);queued=true}
+  catch(storageError){storageWarning=true;if(!online.value)throw storageError}
   if(!online.value){
+   if(!queued)throw Error('لا يمكن التسجيل دون اتصال لأن التخزين المحلي الآمن غير متاح');
    pendingRegistration.value=null;sample.patient_ref='';sample.order_ref='';
    notice.value='حُفظت العينة محلياً بصورة مشفرة؛ ستتم مزامنتها عند عودة الاتصال بالحساب نفسه.';
   }else{
    let created;
-   try{
-    created=await blsApi.createSpecimen(p);
-   }catch(e){
+   try{created=await blsApi.createSpecimen(p)}
+   catch(e){
     if([400,422].includes(e.response?.status)){
-     await acknowledgeSpecimen(p.idempotency_key);
+     if(queued)await acknowledgeSpecimen(p.idempotency_key);
      pendingRegistration.value=null;
      throw e;
     }
-    pendingRegistration.value=null;sample.patient_ref='';sample.order_ref='';
-    if(e.response?.status===409){
-     error.value=e.apiMessage||'يوجد تعارض في مفتاح العملية؛ احتفظنا بالطلب محلياً ولم نحذفه.';
+    if(queued){
+     pendingRegistration.value=null;sample.patient_ref='';sample.order_ref='';
+     if(e.response?.status===409)error.value=e.apiMessage||'يوجد تعارض في مفتاح العملية؛ احتفظنا بالطلب محلياً ولم نحذفه.';
+     else notice.value='حُفظت العملية محلياً بصورة مشفرة؛ ستُعاد بنفس مفتاح منع التكرار بعد استقرار الاتصال.';
     }else{
-     notice.value='حُفظت العملية محلياً بصورة مشفرة؛ ستُعاد بنفس مفتاح منع التكرار بعد استقرار الاتصال.';
+     error.value=e.apiMessage||'تعذر الاتصال بالخادم ولم يتوفر التخزين المحلي؛ بقيت بيانات النموذج الحالية لإعادة المحاولة.';
     }
    }
    if(created){
-    let acknowledged=true;
-    try{await acknowledgeSpecimen(p.idempotency_key)}catch{acknowledged=false}
+    let acknowledged=!queued;
+    if(queued){try{await acknowledgeSpecimen(p.idempotency_key)}catch{acknowledged=false}}
     pendingRegistration.value=null;sample.patient_ref='';sample.order_ref='';samplePage.value=1;
-    notice.value=acknowledged?'تم تسجيل '+created.data.specimen_no:'سُجلت العينة في الخادم؛ بقيت نسخة المزامنة المحلية وسيُعالج تكرارها بأمان.';
+    notice.value=(acknowledged?'تم تسجيل '+created.data.specimen_no:'سُجلت العينة في الخادم؛ بقيت نسخة المزامنة المحلية وسيُعالج تكرارها بأمان.')+(storageWarning?' (التخزين المحلي غير متاح على هذا الجهاز)':'');
     try{await loadSamples()}catch(e){error.value=e.apiMessage||'تم التسجيل، لكن تعذر تحديث قائمة العينات.'}
    }
   }
-  pending.value=await getPendingSpecimenCount();
+  try{pending.value=await getPendingSpecimenCount()}catch{pending.value=queued?1:0}
  }catch(e){
   error.value=e.apiMessage||e.message||'تعذر التسجيل';
  }finally{saving.value=false}
