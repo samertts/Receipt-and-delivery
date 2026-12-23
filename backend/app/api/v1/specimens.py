@@ -180,30 +180,32 @@ def _append_event(
     reason: str = "",
     metadata: dict[str, Any] | None = None,
 ) -> CustodyEvent:
+    def matches_existing(row: CustodyEvent) -> bool:
+        try:
+            existing_metadata = json.loads(row.metadata_json or "{}")
+        except (TypeError, json.JSONDecodeError):
+            return False
+        return (
+            row.sample_id == str(specimen.id)
+            and row.actor_id == str(actor.id)
+            and row.event_type == event_type
+            and row.from_state == from_state
+            and row.to_state == to_state
+            and row.shipment_id == shipment_id
+            and row.from_organization_id == from_org_id
+            and row.to_organization_id == to_org_id
+            and row.occurred_at == occurred_at
+            and row.reason == reason
+            and existing_metadata == (metadata or {})
+        )
+
     duplicate = (
         db.query(CustodyEvent)
         .filter(CustodyEvent.idempotency_key == idempotency_key)
         .first()
     )
     if duplicate:
-        try:
-            duplicate_metadata = json.loads(duplicate.metadata_json or "{}")
-        except (TypeError, json.JSONDecodeError):
-            duplicate_metadata = None
-        same_operation = (
-            duplicate.sample_id == str(specimen.id)
-            and duplicate.actor_id == str(actor.id)
-            and duplicate.event_type == event_type
-            and duplicate.from_state == from_state
-            and duplicate.to_state == to_state
-            and duplicate.shipment_id == shipment_id
-            and duplicate.from_organization_id == from_org_id
-            and duplicate.to_organization_id == to_org_id
-            and duplicate.occurred_at == occurred_at
-            and duplicate.reason == reason
-            and duplicate_metadata == (metadata or {})
-        )
-        if same_operation:
+        if matches_existing(duplicate):
             return duplicate
         raise ConflictError("مفتاح العملية مستخدم سابقاً لحدث مختلف")
     previous = (
@@ -242,8 +244,19 @@ def _append_event(
         event_hash=event_digest(event_body, previous_hash),
         metadata_json=json.dumps(metadata or {}, ensure_ascii=False),
     )
-    db.add(event)
-    db.flush()
+    try:
+        with db.begin_nested():
+            db.add(event)
+            db.flush()
+    except IntegrityError as exc:
+        duplicate = (
+            db.query(CustodyEvent)
+            .filter(CustodyEvent.idempotency_key == idempotency_key)
+            .first()
+        )
+        if duplicate and matches_existing(duplicate):
+            return duplicate
+        raise ConflictError("مفتاح العملية مستخدم بالتزامن لحدث مختلف") from exc
     return event
 
 
