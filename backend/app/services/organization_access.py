@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.exceptions import ForbiddenError, NotFoundError
@@ -12,20 +13,22 @@ def organization_scope(db: Session, user: User) -> set[str] | None:
         return None
     if not user.organization_id:
         raise ForbiddenError("الحساب غير مرتبط بمؤسسة. اطلب من مدير النظام تعيين المؤسسة.")
-    rows = db.query(Organization.id, Organization.parent_organization_id).all()
-    children: dict[str, list[str]] = {}
-    for org_id, parent_id in rows:
-        if parent_id:
-            children.setdefault(str(parent_id), []).append(str(org_id))
-    allowed = {str(user.organization_id)}
-    pending = [str(user.organization_id)]
-    while pending:
-        parent_id = pending.pop()
-        for child_id in children.get(parent_id, []):
-            if child_id not in allowed:
-                allowed.add(child_id)
-                pending.append(child_id)
-    return allowed
+    # A recursive CTE follows the indexed parent key instead of loading the
+    # entire organization table on every request. UNION (not UNION ALL) also
+    # prevents an accidental legacy cycle from recursing forever.
+    scope_tree = (
+        select(Organization.id.label("id"))
+        .where(Organization.id == user.organization_id)
+        .cte(name="organization_scope", recursive=True)
+    )
+    scope_tree = scope_tree.union(
+        select(Organization.id.label("id")).join(
+            scope_tree,
+            Organization.parent_organization_id == scope_tree.c.id,
+        )
+    )
+    rows = db.execute(select(scope_tree.c.id)).scalars().all()
+    return {str(organization_id) for organization_id in rows}
 
 
 def require_organization_access(

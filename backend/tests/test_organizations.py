@@ -39,3 +39,36 @@ class TestOrganizations:
             headers={"Authorization": f"Bearer {admin_token}"},
         )
         assert response.status_code == 200
+
+
+def test_organization_scope_returns_only_descendants(db):
+    from types import SimpleNamespace
+
+    from app.services.organization_access import organization_scope
+
+    root = Organization(name="Scope Root", code="SCOPE-ROOT", status="active")
+    other = Organization(name="Other Root", code="SCOPE-OTHER", status="active")
+    db.add_all([root, other])
+    db.flush()
+    child = Organization(
+        name="Scope Child", code="SCOPE-CHILD", status="active",
+        parent_organization_id=str(root.id),
+    )
+    sibling = Organization(
+        name="Other Child", code="SCOPE-OTHER-CHILD", status="active",
+        parent_organization_id=str(other.id),
+    )
+    db.add_all([child, sibling])
+    db.flush()
+    grandchild = Organization(
+        name="Scope Grandchild", code="SCOPE-GRANDCHILD", status="active",
+        parent_organization_id=str(child.id),
+    )
+    db.add(grandchild)
+    db.flush()
+
+    user = SimpleNamespace(role="supervisor", organization_id=str(root.id))
+    assert organization_scope(db, user) == {
+        str(root.id), str(child.id), str(grandchild.id)
+    }
+    assert organization_scope(db, SimpleNamespace(role="admin", organization_id=None)) is None
