@@ -13,6 +13,7 @@ from app.models.organization import Organization
 from app.models.user import User
 from app.repositories import UserRepository
 from app.services.security import hash_password
+from app.services.organization_access import organization_scope, require_organization_access
 
 
 class UserService:
@@ -21,16 +22,26 @@ class UserService:
         self.repo = UserRepository(db)
 
     def list_users(
-        self, page: int = 1, limit: int = 20, role: str = "", status: str = ""
+        self, page: int = 1, limit: int = 20, role: str = "", status: str = "",
+        current_user: User | None = None,
     ) -> tuple[list[User], int]:
-        filters = {}
+        query = self.db.query(User)
         if role:
-            filters["role"] = role
+            query = query.filter(User.role == role)
         if status:
-            filters["status"] = status
-        return self.repo.list(
-            page=page, limit=limit, filters=filters, order_by="created_at", desc=True
+            query = query.filter(User.status == status)
+        if current_user is not None and current_user.role != "admin":
+            allowed = organization_scope(self.db, current_user)
+            if allowed is not None:
+                query = query.filter(User.organization_id.in_(allowed))
+        total = query.count()
+        rows = (
+            query.order_by(User.created_at.desc())
+            .offset((page - 1) * limit)
+            .limit(limit)
+            .all()
         )
+        return rows, total
 
     def _validate_org(self, organization_id: str | None, role: str) -> None:
         # Legacy accounts may remain unassigned, but BLS-Track fails closed
@@ -77,10 +88,16 @@ class UserService:
         )
         return user
 
-    def get_user(self, user_id: str) -> User:
+    def get_user(self, user_id: str, current_user: User | None = None) -> User:
         user = self.repo.get(user_id)
         if not user:
             raise NotFoundError("المستخدم غير موجود")
+        if current_user is not None and current_user.role != "admin":
+            if not user.organization_id:
+                raise NotFoundError("المستخدم غير موجود")
+            require_organization_access(
+                self.db, current_user, user.organization_id, active_only=False
+            )
         return user
 
     def update_user(
