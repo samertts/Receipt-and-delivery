@@ -194,7 +194,7 @@ jobs:
         run: docker build --pull -f frontend/Dockerfile -t bls-frontend:ci frontend
 
       - name: Validate Nginx configuration
-        run: docker run --rm bls-frontend:ci nginx -t
+        run: docker run --rm --add-host backend:127.0.0.1 bls-frontend:ci nginx -t
 
   quality:
     runs-on: ubuntu-latest
