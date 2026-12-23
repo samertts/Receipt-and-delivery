@@ -113,7 +113,7 @@ const navGroups = computed(() => [
     title: L.nav.admin,
     items: [
       { path: '/organizations', label: L.nav.organizations, icon: ICONS.organizations, permission: 'view_organizations' },
-      { path: '/form-templates', label: 'مكتبة النماذج', icon: ICONS.settings, permission: 'manage_form_templates' },
+      { path: '/form-templates', label: 'مكتبة النماذج', icon: ICONS.settings, permission: 'view_specimens' },
       { path: '/auditlogs', label: L.nav.auditLogs, icon: ICONS.auditLogs, permission: 'view_audit_logs' },
     ],
   },
