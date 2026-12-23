@@ -647,7 +647,7 @@ def create_shipment(
         raise ConflictError("مفتاح الشحنة مستخدم مع بيانات مختلفة")
     specimens = db.query(Specimen).filter(
         Specimen.id.in_(payload.specimen_ids)
-    ).with_for_update().all()
+    ).order_by(Specimen.id.asc()).with_for_update().all()
     if len(specimens) != len(payload.specimen_ids):
         raise ValidationError("بعض معرفات العينات غير موجودة")
     by_id = {str(row.id): row for row in specimens}
