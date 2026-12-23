@@ -332,3 +332,31 @@ def test_late_specimen_can_be_reviewed_and_quarantined_at_laboratory_receipt(
         headers=_headers(admin_token),
     )
     assert _unwrap(detail)["status"] == "quarantined"
+
+
+def test_specimen_reference_must_be_a_pseudonymous_code(client, admin_token, db):
+    sender, _, specimen_type = _create_orgs_and_type(db)
+    base_payload = {
+        "specimen_type_id": str(specimen_type.id),
+        "origin_organization_id": str(sender.id),
+        "patient_ref": "Samer",
+        "order_ref": "ORDER-REF-PII-01",
+        "program_code": "PHC",
+        "collected_at": datetime.now(timezone.utc).isoformat(),
+        "collected_by": "COLLECTOR",
+        "priority": "routine",
+        "metadata": {},
+        "origin_device_id": "DEVICE-PII",
+        "idempotency_key": "registration-pii-ref-key-01",
+    }
+    rejected_name = client.post(
+        "/api/bls/specimens", json=base_payload, headers=_headers(admin_token)
+    )
+    assert rejected_name.status_code == 422
+
+    base_payload["patient_ref"] = "NID-123456789012"
+    base_payload["idempotency_key"] = "registration-pii-ref-key-02"
+    rejected_national_id = client.post(
+        "/api/bls/specimens", json=base_payload, headers=_headers(admin_token)
+    )
+    assert rejected_national_id.status_code == 422

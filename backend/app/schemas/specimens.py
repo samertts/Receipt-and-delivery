@@ -56,10 +56,11 @@ class SpecimenCreate(BaseModel):
     @classmethod
     def validate_pseudonymous_reference(cls, value: str) -> str:
         normalized = value.strip()
-        if not re.fullmatch(r"[A-Za-z][A-Za-z0-9._:/-]{2,119}", normalized):
-            raise ValueError("استخدم معرفاً مرجعياً مختبرياً دون اسم أو رقم وطني أو هاتف")
-        if re.fullmatch(r"\\d{10,18}", normalized):
-            raise ValueError("لا تستخدم رقماً وطنياً أو رقم هاتف كمعرف للعينة")
+        if not re.fullmatch(r"[A-Za-z]{2,10}-[A-Za-z0-9][A-Za-z0-9._:/-]{1,111}", normalized):
+            raise ValueError("استخدم معرفاً مرجعياً مشفراً بصيغة رمز-معرف، وليس اسماً أو رقماً مباشراً")
+        prefix = normalized.split("-", 1)[0].upper()
+        if prefix in {"NID", "NATIONAL", "PHONE", "MOBILE", "TEL"}:
+            raise ValueError("لا تستخدم الرقم الوطني أو الهاتف كمعرف للعينة")
         return normalized
 
     @field_validator("collected_at")
