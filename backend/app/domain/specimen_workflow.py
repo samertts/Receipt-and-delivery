@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import re
 from datetime import date, datetime
 from enum import StrEnum
 from typing import Any
@@ -94,23 +95,37 @@ def validate_temperature(
 
 
 def validate_form_definition(schema: dict[str, Any]) -> None:
+    if len(json.dumps(schema, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) > 32768:
+        raise ValueError("حجم تعريف النموذج يتجاوز 32 كيلوبايت")
     fields = schema.get("fields")
     if not isinstance(fields, list) or len(fields) > 100:
         raise ValueError("تعريف النموذج يجب أن يحتوي على قائمة حقول لا تتجاوز 100")
     seen: set[str] = set()
     allowed_types = {"text", "number", "date", "datetime", "boolean", "select"}
+    forbidden_keys = (
+        "patient_name", "full_name", "mother_name", "father_name",
+        "national_id", "identity_number", "phone", "email", "address",
+    )
+    forbidden_labels = (
+        "اسم المريض", "اسم الطفل", "اسم الأم", "اسم الاب", "اسم الأب",
+        "الرقم الوطني", "رقم الهوية", "رقم الهاتف", "العنوان",
+    )
     for field in fields:
         if not isinstance(field, dict):
             raise ValueError("تعريف الحقل غير صالح")
         key = str(field.get("key", "")).strip()
         label = str(field.get("label", "")).strip()
         field_type = field.get("type")
-        if not key or len(key) > 64 or key in seen or not label:
-            raise ValueError("مفتاح الحقل أو اسمه مفقود أو مكرر")
-        normalized_key = key.casefold().replace("-", "_")
-        forbidden = ("patient_name", "full_name", "mother_name", "father_name",
-                     "national_id", "identity_number", "phone", "email", "address")
-        if any(part in normalized_key for part in forbidden):
+        if (
+            not re.fullmatch(r"[a-z][a-z0-9_]{0,63}", key)
+            or key in seen
+            or not label
+            or len(label) > 120
+        ):
+            raise ValueError("مفتاح الحقل أو اسمه مفقود أو مكرر أو يتجاوز الحد")
+        if any(part in key.casefold() for part in forbidden_keys) or any(
+            part in label for part in forbidden_labels
+        ):
             raise ValueError("لا يسمح بحقول هوية مباشرة؛ استخدم معرفاً مرجعياً")
         if field_type not in allowed_types:
             raise ValueError("نوع الحقل غير مدعوم")
@@ -121,10 +136,14 @@ def validate_form_definition(schema: dict[str, Any]) -> None:
                 not isinstance(options, list)
                 or not options
                 or len(options) > 100
-                or any(not isinstance(option, str) or not option.strip() for option in options)
+                or len(options) != len(set(options))
+                or any(
+                    not isinstance(option, str) or not option.strip() or len(option) > 120
+                    for option in options
+                )
             ):
                 raise ValueError("قائمة خيارات الحقل غير صالحة")
-        if field.get("required", False) not in {True, False}:
+        if not isinstance(field.get("required", False), bool):
             raise ValueError("قيمة required غير صالحة")
 
 

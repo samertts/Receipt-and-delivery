@@ -39,6 +39,17 @@ def test_alembic_upgrade_downgrade_upgrade_and_check(tmp_path):
     assert head_revision in current.stdout
 
     with sqlite3.connect(tmp_path / "alembic.db") as conn:
+        seeded = {
+            row[0]: row[1]
+            for row in conn.execute(
+                "SELECT code, status FROM specimen_form_templates"
+            )
+        }
+        assert seeded["NBS-001"] == "draft"
+        assert seeded["NBS-002"] == "draft"
+        assert seeded["NBS-003"] == "draft"
+        assert seeded["PHC-001"] == "draft"
+        assert seeded["PHC-002"] == "draft"
         columns = {row[1] for row in conn.execute("PRAGMA table_info(sync_logs)")}
         assert "idempotency_key" in columns
         indexes = {
