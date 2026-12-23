@@ -113,7 +113,8 @@ The secondary site, database replication, production backups, automated failover
 
 ## 9. Container deployment safeguards
 
-- The production Compose file binds the web container to `127.0.0.1:8080`; a trusted host reverse proxy must terminate TLS and forward the original `X-Forwarded-Proto: https` header.
+- The production Compose file binds the web container to `127.0.0.1:8080`; a trusted host reverse proxy must terminate TLS and forward the original `X-Forwarded-Proto: https`, `X-Forwarded-For` and `X-Real-IP` headers.
+- Generate URL-safe secrets with `openssl rand -hex 32` for both `POSTGRES_PASSWORD` and `SECRET_KEY`; put them in the untracked `.env` file. Set `ALLOWED_ORIGINS` to the exact public HTTPS origin (scheme and host, no path).
 - The backend container is not published directly to the host. PostgreSQL remains bound to localhost for controlled administration and backup.
 - Production Compose forces `ENVIRONMENT=production`, `DEBUG=false`, a non-empty `SECRET_KEY` and explicit `ALLOWED_ORIGINS`. The application rejects default database credentials and insecure HTTP CORS origins in production.
 - The primary node may use `RUN_MIGRATIONS=true`. A warm standby must use `RUN_MIGRATIONS=false` while its database is a read-only replica; promote and fence the database first, then apply any approved pending migration before opening writes.
