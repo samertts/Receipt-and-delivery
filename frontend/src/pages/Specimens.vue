@@ -53,13 +53,14 @@
     <label class="text-sm">أعلى حرارة °C<input v-model.number="typeForm.transport_temp_max_c" type="number" step="0.1" class="mt-1 w-full rounded border p-2"/></label>
     <label class="sm:col-span-2 flex items-center gap-2 text-sm"><input v-model="typeForm.requires_temperature_record" type="checkbox"/> يتطلب توثيق درجة حرارة النقل</label>
     <label class="sm:col-span-2 text-sm">تعليمات الجمع والحفظ والنقل<textarea v-model.trim="typeForm.handling_instructions" required minlength="5" rows="3" class="mt-1 w-full rounded border p-2"/></label>
-    <label class="sm:col-span-2 text-sm">قواعد القبول بصيغة JSON<textarea v-model="typeForm.acceptance_rules_json" required rows="3" dir="ltr" class="mt-1 w-full rounded border p-2 font-mono text-xs"/></label>
+    <label class="sm:col-span-2 text-sm">قواعد القبول المرجعية بصيغة JSON (للتوثيق؛ قرار المختبر يدوي)<textarea v-model="typeForm.acceptance_rules_json" required rows="3" dir="ltr" class="mt-1 w-full rounded border p-2 font-mono text-xs"/></label>
     <button :disabled="saving||!online" class="sm:col-span-2 rounded bg-blue-700 px-4 py-2 text-white disabled:opacity-50">حفظ النوع</button>
    </form>
   </div>
   <div class="rounded-xl border bg-white p-5">
    <h2 class="mb-3 font-semibold">أنواع العينات المسجلة</h2>
    <div v-for="t in types" :key="t.id" class="border-t py-3 text-sm"><b>{{t.code}} — {{t.name}}</b><p class="text-xs text-slate-500">{{t.category}} · {{t.matrix}} · {{t.container_type}} · {{t.is_active?'فعال':'متوقف'}}</p><p class="mt-1 text-xs">{{t.handling_instructions}}</p></div>
+   <p class="text-xs text-amber-700">النظام يطبق آلياً حدود الزمن والحرارة المعرّفة أعلاه فقط. قواعد القبول المرجعية تحفظ للتوثيق؛ القبول أو الرفض النهائي يقرره المختبر المخول.</p>
    <p v-if="!types.length" class="py-6 text-center text-sm text-slate-400">لا توجد أنواع عينات بعد. يجب أن يضيفها مسؤول مختبري مخول.</p>
   </div>
  </section>

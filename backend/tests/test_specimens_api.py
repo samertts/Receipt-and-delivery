@@ -443,6 +443,30 @@ def test_collection_to_lab_limit_is_not_applied_at_intermediate_sector(
     assert _unwrap(detail)["status"] == "received"
 
 
+def test_specimen_type_catalog_returns_reference_acceptance_rules(client, admin_token):
+    created = client.post(
+        "/api/bls/specimen-types",
+        json={
+            "code": "BLS-CULTURE-01",
+            "name": "عينة زرع تجريبية",
+            "category": "microbiology",
+            "matrix": "clinical_specimen",
+            "container_type": "sterile_container",
+            "handling_instructions": "تطبق تعليمات المختبر المعتمدة",
+            "acceptance_rules": {"policy_reference": "LAB-SOP-001", "version": "1"},
+        },
+        headers=_headers(admin_token),
+    )
+    assert created.status_code == 201
+    listed = client.get("/api/bls/specimen-types", headers=_headers(admin_token))
+    assert listed.status_code == 200
+    row = next(x for x in _unwrap(listed) if x["code"] == "BLS-CULTURE-01")
+    assert row["acceptance_rules"] == {
+        "policy_reference": "LAB-SOP-001",
+        "version": "1",
+    }
+
+
 def test_specimen_reference_must_be_a_pseudonymous_code(client, admin_token, db):
     sender, _, specimen_type = _create_orgs_and_type(db)
     base_payload = {

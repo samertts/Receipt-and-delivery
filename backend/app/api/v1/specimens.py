@@ -257,6 +257,7 @@ def list_specimen_types(
             "max_transport_minutes": row.max_transport_minutes,
             "requires_temperature_record": row.requires_temperature_record,
             "handling_instructions": row.handling_instructions,
+            "acceptance_rules": json.loads(row.acceptance_rules_json),
         }
         for row in rows
     ]

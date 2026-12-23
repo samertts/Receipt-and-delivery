@@ -142,3 +142,8 @@ Alembic revision `f5c8e3d0b721` installs PostgreSQL triggers that reject UPDATE,
 - The maximum collection-to-laboratory time is evaluated when the receiving organization is configured as a laboratory. It is not evaluated when a center registers the specimen or when an intermediate sector receives it.
 - New specimen and shipment timestamps are normalized to UTC for storage. Date-based reports interpret user-selected dates in `Asia/Baghdad` and convert the boundaries to UTC before querying.
 - Local IndexedDB encryption protects queued payloads at rest in the browser profile, but it is not a substitute for device encryption, screen locking, account controls or endpoint security. Use HTTPS for browser cryptography and synchronization.
+
+
+## 12. Specimen-type acceptance policy
+
+The catalog enforces configured transport-time and temperature limits and whether temperature must be recorded. The `acceptance_rules` JSON is retained as a versioned policy reference for the laboratory; it is **not** an executable clinical rules engine. Final accept/reject/quarantine decisions remain with an authorized laboratory professional. Do not publish a specimen type until its handling and acceptance references have been reviewed and approved by the responsible laboratory.
