@@ -964,11 +964,11 @@ def specimen_report_summary(
     shipment_query = db.query(SpecimenShipment)
     iraq_timezone = ZoneInfo('Asia/Baghdad')
     if start_date:
-        lower = datetime.combine(start_date, time.min, tzinfo=iraq_timezone)
+        lower = datetime.combine(start_date, time.min, tzinfo=iraq_timezone).astimezone(timezone.utc)
         specimen_query = specimen_query.filter(Specimen.collected_at >= lower)
         shipment_query = shipment_query.filter(SpecimenShipment.dispatched_at >= lower)
     if end_date:
-        upper = datetime.combine(end_date + timedelta(days=1), time.min, tzinfo=iraq_timezone)
+        upper = datetime.combine(end_date + timedelta(days=1), time.min, tzinfo=iraq_timezone).astimezone(timezone.utc)
         specimen_query = specimen_query.filter(Specimen.collected_at < upper)
         shipment_query = shipment_query.filter(SpecimenShipment.dispatched_at < upper)
 

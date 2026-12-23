@@ -6,6 +6,7 @@ alembic==1.16.2
 PyJWT==2.13.0
 passlib[bcrypt]==1.7.4
 pydantic-settings==2.10.1
+tzdata>=2025.2,<2027
 python-multipart==0.0.31
 Pillow==13.0.0
 qrcode==8.2

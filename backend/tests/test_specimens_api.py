@@ -381,6 +381,26 @@ def test_bls_report_summary_is_aggregated_and_contains_no_patient_reference(
         "origin_device_id": "DEVICE-REPORT",
         "idempotency_key": "registration-report-key-01",
     }
+    local_start_utc = datetime.combine(
+        now.astimezone(ZoneInfo("Asia/Baghdad")).date(),
+        datetime.min.time(),
+        tzinfo=ZoneInfo("Asia/Baghdad"),
+    ).astimezone(timezone.utc)
+    previous_day_payload = {
+        **payload,
+        "patient_ref": "LOCAL-REF-REPORT-PREV",
+        "order_ref": "ORDER-REPORT-PREV",
+        "program_code": "PHC",
+        "collected_at": (local_start_utc - timedelta(seconds=10)).isoformat(),
+        "idempotency_key": "registration-report-prev-day-01",
+    }
+    previous_day = client.post(
+        "/api/bls/specimens",
+        json=previous_day_payload,
+        headers=_headers(admin_token),
+    )
+    assert previous_day.status_code == 201
+
     created = client.post(
         "/api/bls/specimens", json=payload, headers=_headers(admin_token)
     )
