@@ -3,6 +3,7 @@ from __future__ import annotations
 import pytest
 
 from app.core.exceptions import ConflictError, ValidationError
+from app.models.audit_log import AuditLog
 from app.models.user import User
 from scripts.bootstrap_admin import bootstrap_admin
 
@@ -18,6 +19,10 @@ def test_bootstrap_creates_one_admin_and_audits(db):
     assert user.status == "active"
     assert user.organization_id is None
     assert db.query(User).filter(User.role == "admin").count() == 1
+    assert db.query(AuditLog).filter(
+        AuditLog.user_id == str(user.id),
+        AuditLog.action_type == "admin_bootstrapped",
+    ).count() == 1
 
 
 def test_bootstrap_refuses_second_admin(db):

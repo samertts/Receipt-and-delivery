@@ -11,6 +11,7 @@ from app.core.audit import log_audit
 from app.core.exceptions import ConflictError, ValidationError
 from app.core.security import validate_password_strength
 from app.db.session import SessionLocal
+from app.models.audit_log import AuditLog
 from app.models.user import User
 from app.services.security import hash_password
 
@@ -56,6 +57,12 @@ def bootstrap_admin(
         details=f"تم إنشاء مدير النظام الأول: {username}",
         db=db,
     )
+    audit_row = db.query(AuditLog.id).filter(
+        AuditLog.user_id == str(user.id),
+        AuditLog.action_type == "admin_bootstrapped",
+    ).first()
+    if audit_row is None:
+        raise RuntimeError("Initial administrator audit record was not committed")
     db.refresh(user)
     return user
 
