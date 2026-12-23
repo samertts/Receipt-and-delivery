@@ -201,7 +201,7 @@ def test_facility_retains_access_to_specimens_in_its_custody_history(
     assert detail.status_code == 200
     assert len(_unwrap(detail)["custody_events"]) >= 5
     barcode = client.get(
-        f"/api/bls/specimens/barcode/{specimen['barcode_token']}",
+        f"/api/bls/specimens/by-barcode/{specimen['barcode_token']}",
         headers=_headers(token),
     )
     assert barcode.status_code == 200

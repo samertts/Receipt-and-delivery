@@ -719,6 +719,7 @@ def create_shipment(
             raise ValidationError(f"وقت إرسال العينة {specimen.specimen_no} يسبق وقت جمعها")
         if specimen.status not in {
             SpecimenStatus.COLLECTED.value,
+            SpecimenStatus.RECEIVED.value,
             SpecimenStatus.ACCEPTED.value,
             SpecimenStatus.QUARANTINED.value,
         }:
@@ -765,6 +766,7 @@ def create_shipment(
         event_time = dispatched_at
         if old_state in {
             SpecimenStatus.COLLECTED.value,
+            SpecimenStatus.RECEIVED.value,
             SpecimenStatus.ACCEPTED.value,
             SpecimenStatus.QUARANTINED.value,
         }:
