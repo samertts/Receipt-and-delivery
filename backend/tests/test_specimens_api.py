@@ -360,3 +360,39 @@ def test_specimen_reference_must_be_a_pseudonymous_code(client, admin_token, db)
         "/api/bls/specimens", json=base_payload, headers=_headers(admin_token)
     )
     assert rejected_national_id.status_code == 422
+
+
+def test_bls_report_summary_is_aggregated_and_contains_no_patient_reference(
+    client, admin_token, db
+):
+    sender, _, specimen_type = _create_orgs_and_type(db)
+    now = datetime.now(timezone.utc)
+    payload = {
+        "specimen_type_id": str(specimen_type.id),
+        "origin_organization_id": str(sender.id),
+        "patient_ref": "LOCAL-REF-REPORT-01",
+        "order_ref": "ORDER-REPORT-01",
+        "program_code": "NBS",
+        "collected_at": (now - timedelta(minutes=2)).isoformat(),
+        "collected_by": "COLLECTOR-REPORT",
+        "priority": "routine",
+        "metadata": {},
+        "origin_device_id": "DEVICE-REPORT",
+        "idempotency_key": "registration-report-key-01",
+    }
+    created = client.post(
+        "/api/bls/specimens", json=payload, headers=_headers(admin_token)
+    )
+    assert created.status_code == 201
+
+    report = client.get(
+        "/api/bls/reports/summary",
+        params={"start_date": now.date().isoformat(), "end_date": now.date().isoformat()},
+        headers=_headers(admin_token),
+    )
+    assert report.status_code == 200
+    data = _unwrap(report)
+    assert data["summary"]["specimens_total"] == 1
+    assert data["summary"]["nbs_total"] == 1
+    assert data["summary"]["nbs_coverage_rate"] is None
+    assert "LOCAL-REF-REPORT-01" not in report.text

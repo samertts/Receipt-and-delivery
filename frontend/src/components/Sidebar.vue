@@ -121,6 +121,7 @@ const navGroups = computed(() => [
     title: L.nav.reports,
     items: [
       { path: '/reports', label: L.nav.reportsTitle, icon: ICONS.reports, permission: 'view_reports' },
+      { path: '/specimen-reports', label: 'تقارير العينات', icon: ICONS.reports, permission: 'view_specimens' },
     ],
   },
   {

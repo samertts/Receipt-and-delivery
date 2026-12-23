@@ -16,6 +16,7 @@ export const blsApi={
  receiveShipment:(id,d)=>client.post(`/bls/shipments/${id}/receive`,d),
  decideSpecimen:(id,d)=>client.post(`/bls/specimens/${id}/decision`,d),
  routes:()=>client.get('/bls/routes'),
+ reportSummary:p=>client.get('/bls/reports/summary',{params:p||{}}),
  createRoute:d=>client.post('/bls/routes',d),
  deactivateRoute:id=>client.post(`/bls/routes/${id}/deactivate`),
  formTemplates:p=>client.get('/bls/form-templates',{params:p||{}}),

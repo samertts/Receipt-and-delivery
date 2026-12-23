@@ -4,12 +4,12 @@ import hashlib
 import io
 import json
 import secrets
-from datetime import datetime, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from typing import Any
 
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import Response
-from sqlalchemy import or_
+from sqlalchemy import func, or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 import barcode
@@ -956,6 +956,127 @@ def deactivate_specimen_route(
         db.commit()
     return {"id": str(row.id), "status": "inactive"}
 
+
+
+@router.get("/reports/summary")
+def specimen_report_summary(
+    start_date: date | None = Query(None),
+    end_date: date | None = Query(None),
+    organization_id: str | None = Query(None, max_length=64),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("view_specimens")),
+):
+    """Aggregated specimen and shipment metrics; never returns patient-level data."""
+    if start_date and end_date and start_date > end_date:
+        raise ValidationError("تاريخ البداية يجب ألا يتجاوز تاريخ النهاية")
+
+    specimen_query = db.query(Specimen)
+    shipment_query = db.query(SpecimenShipment)
+    if start_date:
+        lower = datetime.combine(start_date, time.min, tzinfo=timezone.utc)
+        specimen_query = specimen_query.filter(Specimen.collected_at >= lower)
+        shipment_query = shipment_query.filter(SpecimenShipment.dispatched_at >= lower)
+    if end_date:
+        upper = datetime.combine(end_date + timedelta(days=1), time.min, tzinfo=timezone.utc)
+        specimen_query = specimen_query.filter(Specimen.collected_at < upper)
+        shipment_query = shipment_query.filter(SpecimenShipment.dispatched_at < upper)
+
+    allowed = _organization_scope(db, current_user)
+    if allowed is not None:
+        specimen_query = specimen_query.filter(
+            or_(
+                Specimen.origin_organization_id.in_(allowed),
+                Specimen.current_organization_id.in_(allowed),
+            )
+        )
+        shipment_query = shipment_query.filter(
+            or_(
+                SpecimenShipment.sender_organization_id.in_(allowed),
+                SpecimenShipment.receiver_organization_id.in_(allowed),
+            )
+        )
+    if organization_id:
+        _require_org_access(
+            db, current_user, organization_id, active_only=False
+        )
+        specimen_query = specimen_query.filter(
+            or_(
+                Specimen.origin_organization_id == organization_id,
+                Specimen.current_organization_id == organization_id,
+            )
+        )
+        shipment_query = shipment_query.filter(
+            or_(
+                SpecimenShipment.sender_organization_id == organization_id,
+                SpecimenShipment.receiver_organization_id == organization_id,
+            )
+        )
+
+    total_specimens = specimen_query.count()
+    status_rows = (
+        specimen_query.with_entities(Specimen.status, func.count(Specimen.id))
+        .group_by(Specimen.status)
+        .all()
+    )
+    program_rows = (
+        specimen_query.with_entities(Specimen.program_code, func.count(Specimen.id))
+        .group_by(Specimen.program_code)
+        .all()
+    )
+    type_rows = (
+        specimen_query.join(SpecimenType, Specimen.specimen_type_id == SpecimenType.id)
+        .with_entities(SpecimenType.code, func.count(Specimen.id))
+        .group_by(SpecimenType.code)
+        .order_by(func.count(Specimen.id).desc())
+        .limit(30)
+        .all()
+    )
+    shipment_total = shipment_query.count()
+    shipment_rows = (
+        shipment_query.with_entities(
+            SpecimenShipment.status, func.count(SpecimenShipment.id)
+        )
+        .group_by(SpecimenShipment.status)
+        .all()
+    )
+    status_counts = {str(key): int(value) for key, value in status_rows}
+    program_counts = {
+        str(key or "غير محدد"): int(value) for key, value in program_rows
+    }
+    shipment_counts = {str(key): int(value) for key, value in shipment_rows}
+    exception_statuses = {"quarantined", "rejected", "missing"}
+    return {
+        "filters": {
+            "start_date": start_date.isoformat() if start_date else None,
+            "end_date": end_date.isoformat() if end_date else None,
+            "organization_id": organization_id,
+        },
+        "summary": {
+            "specimens_total": total_specimens,
+            "shipments_total": shipment_total,
+            "nbs_total": int(program_counts.get("NBS", 0)),
+            "phc_total": int(program_counts.get("PHC", 0)),
+            "quarantined_total": int(status_counts.get("quarantined", 0)),
+            "rejected_total": int(status_counts.get("rejected", 0)),
+            "missing_total": int(status_counts.get("missing", 0)),
+            "exception_specimens_total": sum(
+                count for status, count in status_counts.items()
+                if status in exception_statuses
+            ),
+            "exception_shipments_total": int(shipment_counts.get("exception", 0)),
+            "nbs_coverage_rate": None,
+            "nbs_coverage_note": (
+                "لا يمكن حساب نسبة تغطية غربلة المواليد دون مقام موثوق "
+                "لعدد الولادات أو المواليد المستهدفين."
+            ),
+        },
+        "specimens_by_status": status_counts,
+        "specimens_by_program": program_counts,
+        "specimens_by_type": [
+            {"code": str(code), "count": int(count)} for code, count in type_rows
+        ],
+        "shipments_by_status": shipment_counts,
+    }
 
 @router.get("/form-templates")
 def list_form_templates(
