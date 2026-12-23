@@ -36,7 +36,7 @@ export const useAuthStore = defineStore('auth', () => {
       await authApi.refresh()
       return loadProfile(true)
     } catch (error) {
-      if (!error.response) {
+      if (!error.response || error.response.status >= 500) {
         try {
           const cached = await readOfflineProfile()
           if (cached) return applyProfile(cached, false)
@@ -63,7 +63,7 @@ export const useAuthStore = defineStore('auth', () => {
       const response = await authApi.me()
       return applyProfile(response.data)
     } catch (error) {
-      if (!error.response) {
+      if (!error.response || error.response.status >= 500) {
         try {
           const cached = await readOfflineProfile()
           if (cached) return applyProfile(cached, false)
