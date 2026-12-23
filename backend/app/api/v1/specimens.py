@@ -977,7 +977,7 @@ def recover_missing_specimen(
         if (
             prior_event.sample_id == str(specimen.id)
             and prior_event.event_type == "specimen_recovered"
-            and prior_event.to_org_id == payload.found_at_organization_id
+            and prior_event.to_organization_id == payload.found_at_organization_id
             and prior_event.reason == payload.reason
         ):
             return _specimen_dict(specimen)
