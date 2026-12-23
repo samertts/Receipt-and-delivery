@@ -109,3 +109,20 @@ A release is not production-ready until all of the following are evidenced:
 The feature branch contains the application-level foundations and test coverage for specimen registration, shipments, custody events, organization hierarchy, form versioning, NBS/PHC draft templates, barcode/QR labels and encrypted local specimen-registration queue.
 
 The secondary site, database replication, production backups, automated failover, sector-local servers and field-device acceptance tests are operational deployment work and are **not** claimed as completed by source-code changes alone.
+
+
+## 9. Container deployment safeguards
+
+- The production Compose file binds the web container to `127.0.0.1:8080`; a trusted host reverse proxy must terminate TLS and forward the original `X-Forwarded-Proto: https` header.
+- The backend container is not published directly to the host. PostgreSQL remains bound to localhost for controlled administration and backup.
+- Production Compose forces `ENVIRONMENT=production`, `DEBUG=false`, a non-empty `SECRET_KEY` and explicit `ALLOWED_ORIGINS`. The application rejects default database credentials and insecure HTTP CORS origins in production.
+- The primary node may use `RUN_MIGRATIONS=true`. A warm standby must use `RUN_MIGRATIONS=false` while its database is a read-only replica; promote and fence the database first, then apply any approved pending migration before opening writes.
+- Never expose the Compose web port directly to the public Internet without the approved TLS reverse proxy and firewall rules.
+- A staging-only start, after creating and reviewing `.env`, is:
+
+```bash
+docker compose -f docker-compose.prod.yml config
+docker compose -f docker-compose.prod.yml up -d --build
+```
+
+This starts the single-site stack only. It does not configure the secondary site, PostgreSQL replication, backup storage, TLS proxy, DNS or failover. Do not treat it as the complete national or Directorate production deployment.

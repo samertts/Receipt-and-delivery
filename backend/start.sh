@@ -2,9 +2,22 @@
 set -eu
 
 ALEMBIC_CONFIG_PATH="${ALEMBIC_CONFIG:-/app/alembic.ini}"
-echo "Applying database migrations with Alembic..."
-alembic -c "$ALEMBIC_CONFIG_PATH" upgrade head
-echo "Database migrations applied"
+RUN_MIGRATIONS="${RUN_MIGRATIONS:-true}"
+
+case "$RUN_MIGRATIONS" in
+    true)
+        echo "Applying database migrations with Alembic..."
+        alembic -c "$ALEMBIC_CONFIG_PATH" upgrade head
+        echo "Database migrations applied"
+        ;;
+    false)
+        echo "RUN_MIGRATIONS=false; skipping schema changes on this node"
+        ;;
+    *)
+        echo "RUN_MIGRATIONS must be either true or false" >&2
+        exit 1
+        ;;
+esac
 
 echo "Starting uvicorn..."
 exec uvicorn app.main:app \
