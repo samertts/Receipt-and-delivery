@@ -27,12 +27,15 @@ jobs:
         run: |
           rm -f package-lock.json
           npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Apply available transitive security updates
+        working-directory: frontend
+        run: npm audit fix --ignore-scripts --no-fund
       - name: Install exactly from refreshed lockfile
         working-directory: frontend
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Audit frontend dependencies
         working-directory: frontend
-        run: npm audit --audit-level=high
+        run: npm audit --audit-level=moderate
       - name: Run unit tests
         working-directory: frontend
         run: npm run test:unit
