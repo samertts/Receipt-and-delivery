@@ -18,6 +18,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Install npm with fixed peer resolver
+        run: npm install --global npm@11.21.2
+      - name: Verify npm version
+        run: npm --version
       - name: Refresh dependency lockfile within declared semver ranges
         working-directory: frontend
         run: |
