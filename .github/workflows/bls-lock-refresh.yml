@@ -1,0 +1,39 @@
+name: Refresh BLS Frontend Lockfile
+on:
+  push:
+    branches: [feature/bls-track-specimen-v2]
+    paths: [frontend/package.json]
+permissions:
+  contents: write
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feature/bls-track-specimen-v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Resolve updated frontend dependency tree
+        working-directory: frontend
+        run: |
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          npm audit fix --ignore-scripts --no-fund
+          npm audit --audit-level=high
+      - name: Test and build
+        working-directory: frontend
+        run: |
+          npm ci --ignore-scripts
+          npm run test:unit
+          npm run build
+      - name: Commit lockfile
+        run: |
+          if git diff --quiet -- frontend/package-lock.json; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add frontend/package-lock.json
+          git commit -m "chore(frontend): refresh audited dependency lockfile"
+          git push origin feature/bls-track-specimen-v2

@@ -106,12 +106,14 @@ const navGroups = computed(() => [
       { path: '/dashboard', label: L.nav.dashboard, icon: ICONS.dashboard, permission: 'view_dashboard' },
       { path: '/transactionslist', label: L.nav.transactions, icon: ICONS.transactions, permission: 'view_transactions' },
       { path: '/newtransaction', label: L.nav.newTransaction, icon: ICONS.newTransaction, permission: 'create_transaction' },
+      { path: '/specimens', label: 'العينات والشحنات', icon: ICONS.transactions, permission: 'view_specimens' },
     ],
   },
   {
     title: L.nav.admin,
     items: [
       { path: '/organizations', label: L.nav.organizations, icon: ICONS.organizations, permission: 'view_organizations' },
+      { path: '/form-templates', label: 'مكتبة النماذج', icon: ICONS.settings, permission: 'manage_form_templates' },
       { path: '/auditlogs', label: L.nav.auditLogs, icon: ICONS.auditLogs, permission: 'view_audit_logs' },
     ],
   },
