@@ -147,18 +147,6 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    # Do not remove forms that were published or used after migration.
-    op.execute(
-        sa.text(
-            """
-            DELETE FROM specimen_form_templates
-            WHERE code IN ('PHC-003', 'PHC-004', 'PHC-005', 'PHC-006', 'PHC-007', 'PHC-008')
-              AND created_by = 'system'
-              AND status = 'draft'
-              AND NOT EXISTS (
-                  SELECT 1 FROM specimen_form_submissions s
-                  WHERE s.template_id = specimen_form_templates.id
-              )
-            """
-        )
+    raise RuntimeError(
+        "This BLS-Track migration is forward-only to preserve specimen, custody, route, and form data."
     )

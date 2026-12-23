@@ -61,10 +61,6 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    op.drop_index("ix_specimen_routes_lookup", table_name="specimen_routes")
-    op.drop_index("ix_specimen_routes_is_active", table_name="specimen_routes")
-    op.drop_index("ix_specimen_routes_program_code", table_name="specimen_routes")
-    op.drop_index("ix_specimen_routes_specimen_type_id", table_name="specimen_routes")
-    op.drop_index("ix_specimen_routes_receiver_organization_id", table_name="specimen_routes")
-    op.drop_index("ix_specimen_routes_sender_organization_id", table_name="specimen_routes")
-    op.drop_table("specimen_routes")
+    raise RuntimeError(
+        "This BLS-Track migration is forward-only to preserve specimen, custody, route, and form data."
+    )

@@ -40,9 +40,6 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    if op.get_bind().dialect.name != "postgresql":
-        return
-    op.execute(
-        "DROP TRIGGER IF EXISTS trg_sample_custody_no_truncate ON sample_custody_events"
+    raise RuntimeError(
+        "This BLS-Track migration is forward-only to preserve specimen, custody, route, and form data."
     )
-    op.execute("DROP FUNCTION IF EXISTS bls_reject_custody_mutation()")

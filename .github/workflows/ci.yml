@@ -230,9 +230,14 @@ jobs:
           PY
 
 
-      - name: Alembic Downgrade and Upgrade Cycle
+      - name: Verify data-bearing migrations are forward-only
         run: |
-          alembic -c backend/alembic.ini downgrade -1
+          if alembic -c backend/alembic.ini downgrade -1 > downgrade.log 2>&1; then
+            echo "Unsafe downgrade unexpectedly succeeded" >&2
+            exit 1
+          fi
+          grep -q "forward-only" downgrade.log
+          alembic -c backend/alembic.ini current
           alembic -c backend/alembic.ini upgrade head
 
       - name: Alembic Offline SQL Review Artifact

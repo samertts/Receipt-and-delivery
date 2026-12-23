@@ -149,18 +149,6 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    # Never remove a draft that was published or used after the migration.
-    op.execute(
-        sa.text(
-            """
-            DELETE FROM specimen_form_templates
-            WHERE code IN ('NBS-001', 'NBS-002', 'NBS-003', 'PHC-001', 'PHC-002')
-              AND created_by = 'system'
-              AND status = 'draft'
-              AND NOT EXISTS (
-                  SELECT 1 FROM specimen_form_submissions s
-                  WHERE s.template_id = specimen_form_templates.id
-              )
-            """
-        )
+    raise RuntimeError(
+        "This BLS-Track migration is forward-only to preserve specimen, custody, route, and form data."
     )
