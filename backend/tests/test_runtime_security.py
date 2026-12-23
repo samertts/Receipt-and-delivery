@@ -22,7 +22,7 @@ def test_production_rejects_http_or_wildcard_origins():
     for origins in ("http://lab.example", "*"):
         settings = Settings(
             environment="production",
-            secret_key="configured-secret",
+            secret_key=STRONG_SECRET,
             database_url="postgresql+psycopg://user:strong-pass@db:5432/lab_txn",
             allowed_origins=origins,
         )
@@ -33,7 +33,7 @@ def test_production_rejects_http_or_wildcard_origins():
 def test_production_accepts_explicit_https_origin_and_database():
     settings = Settings(
         environment="production",
-        secret_key="configured-secret",
+        secret_key=STRONG_SECRET,
         database_url="postgresql+psycopg://user:strong-pass@db:5432/lab_txn",
         allowed_origins="https://lab.example",
     )

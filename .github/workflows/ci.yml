@@ -252,7 +252,7 @@ jobs:
       - name: Backend Tests with Coverage
         run: |
           PYTHONPATH=backend python -m pytest backend/tests -p no:xonsh -q \
-            --cov=app --cov-report=term --cov-report=xml:backend-coverage.xml \
+            --cov=app --cov-config=/dev/null --cov-report=term --cov-report=xml:backend-coverage.xml \
             --cov-fail-under=40
       - name: Upload Backend Coverage
         uses: actions/upload-artifact@v4
