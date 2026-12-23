@@ -2,8 +2,6 @@ from datetime import datetime, timedelta, timezone
 
 from app.models.organization import Organization
 from app.models.specimen import SpecimenRoute, SpecimenType
-from app.models.user import User
-from app.services.security import hash_password
 
 
 def _unwrap(response):
