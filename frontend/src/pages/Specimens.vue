@@ -115,7 +115,7 @@ async function previousSamplesPage(){if(samplePage.value>1){samplePage.value--;a
 async function nextSamplesPage(){if(samplePage.value<samplePages.value){samplePage.value++;await loadSamples()}}
 async function loadShipments(){const r=await blsApi.shipments({page:1,limit:50});shipments.value=r.data?.items||[]}
 async function loadRoutes(){const r=await blsApi.routes();routes.value=r.data||[]}
-async function refresh(){try{await Promise.all([catalogs(),loadSamples(),loadShipments(),loadRoutes()]);pending.value=await getPendingSpecimenCount()}catch(e){error.value=e.apiMessage||'تعذر تحميل البيانات أو لا توجد صلاحية للمؤسسة'}}
+async function refresh(){try{await Promise.all([catalogs(),loadSamples(),loadShipments(),loadRoutes()]);pending.value=await getPendingSpecimenCount(auth.user?.id)}catch(e){error.value=e.apiMessage||'تعذر تحميل البيانات أو لا توجد صلاحية للمؤسسة'}}
 async function createSample(){
  saving.value=true;error.value='';notice.value='';
  try{
@@ -155,12 +155,12 @@ async function createSample(){
     try{await loadSamples()}catch(e){error.value=e.apiMessage||'تم التسجيل، لكن تعذر تحديث قائمة العينات.'}
    }
   }
-  try{pending.value=await getPendingSpecimenCount()}catch{pending.value=queued?1:0}
+  try{pending.value=await getPendingSpecimenCount(auth.user?.id)}catch{pending.value=queued?1:0}
  }catch(e){
   error.value=e.apiMessage||e.message||'تعذر التسجيل';
  }finally{saving.value=false}
 }
-async function sync(){syncing.value=true;error.value='';try{const r=await flushSpecimenQueue(p=>blsApi.createSpecimen(p),auth.user?.id);pending.value=await getPendingSpecimenCount();await loadSamples();samplePage.value=1;notice.value=`تمت مزامنة ${r.sent}؛ العمليات المتبقية ${r.failed}`}catch(e){error.value=e.apiMessage||'فشلت المزامنة'}finally{syncing.value=false}}
+async function sync(){syncing.value=true;error.value='';try{const r=await flushSpecimenQueue(p=>blsApi.createSpecimen(p),auth.user?.id);pending.value=await getPendingSpecimenCount(auth.user?.id);await loadSamples();samplePage.value=1;notice.value=`تمت مزامنة ${r.sent}؛ العمليات المتبقية ${r.failed}`}catch(e){error.value=e.apiMessage||'فشلت المزامنة'}finally{syncing.value=false}}
 async function addBarcode(){try{const r=await blsApi.specimenByBarcode(barcode.value);if(selected.value.some(x=>x.id===r.data.id))throw Error('العينة مضافة مسبقاً');selected.value.push(r.data);barcode.value=''}catch(e){error.value=e.apiMessage||e.message||'الرمز غير موجود'}}
 async function createRoute(){saving.value=true;error.value='';try{await blsApi.createRoute({...route,specimen_type_id:route.specimen_type_id||null});notice.value='تم اعتماد مسار الإرسال';Object.assign(route,{sender_organization_id:'',receiver_organization_id:'',specimen_type_id:'',program_code:''});await loadRoutes()}catch(e){error.value=e.apiMessage||'تعذر اعتماد المسار'}finally{saving.value=false}}
 async function deactivateRoute(r){saving.value=true;try{await blsApi.deactivateRoute(r.id);notice.value='تم إيقاف المسار';await loadRoutes()}catch(e){error.value=e.apiMessage||'تعذر إيقاف المسار'}finally{saving.value=false}}
