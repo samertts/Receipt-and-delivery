@@ -32,7 +32,7 @@ jobs:
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Audit frontend dependencies
         working-directory: frontend
-        run: npm audit --audit-level=moderate
+        run: npm audit --audit-level=low
       - name: Run unit tests
         working-directory: frontend
         run: npm run test:unit
