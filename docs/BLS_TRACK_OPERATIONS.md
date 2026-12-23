@@ -132,3 +132,12 @@ This starts the single-site stack only. It does not configure the secondary site
 ## 10. Custody history immutability
 
 Alembic revision `f5c8e3d0b721` installs PostgreSQL triggers that reject UPDATE, DELETE and TRUNCATE against `sample_custody_events`. Corrections must be recorded as new compensating events with a reason; operators must not edit or erase historical custody evidence. The migration is PostgreSQL-specific and is covered by the PostgreSQL migration pipeline.
+
+
+## 11. Offline registration and time handling
+
+- Specimen registration uses a write-ahead local queue: the encrypted, idempotent command is committed to IndexedDB before the online API request is attempted. A lost response therefore cannot silently discard the operation key.
+- Each queued command is bound to the user account that created it. Sign back in as that same account before synchronization. A different account is blocked from sending those commands; do not clear the local queue as a workaround.
+- The offline queue currently supports specimen registration only. Shipment dispatch/receipt and form submission require a live server connection; do not represent those operations as offline-capable.
+- New specimen and shipment timestamps are normalized to UTC for storage. Date-based reports interpret user-selected dates in `Asia/Baghdad` and convert the boundaries to UTC before querying.
+- Local IndexedDB encryption protects queued payloads at rest in the browser profile, but it is not a substitute for device encryption, screen locking, account controls or endpoint security. Use HTTPS for browser cryptography and synchronization.
