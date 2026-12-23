@@ -10,6 +10,7 @@ import sys
 import sqlite3
 import time
 import threading
+import math
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
@@ -117,19 +118,21 @@ class PerformanceMonitor:
         if not self._query_times:
             return 0.0
         sorted_times = sorted(self._query_times)
-        idx = int(len(sorted_times) * 0.95)
-        return sorted_times[min(idx, len(sorted_times) - 1)]
+        # Nearest-rank percentile: ceil(0.95 * n) - 1.
+        idx = max(0, math.ceil(0.95 * len(sorted_times)) - 1)
+        return sorted_times[idx]
 
     def get_memory_usage_mb(self) -> float:
         return _get_process_memory_mb()
 
     def get_startup_report(self) -> dict:
+        memory_mb = self.get_memory_usage_mb()
         return {
             "startup_time_ms": round(self.startup_time_ms, 2),
             "startup_time_sec": round(self.startup_time_sec, 3),
             "startup_target_met": self.startup_time_sec < 2.0,
-            "memory_usage_mb": round(self.get_memory_usage_mb(), 2),
-            "memory_target_met": self.get_memory_usage_mb() < 200,
+            "memory_usage_mb": round(memory_mb, 2),
+            "memory_target_met": memory_mb < 200,
             "avg_query_time_ms": round(self.avg_query_time_ms, 2),
             "p95_query_time_ms": round(self.p95_query_time_ms, 2),
             "total_queries_profiled": len(self._query_times),
@@ -202,31 +205,34 @@ class QueryOptimizer:
     def get_db_stats(db_path: str | Path) -> dict:
         result = {"pages": 0, "page_size": 0, "size_mb": 0.0, "wal_size_mb": 0.0}
         try:
-            conn = sqlite3.connect(str(db_path))
-            row = conn.execute("PRAGMA page_count;").fetchone()
-            result["pages"] = row[0] if row else 0
-            row = conn.execute("PRAGMA page_size;").fetchone()
-            result["page_size"] = row[0] if row else 0
-            result["size_mb"] = round((result["pages"] * result["page_size"]) / (1024 * 1024), 2)
-            conn.close()
-            wal_path = Path(str(db_path)) + "-wal"
-            if Path(wal_path).exists():
-                result["wal_size_mb"] = round(Path(wal_path).stat().st_size / (1024 * 1024), 2)
+            with sqlite3.connect(str(db_path)) as conn:
+                row = conn.execute("PRAGMA page_count;").fetchone()
+                result["pages"] = row[0] if row else 0
+                row = conn.execute("PRAGMA page_size;").fetchone()
+                result["page_size"] = row[0] if row else 0
+                result["size_mb"] = round((result["pages"] * result["page_size"]) / (1024 * 1024), 2)
+            wal_path = Path(f"{db_path}-wal")
+            if wal_path.exists():
+                result["wal_size_mb"] = round(wal_path.stat().st_size / (1024 * 1024), 2)
         except Exception:
             pass
         return result
 
     @staticmethod
     def explain_query(db_path: str | Path, sql: str) -> list[str]:
-        lines = []
+        # Read-only diagnostics only; the database itself is opened read-only.
+        statement = sql.strip()
+        if not statement or statement[:6].upper() != "SELECT":
+            return []
+        if ";" in statement or "\\x00" in statement:
+            return []
+        path_uri = Path(db_path).resolve().as_uri() + "?mode=ro"
         try:
-            conn = sqlite3.connect(str(db_path))
-            for row in conn.execute(f"EXPLAIN QUERY PLAN {sql}"):
-                lines.append(str(row))
-            conn.close()
-        except Exception:
-            pass
-        return lines
+            with sqlite3.connect(path_uri, uri=True) as conn:
+                conn.execute("PRAGMA query_only = ON")
+                return [str(row) for row in conn.execute(f"EXPLAIN QUERY PLAN {statement}")]
+        except (sqlite3.Error, OSError, ValueError):
+            return []
 
 
 class MemoryOptimizer:

@@ -1,12 +1,15 @@
-name: Refresh BLS Frontend Lockfile
+name: BLS Frontend Dependency Verification
 on:
   push:
     branches: [feature/bls-track-specimen-v2]
-    paths: [frontend/package.json]
+    paths:
+      - frontend/package.json
+      - frontend/package-lock.json
+      - .github/workflows/bls-lock-refresh.yml
 permissions:
-  contents: write
+  contents: read
 jobs:
-  refresh:
+  verify:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -15,25 +18,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-      - name: Resolve updated frontend dependency tree
+      - name: Install exactly from the committed lockfile
         working-directory: frontend
-        run: |
-          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-          npm audit fix --ignore-scripts --no-fund
-          npm audit --audit-level=high
-      - name: Test and build
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Audit frontend dependencies
         working-directory: frontend
-        run: |
-          npm ci --ignore-scripts
-          npm run test:unit
-          npm run build
-      - name: Commit lockfile
-        run: |
-          if git diff --quiet -- frontend/package-lock.json; then exit 0; fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add frontend/package-lock.json
-          git commit -m "chore(frontend): refresh audited dependency lockfile"
-          git push origin feature/bls-track-specimen-v2
+        run: npm audit --audit-level=high
+      - name: Run unit tests
+        working-directory: frontend
+        run: npm run test:unit
+      - name: Build production assets
+        working-directory: frontend
+        run: npm run build
