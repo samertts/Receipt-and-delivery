@@ -22,14 +22,14 @@ def upgrade() -> None:
         "organizations",
         sa.Column("facility_level", sa.String(length=40), nullable=False, server_default="other"),
     )
-    op.create_foreign_key(
-        "fk_organizations_parent_organization",
-        "organizations",
-        "organizations",
-        ["parent_organization_id"],
-        ["id"],
-        ondelete="RESTRICT",
-    )
+    with op.batch_alter_table("organizations") as batch_op:
+        batch_op.create_foreign_key(
+            "fk_organizations_parent_organization",
+            "organizations",
+            ["parent_organization_id"],
+            ["id"],
+            ondelete="RESTRICT",
+        )
     op.create_index(
         "ix_organizations_parent_organization_id",
         "organizations",
@@ -40,14 +40,14 @@ def upgrade() -> None:
         "users",
         sa.Column("organization_id", sa.Uuid(as_uuid=False), nullable=True),
     )
-    op.create_foreign_key(
-        "fk_users_organization",
-        "users",
-        "organizations",
-        ["organization_id"],
-        ["id"],
-        ondelete="RESTRICT",
-    )
+    with op.batch_alter_table("users") as batch_op:
+        batch_op.create_foreign_key(
+            "fk_users_organization",
+            "organizations",
+            ["organization_id"],
+            ["id"],
+            ondelete="RESTRICT",
+        )
     op.create_index("ix_users_organization_id", "users", ["organization_id"])
 
     op.create_table(
@@ -224,18 +224,19 @@ def upgrade() -> None:
     op.add_column("sample_custody_events", sa.Column("previous_event_hash", sa.String(64), nullable=False, server_default=""))
     op.add_column("sample_custody_events", sa.Column("event_hash", sa.String(64), nullable=False, server_default=""))
     op.add_column("sample_custody_events", sa.Column("metadata_json", sa.Text(), nullable=False, server_default="{}"))
-    op.create_foreign_key(
-        "fk_custody_event_shipment", "sample_custody_events", "specimen_shipments",
-        ["shipment_id"], ["id"], ondelete="RESTRICT",
-    )
-    op.create_foreign_key(
-        "fk_custody_event_from_org", "sample_custody_events", "organizations",
-        ["from_organization_id"], ["id"], ondelete="RESTRICT",
-    )
-    op.create_foreign_key(
-        "fk_custody_event_to_org", "sample_custody_events", "organizations",
-        ["to_organization_id"], ["id"], ondelete="RESTRICT",
-    )
+    with op.batch_alter_table("sample_custody_events") as batch_op:
+        batch_op.create_foreign_key(
+            "fk_custody_event_shipment", "specimen_shipments",
+            ["shipment_id"], ["id"], ondelete="RESTRICT",
+        )
+        batch_op.create_foreign_key(
+            "fk_custody_event_from_org", "organizations",
+            ["from_organization_id"], ["id"], ondelete="RESTRICT",
+        )
+        batch_op.create_foreign_key(
+            "fk_custody_event_to_org", "organizations",
+            ["to_organization_id"], ["id"], ondelete="RESTRICT",
+        )
     op.create_index("ix_sample_custody_events_shipment_id", "sample_custody_events", ["shipment_id"])
     op.create_index("ix_sample_custody_events_from_organization_id", "sample_custody_events", ["from_organization_id"])
     op.create_index("ix_sample_custody_events_to_organization_id", "sample_custody_events", ["to_organization_id"])
@@ -267,12 +268,13 @@ def downgrade() -> None:
         "ix_sample_custody_events_shipment_id",
     ):
         op.drop_index(name, table_name="sample_custody_events")
-    for name in (
-        "fk_custody_event_to_org",
-        "fk_custody_event_from_org",
-        "fk_custody_event_shipment",
-    ):
-        op.drop_constraint(name, "sample_custody_events", type_="foreignkey")
+    with op.batch_alter_table("sample_custody_events") as batch_op:
+        for name in (
+            "fk_custody_event_to_org",
+            "fk_custody_event_from_org",
+            "fk_custody_event_shipment",
+        ):
+            batch_op.drop_constraint(name, type_="foreignkey")
     for name in (
         "metadata_json", "event_hash", "previous_event_hash", "event_type",
         "to_organization_id", "from_organization_id", "shipment_id",
@@ -336,10 +338,12 @@ def downgrade() -> None:
     op.drop_table("specimen_types")
 
     op.drop_index("ix_users_organization_id", table_name="users")
-    op.drop_constraint("fk_users_organization", "users", type_="foreignkey")
-    op.drop_column("users", "organization_id")
+    with op.batch_alter_table("users") as batch_op:
+        batch_op.drop_constraint("fk_users_organization", type_="foreignkey")
+        batch_op.drop_column("organization_id")
 
     op.drop_index("ix_organizations_parent_organization_id", table_name="organizations")
-    op.drop_constraint("fk_organizations_parent_organization", "organizations", type_="foreignkey")
-    op.drop_column("organizations", "facility_level")
-    op.drop_column("organizations", "parent_organization_id")
+    with op.batch_alter_table("organizations") as batch_op:
+        batch_op.drop_constraint("fk_organizations_parent_organization", type_="foreignkey")
+        batch_op.drop_column("facility_level")
+        batch_op.drop_column("parent_organization_id")

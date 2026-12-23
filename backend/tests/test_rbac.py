@@ -1,3 +1,4 @@
+from app.models.organization import Organization
 from app.models.user import User
 from app.services.security import hash_password
 
@@ -37,12 +38,20 @@ class TestRBAC:
         assert set(data["roles"]) == {"admin", "supervisor", "user", "auditor"}
 
     def test_admin_can_filter_and_update_user_status(self, client, admin_token, db):
+        organization = Organization(
+            name="RBAC Test Facility",
+            code="RBAC-TEST-01",
+            status="active",
+        )
+        db.add(organization)
+        db.flush()
         target = User(
             username="inactive-target",
             full_name="Inactive Target",
             password_hash=hash_password("Target@1234"),
             role="user",
             status="active",
+            organization_id=str(organization.id),
         )
         db.add(target)
         db.commit()
