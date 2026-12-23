@@ -1028,6 +1028,8 @@ def submit_form(
 ):
     _require_org_access(db, current_user, payload.organization_id)
     canonical_payload = json.dumps(payload.payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    if len(canonical_payload.encode("utf-8")) > 65536:
+        raise ValidationError("حجم بيانات النموذج يتجاوز 64 كيلوبايت")
     existing_submission = db.query(FormSubmission).filter(
         FormSubmission.idempotency_key == payload.idempotency_key
     ).first()
