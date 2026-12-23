@@ -397,3 +397,38 @@ def test_bls_report_summary_is_aggregated_and_contains_no_patient_reference(
     assert data["summary"]["nbs_total"] == 1
     assert data["summary"]["nbs_coverage_rate"] is None
     assert "LOCAL-REF-REPORT-01" not in report.text
+
+
+
+def test_organization_scope_uses_parent_and_descendant_boundaries(db):
+    from app.models.user import User
+    from app.services.organization_access import (
+        organization_descendants,
+        organization_scope,
+    )
+
+    parent = Organization(name="قطاع تجريبي", code="SCOPE-SECTOR")
+    child = Organization(
+        name="مركز تابع", code="SCOPE-CENTER", parent=parent
+    )
+    grandchild = Organization(
+        name="وحدة تابعة", code="SCOPE-UNIT", parent=child
+    )
+    sibling = Organization(name="قطاع آخر", code="SCOPE-OTHER")
+    db.add_all([parent, child, grandchild, sibling])
+    db.flush()
+    user = User(
+        username="scope-test-user",
+        full_name="Scope Test",
+        password_hash="not-used",
+        role="supervisor",
+        status="active",
+        organization_id=str(parent.id),
+    )
+    db.add(user)
+    db.commit()
+
+    expected = {str(parent.id), str(child.id), str(grandchild.id)}
+    assert organization_scope(db, user) == expected
+    assert organization_descendants(db, str(parent.id)) == expected
+    assert str(sibling.id) not in expected

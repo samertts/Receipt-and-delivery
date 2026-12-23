@@ -41,3 +41,21 @@ def require_organization_access(
     if allowed is not None and str(org.id) not in allowed:
         raise ForbiddenError("لا تملك صلاحية العمل ضمن هذه المؤسسة")
     return org
+
+
+
+def organization_descendants(db: Session, root_organization_id: str) -> set[str]:
+    """Return one organization and all descendants using an indexed recursive CTE."""
+    scope_tree = (
+        select(Organization.id.label("id"))
+        .where(Organization.id == root_organization_id)
+        .cte(name="organization_descendants", recursive=True)
+    )
+    scope_tree = scope_tree.union(
+        select(Organization.id.label("id")).join(
+            scope_tree,
+            Organization.parent_organization_id == scope_tree.c.id,
+        )
+    )
+    rows = db.execute(select(scope_tree.c.id)).scalars().all()
+    return {str(organization_id) for organization_id in rows}

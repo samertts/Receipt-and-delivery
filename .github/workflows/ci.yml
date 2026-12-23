@@ -151,6 +151,51 @@ jobs:
         run: |
           alembic -c backend/alembic.ini current
           alembic -c backend/alembic.ini check
+      - name: Verify append-only custody triggers
+        run: |
+          python - <<'PY'
+          import os
+          import psycopg
+          url = os.environ["DATABASE_URL"].replace("postgresql+psycopg://", "postgresql://", 1)
+          with psycopg.connect(url) as conn:
+              with conn.cursor() as cur:
+                  cur.execute("""
+                      INSERT INTO sample_custody_events
+                        (id, created_at, updated_at, sample_id, actor_id, event_type,
+                         from_state, to_state, occurred_at, idempotency_key,
+                         previous_event_hash, event_hash, metadata_json)
+                      VALUES
+                        (gen_random_uuid(), now(), now(), 'CI-IMMUTABILITY-CHECK',
+                         'CI', 'ci_check', 'none', 'none', now(),
+                         'ci-immutability-check', '', 'ci-hash', '{}')
+                      RETURNING id
+                  """)
+                  event_id = cur.fetchone()[0]
+                  for statement in (
+                      "UPDATE sample_custody_events SET reason = 'tamper' WHERE id = %s",
+                      "DELETE FROM sample_custody_events WHERE id = %s",
+                  ):
+                      try:
+                          cur.execute(statement, (event_id,))
+                      except psycopg.Error as exc:
+                          if exc.sqlstate != "55000":
+                              raise
+                          conn.rollback()
+                          with conn.cursor() as verify:
+                              verify.execute("SELECT 1 FROM sample_custody_events WHERE id = %s", (event_id,))
+                              assert verify.fetchone() is not None
+                      else:
+                          raise AssertionError("Custody mutation unexpectedly succeeded")
+                  try:
+                      cur.execute("TRUNCATE sample_custody_events")
+                  except psycopg.Error as exc:
+                      if exc.sqlstate != "55000":
+                          raise
+                      conn.rollback()
+                  else:
+                      raise AssertionError("Custody truncate unexpectedly succeeded")
+          PY
+
 
       - name: Alembic Downgrade and Upgrade Cycle
         run: |

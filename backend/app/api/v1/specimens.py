@@ -43,6 +43,11 @@ from app.models.specimen import (
     SpecimenType,
 )
 from app.models.user import User
+from app.services.organization_access import (
+    organization_descendants,
+    organization_scope as _organization_scope,
+    require_organization_access as _require_org_access,
+)
 from app.core.rbac import has_permission
 from app.schemas.specimens import (
     FormSubmissionCreate,
@@ -72,40 +77,6 @@ def _utc_naive(value: datetime) -> datetime:
     if value.tzinfo is None or value.utcoffset() is None:
         raise ValidationError("الوقت يجب أن يتضمن المنطقة الزمنية")
     return value.astimezone(timezone.utc).replace(tzinfo=None)
-
-
-def _organization_scope(db: Session, user: User) -> set[str] | None:
-    """Return the user's org and descendants; only system admins are global."""
-    if user.role == "admin":
-        return None
-    if not user.organization_id:
-        raise ForbiddenError("الحساب غير مرتبط بمؤسسة. اطلب من مدير النظام تعيين المؤسسة.")
-    rows = db.query(Organization.id, Organization.parent_organization_id).all()
-    children: dict[str, list[str]] = {}
-    for org_id, parent_id in rows:
-        if parent_id:
-            children.setdefault(str(parent_id), []).append(str(org_id))
-    allowed = {str(user.organization_id)}
-    pending = [str(user.organization_id)]
-    while pending:
-        parent_id = pending.pop()
-        for child_id in children.get(parent_id, []):
-            if child_id not in allowed:
-                allowed.add(child_id)
-                pending.append(child_id)
-    return allowed
-
-
-def _require_org_access(
-    db: Session, user: User, organization_id: str, *, active_only: bool = True
-) -> Organization:
-    org = db.query(Organization).filter(Organization.id == organization_id).first()
-    if not org or (active_only and org.status != "active"):
-        raise NotFoundError("المؤسسة غير موجودة أو غير فعالة")
-    scope = _organization_scope(db, user)
-    if scope is not None and str(org.id) not in scope:
-        raise ForbiddenError("لا تملك صلاحية العمل ضمن هذه المؤسسة")
-    return org
 
 
 def _validate_metadata(metadata: dict[str, Any]) -> str:
@@ -1209,8 +1180,12 @@ def submit_form(
     ).first()
     if not template:
         raise NotFoundError("إصدار النموذج غير موجود أو غير معتمد")
-    if template.organization_scope_id and template.organization_scope_id != payload.organization_id:
-        raise ForbiddenError("النموذج غير معتمد لهذه المؤسسة")
+    if template.organization_scope_id:
+        allowed_template_orgs = organization_descendants(
+            db, template.organization_scope_id
+        )
+        if payload.organization_id not in allowed_template_orgs:
+            raise ForbiddenError("النموذج غير معتمد لهذه المؤسسة أو المؤسسات التابعة لها")
     if payload.specimen_id:
         specimen = db.query(Specimen).filter(Specimen.id == payload.specimen_id).first()
         if not specimen:

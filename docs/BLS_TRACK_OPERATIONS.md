@@ -127,3 +127,8 @@ docker compose -f docker-compose.prod.yml up -d --build
 ```
 
 This starts the single-site stack only. It does not configure the secondary site, PostgreSQL replication, backup storage, TLS proxy, DNS or failover. Do not treat it as the complete national or Directorate production deployment.
+
+
+## 10. Custody history immutability
+
+Alembic revision `f5c8e3d0b721` installs PostgreSQL triggers that reject UPDATE, DELETE and TRUNCATE against `sample_custody_events`. Corrections must be recorded as new compensating events with a reason; operators must not edit or erase historical custody evidence. The migration is PostgreSQL-specific and is covered by the PostgreSQL migration pipeline.
