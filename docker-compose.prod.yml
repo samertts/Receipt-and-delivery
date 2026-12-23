@@ -54,7 +54,7 @@ services:
       DEBUG: "false"
       SECRET_KEY: ${SECRET_KEY:?Must set a strong SECRET_KEY}
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:?Must set explicit HTTPS ALLOWED_ORIGINS}
-      RUN_MIGRATIONS: ${RUN_MIGRATIONS:-false}
+      RUN_MIGRATIONS: "false"
       FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-172.16.0.0/12}
       DATABASE_URL: postgresql+psycopg://lab_user:${POSTGRES_PASSWORD}@db:5432/lab_txn
     depends_on:
