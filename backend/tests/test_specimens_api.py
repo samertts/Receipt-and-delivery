@@ -141,6 +141,15 @@ def test_shipment_requires_approved_route_and_receipt_is_idempotent(
     assert dispatched.status_code == 201
     shipment = _unwrap(dispatched)
 
+    altered_replay = dict(shipment_payload)
+    altered_replay["temperature_at_dispatch_c"] = 5.0
+    rejected_replay = client.post(
+        "/api/bls/shipments",
+        json=altered_replay,
+        headers=_headers(admin_token),
+    )
+    assert rejected_replay.status_code == 409
+
     received_at = now - timedelta(seconds=2)
     receipt_payload = {
         "items": [{
