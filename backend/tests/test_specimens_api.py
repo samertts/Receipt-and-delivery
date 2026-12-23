@@ -507,7 +507,7 @@ def test_quarantined_specimen_can_only_be_forwarded_to_lab_for_review(
                 "condition_note": "وصلت إلى المختبر",
                 "reason": "",
             }],
-            "received_at": (now + timedelta(minutes=1)).isoformat(),
+            "received_at": now.isoformat(),
             "temperature_at_receipt_c": 4.0,
         },
         headers=_headers(admin_token),
