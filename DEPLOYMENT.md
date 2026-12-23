@@ -112,17 +112,25 @@ docker compose -f docker-compose.prod.yml ps
 
 Keep `RUN_MIGRATIONS=false` on all application nodes. The migration profile is a one-shot job; do not run it concurrently on primary and standby sites.
 
-### 2.5 Create Initial Admin User
+### 2.5 Create the initial administrator (one time only)
+
+The bootstrap command is available only as a container-side CLI; there is no unauthenticated HTTP bootstrap endpoint. It refuses to create an administrator if an admin account already exists.
 
 ```bash
-docker compose -f docker-compose.prod.yml exec backend python -c "
-from app.db.session import SessionLocal
-from app.services.user import create_user
-db = SessionLocal()
-create_user(db, email='admin@example.com', password='<strong-password>', is_superuser=True)
-db.close()
-"
+read -r -p "Admin username: " BLS_BOOTSTRAP_USERNAME
+read -r -p "Admin full name: " BLS_BOOTSTRAP_FULL_NAME
+read -r -s -p "Strong admin password: " BLS_BOOTSTRAP_PASSWORD
+echo
+export BLS_BOOTSTRAP_USERNAME BLS_BOOTSTRAP_FULL_NAME BLS_BOOTSTRAP_PASSWORD
+docker compose -f docker-compose.prod.yml exec \
+  -e BLS_BOOTSTRAP_USERNAME \
+  -e BLS_BOOTSTRAP_FULL_NAME \
+  -e BLS_BOOTSTRAP_PASSWORD \
+  backend python scripts/bootstrap_admin.py
+unset BLS_BOOTSTRAP_USERNAME BLS_BOOTSTRAP_FULL_NAME BLS_BOOTSTRAP_PASSWORD
 ```
+
+Use a unique password of at least the configured password policy. Store it in the approved Iraqi government credential vault; never commit it to `.env`, shell scripts, CI variables or Git. The CLI prints the created username and ID, never the password.
 
 ### 2.6 Verify
 
