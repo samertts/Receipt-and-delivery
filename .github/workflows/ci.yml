@@ -145,11 +145,30 @@ jobs:
           pip install ruff==0.11.0 bandit pip-audit
       - name: Backend Security Scan
         run: |
-          python -m bandit -r backend/app -f json -o backend-bandit-results.json
-          HIGH=$(python -c "import json; d=json.load(open('backend-bandit-results.json')); print(sum(1 for i in d.get('results',[]) if i['issue_severity']=='HIGH'))")
-          echo "Backend high-severity findings: $HIGH"
-          test "$HIGH" -eq 0
+          set -euo pipefail
+          if python -m bandit -r backend/app -f json -o backend-bandit-results.json; then
+            echo "Bandit completed without findings that trigger a non-zero exit."
+          else
+            echo "Bandit reported findings; evaluating severity from the JSON report."
+          fi
+          python - <<'PY'
+          import json
+          from collections import Counter
+          report = json.load(open("backend-bandit-results.json", encoding="utf-8"))
+          counts = Counter(item["issue_severity"] for item in report.get("results", []))
+          for level in ("HIGH", "MEDIUM", "LOW"):
+              print(f"Backend Bandit {level}: {counts[level]}")
+          if counts["HIGH"]:
+              raise SystemExit("High-severity backend security findings must be fixed.")
+          PY
           python -m pip_audit -r backend/requirements.txt --desc
+      - name: Upload Backend Security Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-bandit-report
+          path: backend-bandit-results.json
+          if-no-files-found: ignore
 
       - name: Alembic Upgrade from Empty Database
         run: alembic -c backend/alembic.ini upgrade head
