@@ -113,6 +113,10 @@ class Settings(BaseSettings):
             return
         if "lab_user:lab_pass@" in self.database_url:
             raise ValueError("DATABASE_URL must be configured with non-default credentials")
+        if self.algorithm != "HS256":
+            raise ValueError("Production JWT algorithm must be HS256; asymmetric and mixed algorithms are not supported")
+        if len(self.secret_key.encode("utf-8")) < 32:
+            raise ValueError("Production SECRET_KEY must contain at least 32 UTF-8 bytes")
         origins = self.origin_list
         if "*" in origins or any(origin.startswith("http://") for origin in origins):
             raise ValueError("Production CORS origins must be explicit HTTPS origins")
