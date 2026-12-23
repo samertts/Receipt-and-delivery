@@ -80,6 +80,7 @@ def current_user_profile(current_user: User = Depends(get_current_user)):
     return wrap_response(
         data={
             "id": str(current_user.id),
+            "organization_id": str(current_user.organization_id) if current_user.organization_id else None,
             "username": current_user.username,
             "full_name": current_user.full_name,
             "role": current_user.role,
