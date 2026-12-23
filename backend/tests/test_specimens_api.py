@@ -241,3 +241,94 @@ def test_form_templates_are_versioned_and_submissions_are_idempotent(
     assert first.status_code == 201
     assert second.status_code == 201
     assert _unwrap(first)["id"] == _unwrap(second)["id"]
+
+
+def test_late_specimen_can_be_reviewed_and_quarantined_at_laboratory_receipt(
+    client, admin_token, db
+):
+    sender, receiver, specimen_type = _create_orgs_and_type(db)
+    receiver.org_type = "public_health_laboratory"
+    receiver.facility_level = "laboratory"
+    specimen_type.max_transport_minutes = 10
+    db.commit()
+
+    now = datetime.now(timezone.utc)
+    payload = {
+        "specimen_type_id": str(specimen_type.id),
+        "origin_organization_id": str(sender.id),
+        "patient_ref": "LOCAL-REF-LAB-LATE-01",
+        "order_ref": "ORDER-LAB-LATE-01",
+        "program_code": "PHC",
+        "collected_at": (now - timedelta(minutes=30)).isoformat(),
+        "collected_by": "COLLECTOR-LATE",
+        "priority": "routine",
+        "metadata": {},
+        "origin_device_id": "OFFLINE-LAB-DEVICE",
+        "idempotency_key": "registration-lab-late-key-01",
+    }
+    created = client.post("/api/bls/specimens", json=payload, headers=_headers(admin_token))
+    assert created.status_code == 201
+    specimen = _unwrap(created)
+    assert specimen["status"] == "quarantined"
+
+    decision = client.post(
+        f"/api/bls/specimens/{specimen['id']}/decision",
+        json={"decision": "accepted", "reason": "مراجعة مختبرية موثقة قبل الإرسال"},
+        headers=_headers(admin_token),
+    )
+    assert decision.status_code == 200
+    assert _unwrap(decision)["status"] == "accepted"
+
+    route = client.post(
+        "/api/bls/routes",
+        json={
+            "sender_organization_id": str(sender.id),
+            "receiver_organization_id": str(receiver.id),
+            "specimen_type_id": str(specimen_type.id),
+            "program_code": "PHC",
+        },
+        headers=_headers(admin_token),
+    )
+    assert route.status_code == 201
+
+    shipment = client.post(
+        "/api/bls/shipments",
+        json={
+            "sender_organization_id": str(sender.id),
+            "receiver_organization_id": str(receiver.id),
+            "specimen_ids": [specimen["id"]],
+            "transport_mode": "courier",
+            "courier_name": "COURIER-LATE",
+            "seal_code": "SEAL-LATE",
+            "temperature_at_dispatch_c": None,
+            "dispatched_at": (now - timedelta(minutes=1)).isoformat(),
+            "idempotency_key": "shipment-lab-late-key-01",
+            "notes": "",
+        },
+        headers=_headers(admin_token),
+    )
+    assert shipment.status_code == 201
+    shipment_data = _unwrap(shipment)
+
+    receipt = client.post(
+        f"/api/bls/shipments/{shipment_data['id']}/receive",
+        json={
+            "items": [{
+                "specimen_id": specimen["id"],
+                "outcome": "received",
+                "temperature_c": None,
+                "condition_note": "وصلت سليمة ظاهرياً",
+                "reason": "",
+            }],
+            "received_at": now.isoformat(),
+            "temperature_at_receipt_c": None,
+        },
+        headers=_headers(admin_token),
+    )
+    assert receipt.status_code == 200
+    assert _unwrap(receipt)["status"] == "exception"
+    detail = client.get(
+        f"/api/bls/specimens/{specimen['id']}",
+        headers=_headers(admin_token),
+    )
+    assert _unwrap(detail)["status"] == "quarantined"

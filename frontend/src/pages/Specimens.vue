@@ -48,7 +48,7 @@
     <label class="text-sm">التصنيف<select v-model="typeForm.category" class="mt-1 w-full rounded border p-2"><option value="blood">دم</option><option value="urine">بول</option><option value="stool">براز</option><option value="swab">مسحة</option><option value="sputum">قشع</option><option value="dbs">بطاقة دم جاف DBS</option><option value="other">أخرى</option></select></label>
     <label class="text-sm">المادة/المصفوفة<input v-model.trim="typeForm.matrix" required class="mt-1 w-full rounded border p-2"/></label>
     <label class="text-sm">الوعاء أو الحاوية<input v-model.trim="typeForm.container_type" required class="mt-1 w-full rounded border p-2"/></label>
-    <label class="text-sm">أقصى مدة نقل (دقيقة)<input v-model.number="typeForm.max_transport_minutes" type="number" min="1" class="mt-1 w-full rounded border p-2"/></label>
+    <label class="text-sm">الحد الأقصى من الجمع إلى استلام المختبر (دقيقة)<input v-model.number="typeForm.max_transport_minutes" type="number" min="1" class="mt-1 w-full rounded border p-2"/></label>
     <label class="text-sm">أدنى حرارة °C<input v-model.number="typeForm.transport_temp_min_c" type="number" step="0.1" class="mt-1 w-full rounded border p-2"/></label>
     <label class="text-sm">أعلى حرارة °C<input v-model.number="typeForm.transport_temp_max_c" type="number" step="0.1" class="mt-1 w-full rounded border p-2"/></label>
     <label class="sm:col-span-2 flex items-center gap-2 text-sm"><input v-model="typeForm.requires_temperature_record" type="checkbox"/> يتطلب توثيق درجة حرارة النقل</label>

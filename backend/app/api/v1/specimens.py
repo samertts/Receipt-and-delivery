@@ -687,11 +687,6 @@ def create_shipment(
             raise ValidationError(
                 f"درجة حرارة الإرسال خارج المجال المحدد للعينة {specimen.specimen_no}"
             )
-        if specimen_type.max_transport_minutes is not None:
-            elapsed = (dispatched_at - specimen.collected_at).total_seconds() / 60
-            if elapsed < 0 or elapsed > specimen_type.max_transport_minutes:
-                raise ValidationError(f"المدة منذ جمع العينة غير مطابقة: {specimen.specimen_no}")
-
     shipment = SpecimenShipment(
         shipment_no=f"SHP-{datetime.now(timezone.utc):%y%m%d}-{secrets.token_hex(5).upper()}",
         sender_organization_id=str(sender.id),
@@ -777,7 +772,17 @@ def receive_shipment(
     ).with_for_update().first()
     if not shipment:
         raise NotFoundError("الشحنة غير موجودة")
-    _require_org_access(db, current_user, shipment.receiver_organization_id)
+    receiver_organization = _require_org_access(
+        db, current_user, shipment.receiver_organization_id, active_only=False
+    )
+    receiver_type = (receiver_organization.org_type or "").casefold()
+    receiver_level = (receiver_organization.facility_level or "").casefold()
+    is_laboratory = (
+        receiver_level in {"laboratory", "lab"}
+        or receiver_type in {
+            "laboratory", "lab", "public_health_laboratory", "medical_laboratory"
+        }
+    )
     items = db.query(ShipmentItem).filter(
         ShipmentItem.shipment_id == str(shipment.id)
     ).with_for_update().all()
@@ -829,9 +834,14 @@ def receive_shipment(
             reason = reason or "لم تسجل درجة الحرارة المطلوبة"
         if outcome in {"damaged", "rejected", "missing"} and not reason:
             raise ValidationError("سبب التلف أو الرفض أو الفقد مطلوب")
+        if outcome == "received" and is_laboratory and specimen_type.max_transport_minutes is not None:
+            elapsed_to_lab = (received_at - specimen.collected_at).total_seconds() / 60
+            if elapsed_to_lab > specimen_type.max_transport_minutes:
+                temperature_ok = False
+                reason = reason or "تجاوزت العينة الحد الزمني المعتمد للوصول إلى المختبر"
         if outcome == "received" and not temperature_ok:
             outcome = "quarantined"
-            reason = reason or "انحراف في درجة حرارة النقل؛ تتطلب العينة تقييماً"
+            reason = reason or "انحراف في شروط النقل؛ تتطلب العينة تقييماً"
         if outcome == "missing":
             target_state = SpecimenStatus.MISSING.value
             # Keep current_organization_id at the last confirmed location.
