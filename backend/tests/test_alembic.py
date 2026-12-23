@@ -46,8 +46,9 @@ def test_alembic_upgrade_downgrade_upgrade_and_check(tmp_path):
             )
         }
         expected_codes = {
-            "NBS-001", "NBS-002", "NBS-003", "PHC-001", "PHC-002",
-            "PHC-003", "PHC-004", "PHC-005", "PHC-006", "PHC-007", "PHC-009",
+            "NBS-001", "NBS-002", "NBS-003",
+            "PHC-001", "PHC-002", "PHC-003", "PHC-004",
+            "PHC-005", "PHC-006", "PHC-007", "PHC-008",
         }
         assert expected_codes.issubset(set(seeded))
         assert all(seeded[code] == "draft" for code in expected_codes)
