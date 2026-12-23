@@ -217,3 +217,10 @@ Login counters use fixed windows (default 5 attempts per 60 seconds) and stale h
 ## 19. Automated backup status
 
 The current Compose stack does not install or schedule a PostgreSQL backup agent. Therefore `AUTO_BACKUP_ENABLED` remains false in production examples. The documented pgBackRest/WAL-archive design is an operational target, not an implemented service. Do not set this flag to true or claim backups are active until the approved backup agent is deployed, its credentials and encryption keys are provisioned, and a restore drill has passed.
+
+
+## 20. Legacy transaction data preservation
+
+The legacy receipt/transaction tables and their records are retained. The BLS-Track specimen module does not automatically convert old aggregate `TransactionItem` quantities into individual `Specimen` records: aggregate counts do not prove the identity, collection time, custody chain, or handling history of each physical sample. Converting them into synthetic specimens would create false traceability.
+
+The pilot begins with individually registered specimens. Historical backfill is permitted only when source records provide a verifiable per-specimen identity and custody evidence, and after a reviewed, reversible import plan has been tested on a sanitized copy. Until then, legacy records remain historical records and are not mixed into live specimen counts or chain-of-custody metrics.
