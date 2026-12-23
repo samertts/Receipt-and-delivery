@@ -212,3 +212,8 @@ Until a shared limiter is implemented and tested:
 - Verify gateway limits, forwarded-client-IP trust, and failover behavior during the security acceptance test.
 
 A future Redis or PostgreSQL-backed distributed limiter must be introduced only after load tests establish the required throughput and failure behavior. When the shared limiter is unavailable, authentication endpoints must fail safely rather than silently bypassing rate limits.
+
+
+## 19. Automated backup status
+
+The current Compose stack does not install or schedule a PostgreSQL backup agent. Therefore `AUTO_BACKUP_ENABLED` remains false in production examples. The documented pgBackRest/WAL-archive design is an operational target, not an implemented service. Do not set this flag to true or claim backups are active until the approved backup agent is deployed, its credentials and encryption keys are provisioned, and a restore drill has passed.
