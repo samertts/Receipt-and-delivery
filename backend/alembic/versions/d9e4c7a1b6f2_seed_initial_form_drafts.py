@@ -55,11 +55,19 @@ TEMPLATES = [
         "schema": {"fields": [
             _field("local_reference", "المعرف المرجعي المحلي", required=True),
             _field("specimen_no", "رقم العينة", required=True),
+            _field("card_barcode", "باركود بطاقة DBS"),
             _field("spot_count", "عدد البقع المسجلة", "number", True),
+            _field("all_circles_filled", "امتلاء الدوائر بالكامل", "boolean"),
+            _field("spots_saturated", "تشبع البقع بالدم", "boolean"),
+            _field("layered_spots", "وجود طبقات دم متعددة", "boolean"),
+            _field("contamination", "وجود تلوث ظاهر", "boolean"),
+            _field("drying_complete", "اكتمال التجفيف", "boolean", True),
             _field("card_quality", "تقييم جودة البطاقة", "select", True,
                    ["acceptable", "insufficient", "layered", "clotted", "contaminated", "damaged"]),
             _field("drying_status", "حالة التجفيف", "select", True,
                    ["complete", "incomplete", "unknown"]),
+            _field("quality_decision", "قرار الجودة", "select", True,
+                   ["acceptable", "unsuitable", "hold_for_review"]),
             _field("receiver_code", "رمز مستلم العينة", required=True),
             _field("received_datetime", "تاريخ ووقت الاستلام", "datetime", True),
             _field("quality_notes", "ملاحظات الجودة"),
@@ -67,15 +75,20 @@ TEMPLATES = [
     },
     {
         "code": "NBS-003",
-        "title": "غربلة حديثي الولادة — طلب إعادة جمع",
+        "title": "غربلة حديثي الولادة — طلب إعادة جمع ومتابعة",
         "category": "newborn_screening",
         "schema": {"fields": [
             _field("local_reference", "المعرف المرجعي المحلي", required=True),
             _field("specimen_no", "رقم العينة السابقة", required=True),
+            _field("original_card_barcode", "باركود البطاقة السابقة"),
             _field("repeat_reason", "سبب طلب إعادة الجمع", "select", True,
                    ["insufficient_spot", "poor_quality", "delayed_transport", "damaged_card", "incomplete_data", "other"]),
             _field("requested_by_code", "رمز طالب إعادة الجمع", required=True),
             _field("requested_at", "تاريخ ووقت الطلب", "datetime", True),
+            _field("notification_datetime", "تاريخ ووقت إبلاغ ولي الأمر", "datetime"),
+            _field("repeat_collection_due", "موعد إعادة الجمع المطلوب", "date"),
+            _field("followup_status", "حالة المتابعة", "select", True,
+                   ["pending", "recollected", "unable_to_contact", "escalated"]),
             _field("follow_up_notes", "ملاحظات المتابعة"),
         ]},
     },
@@ -88,14 +101,95 @@ TEMPLATES = [
             _field("order_ref", "رقم طلب الفحص", required=True),
             _field("specimen_type_code", "رمز نوع العينة", required=True),
             _field("test_code", "رمز الفحص حسب دليل المختبر", required=True),
+            _field("requested_test_codes", "رموز الفحوصات المطلوبة"),
             _field("collection_datetime", "تاريخ ووقت الجمع", "datetime", True),
             _field("collector_code", "رمز جامع العينة", required=True),
             _field("priority", "الأولوية", "select", True, ["routine", "urgent", "critical"]),
+            _field("requesting_unit", "رمز الوحدة الطالبة"),
             _field("clinical_notes", "ملاحظات سريرية لازمة للفحص"),
         ]},
     },
     {
         "code": "PHC-002",
+        "title": "الرعاية الصحية الأولية — جمع عينة الدم",
+        "category": "primary_health_care",
+        "schema": {"fields": [
+            _field("local_reference", "المعرف المرجعي المحلي", required=True),
+            _field("tube_type", "نوع الأنبوب", "select", True,
+                   ["EDTA", "serum", "citrate", "heparin", "other"]),
+            _field("collection_datetime", "تاريخ ووقت الجمع", "datetime", True),
+            _field("collection_site", "رمز موقع الجمع", required=True),
+            _field("hemolysis_observed", "ملاحظة انحلال دم ظاهر", "boolean"),
+            _field("collector_code", "رمز جامع العينة", required=True),
+        ]},
+    },
+    {
+        "code": "PHC-003",
+        "title": "الرعاية الصحية الأولية — جمع عينة البول",
+        "category": "primary_health_care",
+        "schema": {"fields": [
+            _field("local_reference", "المعرف المرجعي المحلي", required=True),
+            _field("collection_method", "طريقة الجمع", "select", True,
+                   ["midstream", "catheter", "bag", "other"]),
+            _field("collection_datetime", "تاريخ ووقت الجمع", "datetime", True),
+            _field("container_sealed", "إحكام غلق الحاوية", "boolean", True),
+            _field("visible_contamination", "وجود تلوث ظاهر", "boolean"),
+        ]},
+    },
+    {
+        "code": "PHC-004",
+        "title": "الرعاية الصحية الأولية — جمع عينة البراز",
+        "category": "primary_health_care",
+        "schema": {"fields": [
+            _field("local_reference", "المعرف المرجعي المحلي", required=True),
+            _field("collection_datetime", "تاريخ ووقت الجمع", "datetime", True),
+            _field("container_type", "نوع الحاوية", required=True),
+            _field("preservative_used", "استخدام مادة حافظة", "boolean"),
+            _field("visible_contamination", "وجود تلوث ظاهر", "boolean"),
+        ]},
+    },
+    {
+        "code": "PHC-005",
+        "title": "الرعاية الصحية الأولية — جمع عينة القشع",
+        "category": "primary_health_care",
+        "schema": {"fields": [
+            _field("local_reference", "المعرف المرجعي المحلي", required=True),
+            _field("specimen_sequence", "تسلسل العينة", "select", True,
+                   ["spot", "morning", "second_morning", "other"]),
+            _field("collection_datetime", "تاريخ ووقت الجمع", "datetime", True),
+            _field("container_sealed", "إحكام غلق الحاوية", "boolean", True),
+            _field("leakage_observed", "وجود تسرب", "boolean"),
+            _field("program_ref", "رمز البرنامج أو الإحالة"),
+        ]},
+    },
+    {
+        "code": "PHC-006",
+        "title": "الرعاية الصحية الأولية — جمع المسحات",
+        "category": "primary_health_care",
+        "schema": {"fields": [
+            _field("local_reference", "المعرف المرجعي المحلي", required=True),
+            _field("swab_site", "موضع المسحة", "select", True,
+                   ["throat", "nasal", "nasopharyngeal", "wound", "other"]),
+            _field("collection_datetime", "تاريخ ووقت الجمع", "datetime", True),
+            _field("transport_medium", "وسط النقل"),
+            _field("leakage_observed", "وجود تسرب", "boolean"),
+        ]},
+    },
+    {
+        "code": "PHC-007",
+        "title": "الترصد الوبائي — إحالة عينة من الرعاية الأولية",
+        "category": "communicable_disease_surveillance",
+        "schema": {"fields": [
+            _field("surveillance_event_ref", "مرجع حدث الترصد", required=True),
+            _field("local_patient_ref", "المعرف المرجعي المحلي", required=True),
+            _field("suspected_disease_code", "رمز المرض المشتبه به", required=True),
+            _field("collection_datetime", "تاريخ ووقت الجمع", "datetime", True),
+            _field("specimen_site", "موضع العينة", required=True),
+            _field("urgent_referral", "إحالة عاجلة", "boolean", True),
+        ]},
+    },
+    {
+        "code": "PHC-009",
         "title": "الرعاية الصحية الأولية — عدم مطابقة العينة",
         "category": "primary_health_care",
         "schema": {"fields": [
@@ -154,7 +248,7 @@ def downgrade() -> None:
         sa.text(
             """
             DELETE FROM specimen_form_templates
-            WHERE code IN ('NBS-001', 'NBS-002', 'NBS-003', 'PHC-001', 'PHC-002')
+            WHERE code IN ('NBS-001', 'NBS-002', 'NBS-003', 'PHC-001', 'PHC-002', 'PHC-003', 'PHC-004', 'PHC-005', 'PHC-006', 'PHC-007', 'PHC-009')
               AND created_by = 'system'
               AND status = 'draft'
               AND NOT EXISTS (
