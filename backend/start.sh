@@ -2,7 +2,7 @@
 set -eu
 
 ALEMBIC_CONFIG_PATH="${ALEMBIC_CONFIG:-/app/alembic.ini}"
-RUN_MIGRATIONS="${RUN_MIGRATIONS:-true}"
+RUN_MIGRATIONS="${RUN_MIGRATIONS:-false}"
 
 case "$RUN_MIGRATIONS" in
     true)

@@ -178,3 +178,19 @@ A specimen marked missing remains assigned to its last confirmed location. If fo
 ## 17. Intermediate-sector forwarding and custody visibility
 
 A specimen received at an intermediate sector may be prepared for dispatch and forwarded along an approved route without being marked finally accepted by a laboratory. A facility retains read access to a specimen it handled in the custody history, including a shipment declared missing at the receiving end; missing shipment events are linked to the recorded shipment endpoints without falsely claiming physical receipt. Recovery requires the operator to be authorized for the specimen's custody history and for the actual organization where it was found.
+
+
+## 17. Production deployment and database migrations
+
+Production web containers do not run schema migrations automatically. This is deliberate: a primary node and a standby node must never race to apply the same Alembic migration during simultaneous startup or failover.
+
+For a single controlled deployment operator, after confirming a verified backup and a maintenance/change window:
+
+1. Start or verify the PostgreSQL primary and confirm it is healthy.
+2. Run the one-shot migration service: `docker compose -f docker-compose.prod.yml --profile migration run --rm migrate`.
+3. Confirm the migration command completed successfully and inspect `alembic current`.
+4. Start or update the application services with `docker compose -f docker-compose.prod.yml up -d backend frontend`.
+5. Keep `RUN_MIGRATIONS=false` on all web and standby application nodes.
+6. For a standby database, use a documented PostgreSQL replication/failover design. Do not point two writable application sites at independently writable databases and assume application-level sync will preserve custody integrity.
+
+Never apply migrations to the only production database without a verified, restorable backup. Rehearse upgrades and rollback/forward-recovery procedures on a recent sanitized copy first.
