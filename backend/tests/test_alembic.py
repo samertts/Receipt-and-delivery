@@ -25,7 +25,7 @@ def _run_alembic(database_url: str, *args: str) -> subprocess.CompletedProcess[s
     )
 
 
-def test_alembic_upgrade_downgrade_upgrade_and_check(tmp_path):
+def test_alembic_upgrade_is_forward_only_and_preserves_seeded_data(tmp_path):
     database_url = f"sqlite:///{tmp_path / 'alembic.db'}"
 
     upgraded = _run_alembic(database_url, "upgrade", "head")
@@ -61,7 +61,22 @@ def test_alembic_upgrade_downgrade_upgrade_and_check(tmp_path):
         assert "uq_sync_log_idempotency_key" in indexes
 
     downgraded = _run_alembic(database_url, "downgrade", "-1")
-    assert downgraded.returncode == 0, downgraded.stderr
+    assert downgraded.returncode != 0
+    assert "forward-only" in downgraded.stderr
+
+    current_after_rejected_downgrade = _run_alembic(database_url, "current")
+    assert current_after_rejected_downgrade.returncode == 0
+    assert head_revision in current_after_rejected_downgrade.stdout
+
+    with sqlite3.connect(tmp_path / "alembic.db") as conn:
+        preserved = {
+            row[0]: row[1]
+            for row in conn.execute(
+                "SELECT code, status FROM specimen_form_templates"
+            )
+        }
+        assert expected_codes.issubset(set(preserved))
+        assert all(preserved[code] == "draft" for code in expected_codes)
 
     upgraded_again = _run_alembic(database_url, "upgrade", "head")
     assert upgraded_again.returncode == 0, upgraded_again.stderr
