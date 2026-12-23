@@ -113,39 +113,44 @@ TEMPLATES = [
 
 
 def upgrade() -> None:
-    bind = op.get_bind()
     now = datetime.now(timezone.utc).replace(tzinfo=None)
-    insert = sa.text(
-        """
-        INSERT INTO specimen_form_templates
-            (id, code, title, category, version, schema_json, status,
-             organization_scope_id, created_by, approved_by, approved_at,
-             created_at, updated_at)
-        VALUES
-            (:id, :code, :title, :category, 1, :schema_json, 'draft',
-             NULL, 'system', '', NULL, :created_at, :updated_at)
-        ON CONFLICT (code, version) DO NOTHING
-        """
-    ).bindparams(sa.bindparam("id", type_=sa.Uuid(as_uuid=False)))
     for template in TEMPLATES:
-        bind.execute(
-            insert,
-            {
-                "id": str(uuid.uuid5(NAMESPACE, template["code"])),
-                "code": template["code"],
-                "title": template["title"],
-                "category": template["category"],
-                "schema_json": json.dumps(template["schema"], ensure_ascii=False, separators=(",", ":")),
-                "created_at": now,
-                "updated_at": now,
-            },
+        statement = sa.text(
+            """
+            INSERT INTO specimen_form_templates
+                (id, code, title, category, version, schema_json, status,
+                 organization_scope_id, created_by, approved_by, approved_at,
+                 created_at, updated_at)
+            VALUES
+                (:id, :code, :title, :category, 1, :schema_json, 'draft',
+                 NULL, 'system', '', NULL, :created_at, :updated_at)
+            ON CONFLICT (code, version) DO NOTHING
+            """
+        ).bindparams(
+            sa.bindparam(
+                "id",
+                value=str(uuid.uuid5(NAMESPACE, template["code"])),
+                type_=sa.Uuid(as_uuid=False),
+                literal_execute=True,
+            ),
+            sa.bindparam("code", value=template["code"], type_=sa.String(40), literal_execute=True),
+            sa.bindparam("title", value=template["title"], type_=sa.String(200), literal_execute=True),
+            sa.bindparam("category", value=template["category"], type_=sa.String(64), literal_execute=True),
+            sa.bindparam(
+                "schema_json",
+                value=json.dumps(template["schema"], ensure_ascii=False, separators=(",", ":")),
+                type_=sa.Text(),
+                literal_execute=True,
+            ),
+            sa.bindparam("created_at", value=now, type_=sa.DateTime(), literal_execute=True),
+            sa.bindparam("updated_at", value=now, type_=sa.DateTime(), literal_execute=True),
         )
+        op.execute(statement)
 
 
 def downgrade() -> None:
     # Never remove a draft that was published or used after the migration.
-    bind = op.get_bind()
-    bind.execute(
+    op.execute(
         sa.text(
             """
             DELETE FROM specimen_form_templates
