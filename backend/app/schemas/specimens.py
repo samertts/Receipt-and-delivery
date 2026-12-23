@@ -1,4 +1,5 @@
 from datetime import datetime
+import re
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -29,7 +30,7 @@ class SpecimenTypeCreate(BaseModel):
 class SpecimenCreate(BaseModel):
     specimen_type_id: str
     origin_organization_id: str
-    patient_ref: str = Field(default="", max_length=120)
+    patient_ref: str = Field(min_length=3, max_length=120)
     order_ref: str = Field(default="", max_length=120)
     program_code: str = Field(default="", max_length=40)
     collected_at: datetime
@@ -38,6 +39,16 @@ class SpecimenCreate(BaseModel):
     metadata: dict[str, Any] = Field(default_factory=dict)
     origin_device_id: str = Field(default="", max_length=100)
     idempotency_key: str = Field(min_length=16, max_length=160)
+
+    @field_validator("patient_ref")
+    @classmethod
+    def validate_pseudonymous_reference(cls, value: str) -> str:
+        normalized = value.strip()
+        if not re.fullmatch(r"[A-Za-z][A-Za-z0-9._:/-]{2,119}", normalized):
+            raise ValueError("استخدم معرفاً مرجعياً مختبرياً دون اسم أو رقم وطني أو هاتف")
+        if re.fullmatch(r"\\d{10,18}", normalized):
+            raise ValueError("لا تستخدم رقماً وطنياً أو رقم هاتف كمعرف للعينة")
+        return normalized
 
     @field_validator("collected_at")
     @classmethod
