@@ -17,7 +17,7 @@ jobs:
           ref: feature/bls-track-specimen-v2
       - uses: actions/setup-node@v6
         with:
-          node-version: '22'
+          node-version: '24'
       - name: Install npm with fixed peer resolver
         run: npm install --global npm@11.21.2
       - name: Verify npm version
