@@ -621,7 +621,7 @@ def create_shipment(
     if str(sender.id) == str(receiver.id):
         raise ValidationError("لا يمكن إرسال شحنة إلى المؤسسة نفسها")
     requested_dispatch_time = _utc_aware(payload.dispatched_at)
-    if requested_dispatch_time > datetime.now(timezone.utc).replace(tzinfo=None):
+    if requested_dispatch_time > datetime.now(timezone.utc):
         raise ValidationError("وقت إرسال الشحنة لا يمكن أن يكون في المستقبل")
     existing = db.query(SpecimenShipment).filter(
         SpecimenShipment.idempotency_key == payload.idempotency_key

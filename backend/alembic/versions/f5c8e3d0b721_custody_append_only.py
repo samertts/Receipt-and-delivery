@@ -14,6 +14,9 @@ depends_on = None
 
 
 def upgrade() -> None:
+    if op.get_bind().dialect.name != "postgresql":
+        # SQLite is used for fast unit tests; production and migration CI use PostgreSQL.
+        return
     op.execute(
         """
         CREATE OR REPLACE FUNCTION bls_reject_custody_mutation()
@@ -37,6 +40,8 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    if op.get_bind().dialect.name != "postgresql":
+        return
     op.execute(
         "DROP TRIGGER IF EXISTS trg_sample_custody_no_truncate ON sample_custody_events"
     )
