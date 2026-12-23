@@ -74,10 +74,26 @@ def _derived_key(*parts: str) -> str:
     return hashlib.sha256(raw).hexdigest()
 
 
-def _utc_naive(value: datetime) -> datetime:
+def _utc_aware(value: datetime) -> datetime:
     if value.tzinfo is None or value.utcoffset() is None:
         raise ValidationError("الوقت يجب أن يتضمن المنطقة الزمنية")
-    return value.astimezone(timezone.utc).replace(tzinfo=None)
+    return value.astimezone(timezone.utc)
+
+
+def _as_utc_aware(value: datetime) -> datetime:
+    """Normalize DB datetimes too; SQLite drops timezone metadata in tests."""
+    if value.tzinfo is None or value.utcoffset() is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc)
+
+
+def _utc_naive(value: datetime) -> datetime:
+    """UTC-naive representation required by the legacy custody-event table."""
+    return _utc_aware(value).replace(tzinfo=None)
+
+
+def _iso_utc(value: datetime) -> str:
+    return _as_utc_aware(value).isoformat()
 
 
 def _validate_metadata(metadata: dict[str, Any]) -> str:
@@ -180,7 +196,7 @@ def _specimen_dict(specimen: Specimen) -> dict[str, Any]:
         "patient_ref": specimen.patient_ref,
         "order_ref": specimen.order_ref,
         "program_code": specimen.program_code,
-        "collected_at": specimen.collected_at.isoformat(),
+        "collected_at": _iso_utc(specimen.collected_at),
         "status": specimen.status,
         "priority": specimen.priority,
         "created_at": specimen.created_at.isoformat(),
@@ -206,15 +222,15 @@ def _shipment_dict(db: Session, shipment: SpecimenShipment) -> dict[str, Any]:
         "sender_organization_id": shipment.sender_organization_id,
         "receiver_organization_id": shipment.receiver_organization_id,
         "status": shipment.status,
-        "dispatched_at": shipment.dispatched_at.isoformat(),
-        "received_at": shipment.received_at.isoformat() if shipment.received_at else None,
+        "dispatched_at": _iso_utc(shipment.dispatched_at),
+        "received_at": _iso_utc(shipment.received_at) if shipment.received_at else None,
         "items": [
             {
                 "specimen_id": item.specimen_id,
                 "specimen_no": specimen_info.get(item.specimen_id, {}).get("specimen_no"),
                 "specimen_type_id": specimen_info.get(item.specimen_id, {}).get("specimen_type_id"),
                 "receipt_status": item.receipt_status,
-                "received_at": item.received_at.isoformat() if item.received_at else None,
+                "received_at": _iso_utc(item.received_at) if item.received_at else None,
                 "condition_note": item.condition_note,
                 "exception_reason": item.exception_reason,
             }
@@ -283,7 +299,7 @@ def create_specimen(
     current_user: User = Depends(require_permission("create_specimens")),
 ):
     organization = _require_org_access(db, current_user, payload.origin_organization_id)
-    collected_at = _utc_naive(payload.collected_at)
+    collected_at = _utc_aware(payload.collected_at)
     metadata_json = _validate_metadata(payload.metadata)
     normalized_program = payload.program_code.strip().upper()
     normalized_ref = payload.patient_ref.strip()
@@ -298,7 +314,7 @@ def create_specimen(
             and existing.patient_ref == normalized_ref
             and existing.order_ref == normalized_order
             and existing.program_code == normalized_program
-            and existing.collected_at == collected_at
+            and _as_utc_aware(existing.collected_at) == collected_at
             and existing.collected_by == payload.collected_by.strip()
             and existing.priority == payload.priority
             and existing.metadata_json == metadata_json
@@ -313,10 +329,11 @@ def create_specimen(
     ).first()
     if not specimen_type:
         raise NotFoundError("نوع العينة غير موجود أو غير فعال")
-    now = datetime.now(timezone.utc).replace(tzinfo=None)
-    if collected_at > now:
+    now_aware = datetime.now(timezone.utc)
+    now = now_aware.replace(tzinfo=None)
+    if collected_at > now_aware:
         raise ValidationError("وقت جمع العينة لا يمكن أن يكون في المستقبل")
-    elapsed_minutes = (now - collected_at).total_seconds() / 60
+    elapsed_minutes = (now_aware - collected_at).total_seconds() / 60
     late_registration = (
         specimen_type.max_transport_minutes is not None
         and elapsed_minutes > specimen_type.max_transport_minutes
@@ -377,7 +394,7 @@ def create_specimen(
                 and duplicate.patient_ref == normalized_ref
                 and duplicate.order_ref == normalized_order
                 and duplicate.program_code == normalized_program
-                and duplicate.collected_at == collected_at
+                and _as_utc_aware(duplicate.collected_at) == collected_at
                 and duplicate.collected_by == payload.collected_by.strip()
                 and duplicate.priority == payload.priority
                 and duplicate.metadata_json == metadata_json
@@ -603,7 +620,7 @@ def create_shipment(
         raise NotFoundError("الجهة المستلمة غير موجودة أو غير فعالة")
     if str(sender.id) == str(receiver.id):
         raise ValidationError("لا يمكن إرسال شحنة إلى المؤسسة نفسها")
-    requested_dispatch_time = _utc_naive(payload.dispatched_at)
+    requested_dispatch_time = _utc_aware(payload.dispatched_at)
     if requested_dispatch_time > datetime.now(timezone.utc).replace(tzinfo=None):
         raise ValidationError("وقت إرسال الشحنة لا يمكن أن يكون في المستقبل")
     existing = db.query(SpecimenShipment).filter(
@@ -623,7 +640,7 @@ def create_shipment(
             and existing.courier_name == payload.courier_name
             and existing.seal_code == payload.seal_code
             and existing.temperature_at_dispatch_c == payload.temperature_at_dispatch_c
-            and existing.dispatched_at.replace(tzinfo=None) == requested_dispatch_time
+            and _as_utc_aware(existing.dispatched_at) == requested_dispatch_time
             and existing.notes == payload.notes
         ):
             return _shipment_dict(db, existing)
@@ -652,7 +669,7 @@ def create_shipment(
             )
         if specimen.current_organization_id != str(sender.id):
             raise ValidationError(f"العينة {specimen.specimen_no} ليست في عهدة الجهة المرسلة")
-        if dispatched_at < specimen.collected_at:
+        if dispatched_at < _as_utc_aware(specimen.collected_at):
             raise ValidationError(f"وقت إرسال العينة {specimen.specimen_no} يسبق وقت جمعها")
         if specimen.status not in {SpecimenStatus.COLLECTED.value, SpecimenStatus.ACCEPTED.value}:
             raise ValidationError(f"حالة العينة {specimen.specimen_no} لا تسمح بإرسالها")
@@ -699,7 +716,7 @@ def create_shipment(
                 event_type="prepared_for_dispatch", from_state=old_state,
                 to_state=SpecimenStatus.READY_FOR_DISPATCH.value,
                 idempotency_key=_derived_key(payload.idempotency_key, str(specimen.id), "ready"),
-                occurred_at=event_time, from_org_id=str(sender.id), to_org_id=str(sender.id),
+                occurred_at=_utc_naive(event_time), from_org_id=str(sender.id), to_org_id=str(sender.id),
             )
             old_state = SpecimenStatus.READY_FOR_DISPATCH.value
         validate_transition(old_state, SpecimenStatus.IN_TRANSIT.value)
@@ -708,7 +725,7 @@ def create_shipment(
             event_type="shipment_dispatched", from_state=old_state,
             to_state=SpecimenStatus.IN_TRANSIT.value,
             idempotency_key=_derived_key(payload.idempotency_key, str(specimen.id), "dispatch"),
-            occurred_at=event_time, shipment_id=str(shipment.id),
+            occurred_at=_utc_naive(event_time), shipment_id=str(shipment.id),
             from_org_id=str(sender.id), to_org_id=str(receiver.id),
             metadata={"shipment_no": shipment.shipment_no},
         )
@@ -774,10 +791,10 @@ def receive_shipment(
     item_map = {item.specimen_id: item for item in items}
     if any(entry.specimen_id not in item_map for entry in payload.items):
         raise ValidationError("تتضمن عملية الاستلام عينة ليست ضمن الشحنة")
-    received_at = _utc_naive(payload.received_at)
-    if received_at > datetime.now(timezone.utc).replace(tzinfo=None):
+    received_at = _utc_aware(payload.received_at)
+    if received_at > datetime.now(timezone.utc):
         raise ValidationError("وقت الاستلام لا يمكن أن يكون في المستقبل")
-    if received_at < shipment.dispatched_at.replace(tzinfo=None):
+    if received_at < _as_utc_aware(shipment.dispatched_at):
         raise ValidationError("وقت الاستلام يسبق وقت إرسال الشحنة")
     processed_new = 0
     for entry in payload.items:
@@ -820,7 +837,7 @@ def receive_shipment(
         if outcome in {"damaged", "rejected", "missing"} and not reason:
             raise ValidationError("سبب التلف أو الرفض أو الفقد مطلوب")
         if outcome == "received" and is_laboratory and specimen_type.max_transport_minutes is not None:
-            elapsed_to_lab = (received_at - specimen.collected_at).total_seconds() / 60
+            elapsed_to_lab = (received_at - _as_utc_aware(specimen.collected_at)).total_seconds() / 60
             if elapsed_to_lab > specimen_type.max_transport_minutes:
                 temperature_ok = False
                 reason = reason or "تجاوزت العينة الحد الزمني المعتمد للوصول إلى المختبر"
@@ -849,7 +866,7 @@ def receive_shipment(
             event_type="shipment_received" if target_state == SpecimenStatus.RECEIVED.value else "shipment_exception",
             from_state=specimen.status, to_state=target_state,
             idempotency_key=receipt_key,
-            occurred_at=received_at, shipment_id=str(shipment.id),
+            occurred_at=_utc_naive(received_at), shipment_id=str(shipment.id),
             from_org_id=str(shipment.sender_organization_id), to_org_id=to_org_id,
             reason=reason,
             metadata={"temperature_c": entry.temperature_c, "condition_note": entry.condition_note},
@@ -899,13 +916,13 @@ def decide_specimen(
     target = SpecimenStatus(payload.decision)
     reason = payload.reason.strip()
     validate_transition(specimen.status, target, reason)
-    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    now = datetime.now(timezone.utc)
     _append_event(
         db, specimen=specimen, actor=current_user,
         event_type="laboratory_acceptance_decision",
         from_state=specimen.status, to_state=target.value,
         idempotency_key=f"decision:{specimen.id}:{secrets.token_hex(12)}",
-        occurred_at=now, from_org_id=specimen.current_organization_id,
+        occurred_at=_utc_naive(now), from_org_id=specimen.current_organization_id,
         to_org_id=specimen.current_organization_id, reason=reason,
     )
     specimen.status = target.value
