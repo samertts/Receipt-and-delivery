@@ -364,7 +364,7 @@ def test_late_specimen_is_quarantined_at_laboratory_receipt_not_registration(
 
     decision = client.post(
         f"/api/bls/specimens/{specimen['id']}/decision",
-        json={"decision": "accepted", "reason": "مراجعة مختبرية موثقة بعد تقييم التأخير"},
+        json={"decision": "accepted", "reason": "مراجعة مختبرية موثقة بعد تقييم التأخير", "idempotency_key": "decision-late-specimen-01"},
         headers=_headers(admin_token),
     )
     assert decision.status_code == 200

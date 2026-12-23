@@ -137,6 +137,7 @@ class ShipmentReceive(BaseModel):
 class SpecimenDecision(BaseModel):
     decision: str = Field(pattern=r"^(accepted|rejected|quarantined)$")
     reason: str = Field(default="", max_length=1000)
+    idempotency_key: str | None = Field(default=None, min_length=8, max_length=128)
 
 
 class FormTemplateCreate(BaseModel):

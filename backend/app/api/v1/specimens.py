@@ -1032,13 +1032,26 @@ def decide_specimen(
         raise ForbiddenError("قرار القبول أو الرفض النهائي يجب أن يصدر من مختبر مخول")
     target = SpecimenStatus(payload.decision)
     reason = payload.reason.strip()
+    decision_key = payload.idempotency_key or f"decision:{specimen.id}:{secrets.token_hex(12)}"
+    prior_event = db.query(CustodyEvent).filter(
+        CustodyEvent.idempotency_key == decision_key
+    ).first()
+    if prior_event:
+        if (
+            prior_event.sample_id == str(specimen.id)
+            and prior_event.event_type == "laboratory_acceptance_decision"
+            and prior_event.to_state == target.value
+            and prior_event.reason == reason
+        ):
+            return _specimen_dict(specimen)
+        raise ConflictError("مفتاح قرار المختبر مستخدم لعملية مختلفة")
     validate_transition(specimen.status, target, reason)
     now = datetime.now(timezone.utc)
     _append_event(
         db, specimen=specimen, actor=current_user,
         event_type="laboratory_acceptance_decision",
         from_state=specimen.status, to_state=target.value,
-        idempotency_key=f"decision:{specimen.id}:{secrets.token_hex(12)}",
+        idempotency_key=decision_key,
         occurred_at=_utc_naive(now), from_org_id=specimen.current_organization_id,
         to_org_id=specimen.current_organization_id, reason=reason,
     )

@@ -16,6 +16,7 @@ export const blsApi={
  createShipment:d=>client.post('/bls/shipments',d),
  receiveShipment:(id,d)=>client.post(`/bls/shipments/${id}/receive`,d),
  decideSpecimen:(id,d)=>client.post(`/bls/specimens/${id}/decision`,d),
+ recoverSpecimen:(id,d)=>client.post(`/bls/specimens/${id}/recover`,d),
  routes:()=>client.get('/bls/routes'),
  reportSummary:p=>client.get('/bls/reports/summary',{params:p||{}}),
  createRoute:d=>client.post('/bls/routes',d),
