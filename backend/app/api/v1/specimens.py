@@ -254,9 +254,11 @@ def _append_event(
             .filter(CustodyEvent.idempotency_key == idempotency_key)
             .first()
         )
-        if duplicate and matches_existing(duplicate):
-            return duplicate
-        raise ConflictError("مفتاح العملية مستخدم بالتزامن لحدث مختلف") from exc
+        if duplicate:
+            if matches_existing(duplicate):
+                return duplicate
+            raise ConflictError("مفتاح العملية مستخدم بالتزامن لحدث مختلف") from exc
+        raise
     return event
 
 
