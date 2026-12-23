@@ -147,3 +147,8 @@ Alembic revision `f5c8e3d0b721` installs PostgreSQL triggers that reject UPDATE,
 ## 12. Specimen-type acceptance policy
 
 The catalog enforces configured transport-time and temperature limits and whether temperature must be recorded. The `acceptance_rules` JSON is retained as a versioned policy reference for the laboratory; it is **not** an executable clinical rules engine. Final accept/reject/quarantine decisions remain with an authorized laboratory professional. Do not publish a specimen type until its handling and acceptance references have been reviewed and approved by the responsible laboratory.
+
+
+## 13. Quarantined specimens
+
+A quarantined specimen cannot be dispatched to another health center or sector. It may be forwarded only to an authorized laboratory for assessment. The quarantine flag remains active through that transit and laboratory receipt; only the laboratory's recorded decision can accept or reject it. A temperature excursion at an intermediate sector must not leave the specimen permanently stranded at that sector.

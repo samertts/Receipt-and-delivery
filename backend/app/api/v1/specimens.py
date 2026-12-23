@@ -700,8 +700,15 @@ def create_shipment(
             raise ValidationError(f"العينة {specimen.specimen_no} ليست في عهدة الجهة المرسلة")
         if dispatched_at < _as_utc_aware(specimen.collected_at):
             raise ValidationError(f"وقت إرسال العينة {specimen.specimen_no} يسبق وقت جمعها")
-        if specimen.status not in {SpecimenStatus.COLLECTED.value, SpecimenStatus.ACCEPTED.value}:
+        if specimen.status not in {
+            SpecimenStatus.COLLECTED.value,
+            SpecimenStatus.ACCEPTED.value,
+            SpecimenStatus.QUARANTINED.value,
+        }:
             raise ValidationError(f"حالة العينة {specimen.specimen_no} لا تسمح بإرسالها")
+        quarantine_forwarding = specimen.status == SpecimenStatus.QUARANTINED.value
+        if quarantine_forwarding and not _is_laboratory(receiver):
+            raise ValidationError("العينة المحجورة لا تُنقل إلا إلى مختبر مخول للتقييم")
         specimen_type = db.query(SpecimenType).filter(
             SpecimenType.id == specimen.specimen_type_id
         ).first()
@@ -714,7 +721,7 @@ def create_shipment(
             )
         except ValueError as exc:
             raise ValidationError(str(exc)) from exc
-        if not temperature_ok:
+        if not temperature_ok and not quarantine_forwarding:
             raise ValidationError(
                 f"درجة حرارة الإرسال خارج المجال المحدد للعينة {specimen.specimen_no}"
             )
@@ -738,7 +745,11 @@ def create_shipment(
         specimen = by_id[specimen_id]
         old_state = specimen.status
         event_time = dispatched_at
-        if old_state in {SpecimenStatus.COLLECTED.value, SpecimenStatus.ACCEPTED.value}:
+        if old_state in {
+            SpecimenStatus.COLLECTED.value,
+            SpecimenStatus.ACCEPTED.value,
+            SpecimenStatus.QUARANTINED.value,
+        }:
             validate_transition(old_state, SpecimenStatus.READY_FOR_DISPATCH.value)
             _append_event(
                 db, specimen=specimen, actor=current_user,
@@ -756,7 +767,10 @@ def create_shipment(
             idempotency_key=_derived_key(payload.idempotency_key, str(specimen.id), "dispatch"),
             occurred_at=_utc_naive(event_time), shipment_id=str(shipment.id),
             from_org_id=str(sender.id), to_org_id=str(receiver.id),
-            metadata={"shipment_no": shipment.shipment_no},
+            metadata={
+                "shipment_no": shipment.shipment_no,
+                "quarantine_forwarding": old_state == SpecimenStatus.QUARANTINED.value,
+            },
         )
         specimen.status = SpecimenStatus.IN_TRANSIT.value
         db.add(ShipmentItem(
@@ -845,6 +859,15 @@ def receive_shipment(
         ).first()
         outcome = entry.outcome
         reason = entry.reason.strip()
+        dispatch_event = db.query(CustodyEvent).filter(
+            CustodyEvent.sample_id == str(specimen.id),
+            CustodyEvent.shipment_id == str(shipment.id),
+            CustodyEvent.event_type == "shipment_dispatched",
+        ).order_by(CustodyEvent.created_at.desc(), CustodyEvent.id.desc()).first()
+        quarantine_forwarding = bool(
+            dispatch_event
+            and json.loads(dispatch_event.metadata_json or "{}").get("quarantine_forwarding")
+        )
         temperature_ok = True
         try:
             temperature_ok = validate_temperature(
@@ -863,6 +886,9 @@ def receive_shipment(
             if elapsed_to_lab > specimen_type.max_transport_minutes:
                 temperature_ok = False
                 reason = reason or "تجاوزت العينة الحد الزمني المعتمد للوصول إلى المختبر"
+        if outcome == "received" and quarantine_forwarding:
+            outcome = "quarantined"
+            reason = reason or "العينة محجورة سابقاً وأُحيلت إلى المختبر للتقييم"
         if outcome == "received" and not temperature_ok:
             outcome = "quarantined"
             reason = reason or "انحراف في شروط النقل؛ تتطلب العينة تقييماً"

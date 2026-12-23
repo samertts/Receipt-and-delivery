@@ -371,6 +371,154 @@ def test_late_specimen_is_quarantined_at_laboratory_receipt_not_registration(
     assert _unwrap(decision)["status"] == "accepted"
 
 
+def test_quarantined_specimen_can_only_be_forwarded_to_lab_for_review(
+    client, admin_token, db
+):
+    sender, sector, specimen_type = _create_orgs_and_type(db)
+    sector.org_type = "primary_health_care_sector"
+    sector.facility_level = "sector"
+    specimen_type.max_transport_minutes = 240
+    laboratory = Organization(
+        name="مختبر مركزي للتقييم",
+        code="BLS-QUARANTINE-LAB",
+        org_type="public_health_laboratory",
+        facility_level="laboratory",
+        status="active",
+    )
+    db.add(laboratory)
+    db.flush()
+    db.add(SpecimenRoute(
+        sender_organization_id=str(sector.id),
+        receiver_organization_id=str(laboratory.id),
+        specimen_type_id=str(specimen_type.id),
+        program_code="PHC",
+        is_active=True,
+    ))
+    db.commit()
+    now = datetime.now(timezone.utc)
+    created = client.post(
+        "/api/bls/specimens",
+        json={
+            "specimen_type_id": str(specimen_type.id),
+            "origin_organization_id": str(sender.id),
+            "patient_ref": "LOCAL-REF-QUAR-01",
+            "order_ref": "ORDER-QUAR-01",
+            "program_code": "PHC",
+            "collected_at": (now - timedelta(minutes=5)).isoformat(),
+            "collected_by": "COLLECTOR-QUAR",
+            "priority": "routine",
+            "metadata": {},
+            "origin_device_id": "DEVICE-QUAR",
+            "idempotency_key": "registration-quar-forward-01",
+        },
+        headers=_headers(admin_token),
+    )
+    assert created.status_code == 201
+    specimen = _unwrap(created)
+
+    first_shipment = client.post(
+        "/api/bls/shipments",
+        json={
+            "sender_organization_id": str(sender.id),
+            "receiver_organization_id": str(sector.id),
+            "specimen_ids": [specimen["id"]],
+            "transport_mode": "courier",
+            "courier_name": "COURIER-TO-SECTOR",
+            "seal_code": "SEAL-TO-SECTOR",
+            "temperature_at_dispatch_c": 4.0,
+            "dispatched_at": (now - timedelta(minutes=1)).isoformat(),
+            "idempotency_key": "shipment-quar-sector-01",
+            "notes": "",
+        },
+        headers=_headers(admin_token),
+    )
+    assert first_shipment.status_code == 201
+    first_data = _unwrap(first_shipment)
+    first_receipt = client.post(
+        f"/api/bls/shipments/{first_data['id']}/receive",
+        json={
+            "items": [{
+                "specimen_id": specimen["id"],
+                "outcome": "received",
+                "temperature_c": 20.0,
+                "condition_note": "انحراف حراري",
+                "reason": "",
+            }],
+            "received_at": now.isoformat(),
+            "temperature_at_receipt_c": 20.0,
+        },
+        headers=_headers(admin_token),
+    )
+    assert first_receipt.status_code == 200
+    assert _unwrap(first_receipt)["status"] == "exception"
+
+    forbidden_forward = client.post(
+        "/api/bls/shipments",
+        json={
+            "sender_organization_id": str(sector.id),
+            "receiver_organization_id": str(sender.id),
+            "specimen_ids": [specimen["id"]],
+            "transport_mode": "courier",
+            "courier_name": "COURIER-WRONG",
+            "seal_code": "SEAL-WRONG",
+            "temperature_at_dispatch_c": 20.0,
+            "dispatched_at": now.isoformat(),
+            "idempotency_key": "shipment-quar-wrong-01",
+            "notes": "",
+        },
+        headers=_headers(admin_token),
+    )
+    assert forbidden_forward.status_code == 422
+
+    second_shipment = client.post(
+        "/api/bls/shipments",
+        json={
+            "sender_organization_id": str(sector.id),
+            "receiver_organization_id": str(laboratory.id),
+            "specimen_ids": [specimen["id"]],
+            "transport_mode": "courier",
+            "courier_name": "COURIER-TO-LAB",
+            "seal_code": "SEAL-TO-LAB",
+            "temperature_at_dispatch_c": 20.0,
+            "dispatched_at": now.isoformat(),
+            "idempotency_key": "shipment-quar-lab-01",
+            "notes": "إحالة مختبرية لعينة محجورة",
+        },
+        headers=_headers(admin_token),
+    )
+    assert second_shipment.status_code == 201
+    second_data = _unwrap(second_shipment)
+    second_receipt = client.post(
+        f"/api/bls/shipments/{second_data['id']}/receive",
+        json={
+            "items": [{
+                "specimen_id": specimen["id"],
+                "outcome": "received",
+                "temperature_c": 4.0,
+                "condition_note": "وصلت إلى المختبر",
+                "reason": "",
+            }],
+            "received_at": (now + timedelta(minutes=1)).isoformat(),
+            "temperature_at_receipt_c": 4.0,
+        },
+        headers=_headers(admin_token),
+    )
+    assert second_receipt.status_code == 200
+    assert _unwrap(second_receipt)["status"] == "exception"
+    detail = client.get(
+        f"/api/bls/specimens/{specimen['id']}",
+        headers=_headers(admin_token),
+    )
+    assert _unwrap(detail)["status"] == "quarantined"
+    decision = client.post(
+        f"/api/bls/specimens/{specimen['id']}/decision",
+        json={"decision": "accepted", "reason": "قرار مختبري بعد التقييم"},
+        headers=_headers(admin_token),
+    )
+    assert decision.status_code == 200
+    assert _unwrap(decision)["status"] == "accepted"
+
+
 def test_collection_to_lab_limit_is_not_applied_at_intermediate_sector(
     client, admin_token, db
 ):
