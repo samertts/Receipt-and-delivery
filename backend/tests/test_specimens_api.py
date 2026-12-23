@@ -528,6 +528,74 @@ def test_quarantined_specimen_can_only_be_forwarded_to_lab_for_review(
     assert _unwrap(decision)["status"] == "accepted"
 
 
+def test_intermediate_sector_cannot_make_final_laboratory_rejection(
+    client, admin_token, db
+):
+    sender, sector, specimen_type = _create_orgs_and_type(db)
+    sector.org_type = "primary_health_care_sector"
+    sector.facility_level = "sector"
+    db.commit()
+    now = datetime.now(timezone.utc)
+    created = client.post(
+        "/api/bls/specimens",
+        json={
+            "specimen_type_id": str(specimen_type.id),
+            "origin_organization_id": str(sender.id),
+            "patient_ref": "LOCAL-REF-SECTOR-REJECT-01",
+            "order_ref": "ORDER-SECTOR-REJECT-01",
+            "program_code": "PHC",
+            "collected_at": (now - timedelta(minutes=1)).isoformat(),
+            "collected_by": "COLLECTOR-SECTOR",
+            "priority": "routine",
+            "metadata": {},
+            "origin_device_id": "DEVICE-SECTOR-REJECT",
+            "idempotency_key": "registration-sector-reject-01",
+        },
+        headers=_headers(admin_token),
+    )
+    assert created.status_code == 201
+    specimen = _unwrap(created)
+    shipment = client.post(
+        "/api/bls/shipments",
+        json={
+            "sender_organization_id": str(sender.id),
+            "receiver_organization_id": str(sector.id),
+            "specimen_ids": [specimen["id"]],
+            "transport_mode": "courier",
+            "courier_name": "COURIER-SECTOR-REJECT",
+            "seal_code": "SEAL-SECTOR-REJECT",
+            "temperature_at_dispatch_c": 4.0,
+            "dispatched_at": now.isoformat(),
+            "idempotency_key": "shipment-sector-reject-01",
+            "notes": "",
+        },
+        headers=_headers(admin_token),
+    )
+    assert shipment.status_code == 201
+    shipment_data = _unwrap(shipment)
+    receipt = client.post(
+        f"/api/bls/shipments/{shipment_data['id']}/receive",
+        json={
+            "items": [{
+                "specimen_id": specimen["id"],
+                "outcome": "rejected",
+                "temperature_c": 4.0,
+                "condition_note": "رفض تجريبي",
+                "reason": "اختبار منع الرفض النهائي خارج المختبر",
+            }],
+            "received_at": now.isoformat(),
+            "temperature_at_receipt_c": 4.0,
+        },
+        headers=_headers(admin_token),
+    )
+    assert receipt.status_code == 422
+    detail = client.get(
+        f"/api/bls/specimens/{specimen['id']}",
+        headers=_headers(admin_token),
+    )
+    assert _unwrap(detail)["status"] == "in_transit"
+
+
 def test_collection_to_lab_limit_is_not_applied_at_intermediate_sector(
     client, admin_token, db
 ):
