@@ -99,6 +99,7 @@ async function catalogs(){
   for(let page=2;page<=pages;page++){const next=await organizationsApi.list({page,limit:100,active_only:true});orgRows.push(...(next.data?.items||[]))}
   catalog={types:typeResponse.data||[],organizations:orgRows};
  }catch(error){
+  if([401,403].includes(error.response?.status))throw error;
   catalog=await readBlsCatalogs(ownerId,ownerOrg,role);
   if(!catalog)throw Error('تعذر تحميل دليل أنواع العينات والمؤسسات، ولا توجد نسخة محلية صالحة خلال آخر 24 ساعة');
   notice.value='تعمل حالياً على دليل محلي مشفر محفوظ بتاريخ '+date(catalog.cachedAt)+'؛ حدّث الدليل عند عودة الاتصال.';
