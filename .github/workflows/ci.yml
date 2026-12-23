@@ -271,7 +271,12 @@ jobs:
           docker compose -f docker-compose.prod.yml config --quiet
 
       - name: Validate startup shell
-        run: sh -n backend/start.sh
+        run: |
+          sh -n backend/start.sh
+          if RUN_MIGRATIONS=true ENVIRONMENT=production sh backend/start.sh; then
+            echo "Production startup unexpectedly allowed automatic migrations" >&2
+            exit 1
+          fi
 
       - name: Build backend image
         run: docker build --pull -f backend/Dockerfile -t bls-backend:ci backend
