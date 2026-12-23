@@ -28,9 +28,9 @@
     <input v-model.trim="reviewReason[s.id]" :disabled="!!pendingDecision[s.id]" placeholder="سبب القرار وملاحظات التقييم المختبري" class="w-full rounded border p-2 text-sm"/>
     <p v-if="pendingDecision[s.id]" class="text-xs text-amber-700">قرار محفوظ للمحاولة بنفس مفتاح منع التكرار.</p>
     <div class="flex flex-wrap gap-2">
-     <button @click="decide(s,'accepted')" :disabled="!online||saving||(!reviewReason[s.id]?.trim()&&!pendingDecision[s.id])" class="rounded bg-emerald-700 px-3 py-2 text-xs text-white disabled:opacity-40">قبول</button>
-     <button @click="decide(s,'rejected')" :disabled="!online||saving||(!reviewReason[s.id]?.trim()&&!pendingDecision[s.id])" class="rounded bg-red-700 px-3 py-2 text-xs text-white disabled:opacity-40">رفض مختبري</button>
-     <button v-if="s.status!=='quarantined'" @click="decide(s,'quarantined')" :disabled="!online||saving||(!reviewReason[s.id]?.trim()&&!pendingDecision[s.id])" class="rounded border border-amber-400 px-3 py-2 text-xs text-amber-800 disabled:opacity-40">حجر</button>
+     <button @click="decide(s,'accepted')" :disabled="!online||saving||!!pendingDecision[s.id]||!reviewReason[s.id]?.trim()" class="rounded bg-emerald-700 px-3 py-2 text-xs text-white disabled:opacity-40">قبول</button>
+     <button @click="decide(s,'rejected')" :disabled="!online||saving||!!pendingDecision[s.id]||!reviewReason[s.id]?.trim()" class="rounded bg-red-700 px-3 py-2 text-xs text-white disabled:opacity-40">رفض مختبري</button>
+     <button v-if="s.status!=='quarantined'" @click="decide(s,'quarantined')" :disabled="!online||saving||!!pendingDecision[s.id]||!reviewReason[s.id]?.trim()" class="rounded border border-amber-400 px-3 py-2 text-xs text-amber-800 disabled:opacity-40">حجر</button>
      <button v-if="pendingDecision[s.id]" @click="decide(s,pendingDecision[s.id].decision)" :disabled="!online||saving" class="rounded border px-3 py-2 text-xs">إعادة المحاولة</button>
     </div>
    </article>
@@ -165,13 +165,16 @@ async function decide(s,decision){
  saving.value=true;error.value='';
  try{
   await blsApi.decideSpecimen(s.id,payload);
-  delete pendingDecision[s.id];delete reviewReason[s.id];
-  notice.value='تم حفظ القرار المختبري وتوثيقه في سجل الحيازة.';
-  await Promise.all([loadReview(),loadSamples()]);
  }catch(e){
   if([400,422].includes(e.response?.status))delete pendingDecision[s.id];
   error.value=e.apiMessage||'تعذر حفظ القرار المختبري؛ أعد المحاولة بنفس المفتاح.';
- }finally{saving.value=false}
+  saving.value=false;return
+ }
+ delete pendingDecision[s.id];delete reviewReason[s.id];
+ notice.value='تم حفظ القرار المختبري وتوثيقه في سجل الحيازة.';
+ try{await Promise.all([loadReview(),loadSamples()])}
+ catch(e){error.value='تم حفظ القرار، لكن تعذر تحديث القوائم.'}
+ finally{saving.value=false}
 }
 async function recover(s){
  if(!pendingRecovery[s.id])pendingRecovery[s.id]={found_at_organization_id:recoveryOrganization[s.id],reason:(recoveryReason[s.id]||'').trim(),idempotency_key:createIdempotencyKey()};
@@ -179,13 +182,16 @@ async function recover(s){
  saving.value=true;error.value='';
  try{
   await blsApi.recoverSpecimen(s.id,payload);
-  delete pendingRecovery[s.id];delete recoveryReason[s.id];delete recoveryOrganization[s.id];
-  notice.value='تم تسجيل العثور على العينة وحجرها لإعادة التقييم المختبري.';
-  await Promise.all([loadReview(),loadSamples()]);
  }catch(e){
   if([400,422].includes(e.response?.status))delete pendingRecovery[s.id];
   error.value=e.apiMessage||'تعذر تسجيل الاستعادة؛ أعد المحاولة بنفس المفتاح.';
- }finally{saving.value=false}
+  saving.value=false;return
+ }
+ delete pendingRecovery[s.id];delete recoveryReason[s.id];delete recoveryOrganization[s.id];
+ notice.value='تم تسجيل العثور على العينة وحجرها لإعادة التقييم المختبري.';
+ try{await Promise.all([loadReview(),loadSamples()])}
+ catch(e){error.value='تم تسجيل الاستعادة، لكن تعذر تحديث القوائم.'}
+ finally{saving.value=false}
 }
 async function loadShipments(){const r=await blsApi.shipments({page:1,limit:50});shipments.value=r.data?.items||[]}
 async function loadRoutes(){const r=await blsApi.routes();routes.value=r.data||[]}
