@@ -278,7 +278,7 @@ jobs:
           sed -i 's/^SECRET_KEY=.*/SECRET_KEY=ci-test-secret-key-0123456789abcdef0123456789abcdef/' .env
           sed -i 's#^ALLOWED_ORIGINS=.*#ALLOWED_ORIGINS=https://bls.example.invalid#' .env
           docker compose -f docker-compose.prod.yml config --quiet
-          docker compose -f docker-compose.prod.yml config --format json > compose-config.json
+          docker compose --profile migration -f docker-compose.prod.yml config --format json > compose-config.json
           python - <<'PY'
           import json
           config = json.load(open("compose-config.json", encoding="utf-8"))
