@@ -679,6 +679,8 @@ def create_shipment(
             )
         if specimen.current_organization_id != str(sender.id):
             raise ValidationError(f"العينة {specimen.specimen_no} ليست في عهدة الجهة المرسلة")
+        if dispatched_at < specimen.collected_at:
+            raise ValidationError(f"وقت إرسال العينة {specimen.specimen_no} يسبق وقت جمعها")
         if specimen.status not in {SpecimenStatus.COLLECTED.value, SpecimenStatus.ACCEPTED.value}:
             raise ValidationError(f"حالة العينة {specimen.specimen_no} لا تسمح بإرسالها")
         specimen_type = db.query(SpecimenType).filter(
