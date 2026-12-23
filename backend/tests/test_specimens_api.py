@@ -371,6 +371,78 @@ def test_late_specimen_is_quarantined_at_laboratory_receipt_not_registration(
     assert _unwrap(decision)["status"] == "accepted"
 
 
+def test_collection_to_lab_limit_is_not_applied_at_intermediate_sector(
+    client, admin_token, db
+):
+    sender, receiver, specimen_type = _create_orgs_and_type(db)
+    receiver.org_type = "primary_health_care_sector"
+    receiver.facility_level = "sector"
+    specimen_type.max_transport_minutes = 10
+    db.commit()
+    now = datetime.now(timezone.utc)
+    created = client.post(
+        "/api/bls/specimens",
+        json={
+            "specimen_type_id": str(specimen_type.id),
+            "origin_organization_id": str(sender.id),
+            "patient_ref": "LOCAL-REF-SECTOR-01",
+            "order_ref": "ORDER-SECTOR-01",
+            "program_code": "PHC",
+            "collected_at": (now - timedelta(minutes=30)).isoformat(),
+            "collected_by": "COLLECTOR-SECTOR",
+            "priority": "routine",
+            "metadata": {},
+            "origin_device_id": "DEVICE-SECTOR",
+            "idempotency_key": "registration-sector-time-01",
+        },
+        headers=_headers(admin_token),
+    )
+    assert created.status_code == 201
+    specimen = _unwrap(created)
+    assert specimen["status"] == "collected"
+
+    shipment = client.post(
+        "/api/bls/shipments",
+        json={
+            "sender_organization_id": str(sender.id),
+            "receiver_organization_id": str(receiver.id),
+            "specimen_ids": [specimen["id"]],
+            "transport_mode": "courier",
+            "courier_name": "COURIER-SECTOR",
+            "seal_code": "SEAL-SECTOR",
+            "temperature_at_dispatch_c": 4.0,
+            "dispatched_at": (now - timedelta(minutes=1)).isoformat(),
+            "idempotency_key": "shipment-sector-time-01",
+            "notes": "",
+        },
+        headers=_headers(admin_token),
+    )
+    assert shipment.status_code == 201
+    shipment_data = _unwrap(shipment)
+    receipt = client.post(
+        f"/api/bls/shipments/{shipment_data['id']}/receive",
+        json={
+            "items": [{
+                "specimen_id": specimen["id"],
+                "outcome": "received",
+                "temperature_c": 4.0,
+                "condition_note": "استلام قطاعي",
+                "reason": "",
+            }],
+            "received_at": now.isoformat(),
+            "temperature_at_receipt_c": 4.0,
+        },
+        headers=_headers(admin_token),
+    )
+    assert receipt.status_code == 200
+    assert _unwrap(receipt)["status"] == "received"
+    detail = client.get(
+        f"/api/bls/specimens/{specimen['id']}",
+        headers=_headers(admin_token),
+    )
+    assert _unwrap(detail)["status"] == "received"
+
+
 def test_specimen_reference_must_be_a_pseudonymous_code(client, admin_token, db):
     sender, _, specimen_type = _create_orgs_and_type(db)
     base_payload = {
