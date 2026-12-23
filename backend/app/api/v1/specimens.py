@@ -980,7 +980,7 @@ def recover_missing_specimen(
             and prior_event.to_org_id == payload.found_at_organization_id
             and prior_event.reason == payload.reason
         ):
-            return _specimen_dict(db, specimen)
+            return _specimen_dict(specimen)
         raise ConflictError("مفتاح استعادة العينة مستخدم لعملية مختلفة")
     if specimen.status != SpecimenStatus.MISSING.value:
         raise ConflictError("لا يمكن استعادة عينة ليست مسجلة كمفقودة")
@@ -1009,7 +1009,7 @@ def recover_missing_specimen(
     )
     db.commit()
     db.refresh(specimen)
-    return _specimen_dict(db, specimen)
+    return _specimen_dict(specimen)
 
 
 @router.post("/specimens/{specimen_id}/decision")
