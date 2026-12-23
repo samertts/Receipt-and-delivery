@@ -21,6 +21,10 @@ def bootstrap_admin(
     full_name = full_name.strip()
     if not username or not full_name:
         raise ValidationError("اسم المستخدم والاسم الكامل مطلوبان")
+    if len(username) < 3 or len(username) > 80:
+        raise ValidationError("اسم المستخدم يجب أن يكون بين 3 و80 محرفاً")
+    if len(full_name) > 180:
+        raise ValidationError("الاسم الكامل يتجاوز الحد المسموح")
     if db.query(User).filter(User.role == "admin").first():
         raise ConflictError("يوجد حساب مدير مسبقاً؛ لا يمكن تشغيل التهيئة الأولية مرة أخرى")
     if db.query(User).filter(User.username == username).first():
