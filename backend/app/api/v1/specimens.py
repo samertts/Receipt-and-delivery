@@ -111,6 +111,23 @@ def _is_laboratory(organization: Organization | None) -> bool:
     )
 
 
+def _specimen_scope_clause(db: Session, organization_ids: set[str]):
+    """A facility retains visibility of specimens it handled in the custody chain."""
+    if not organization_ids:
+        return or_(Specimen.origin_organization_id.is_(None))
+    historical_specimen_ids = db.query(CustodyEvent.sample_id).filter(
+        or_(
+            CustodyEvent.from_organization_id.in_(organization_ids),
+            CustodyEvent.to_organization_id.in_(organization_ids),
+        )
+    )
+    return or_(
+        Specimen.origin_organization_id.in_(organization_ids),
+        Specimen.current_organization_id.in_(organization_ids),
+        Specimen.id.in_(historical_specimen_ids),
+    )
+
+
 def _validate_metadata(metadata: dict[str, Any]) -> str:
     encoded = json.dumps(metadata, ensure_ascii=False, separators=(",", ":"))
     if len(encoded.encode("utf-8")) > 16_384:
@@ -450,12 +467,7 @@ def list_specimens(
     query = db.query(Specimen)
     scope = _organization_scope(db, current_user)
     if scope is not None:
-        query = query.filter(
-            or_(
-                Specimen.origin_organization_id.in_(scope),
-                Specimen.current_organization_id.in_(scope),
-            )
-        )
+        query = query.filter(_specimen_scope_clause(db, scope))
     if status:
         query = query.filter(Specimen.status == status)
     if search:
@@ -483,7 +495,9 @@ def get_specimen_by_barcode(
     if not specimen:
         raise NotFoundError("رمز العينة غير موجود")
     scope = _organization_scope(db, current_user)
-    if scope is not None and specimen.origin_organization_id not in scope and specimen.current_organization_id not in scope:
+    if scope is not None and not db.query(Specimen.id).filter(
+        Specimen.id == str(specimen.id), _specimen_scope_clause(db, scope)
+    ).first():
         raise ForbiddenError("لا تملك صلاحية الاطلاع على هذه العينة")
     return _specimen_dict(specimen)
 
@@ -543,7 +557,9 @@ def get_specimen(
     if not specimen:
         raise NotFoundError("العينة غير موجودة")
     scope = _organization_scope(db, current_user)
-    if scope is not None and specimen.origin_organization_id not in scope and specimen.current_organization_id not in scope:
+    if scope is not None and not db.query(Specimen.id).filter(
+        Specimen.id == str(specimen.id), _specimen_scope_clause(db, scope)
+    ).first():
         raise ForbiddenError("لا تملك صلاحية الاطلاع على هذه العينة")
     events = db.query(CustodyEvent).filter(
         CustodyEvent.sample_id == str(specimen.id)
@@ -1107,12 +1123,7 @@ def specimen_report_summary(
 
     allowed = _organization_scope(db, current_user)
     if allowed is not None:
-        specimen_query = specimen_query.filter(
-            or_(
-                Specimen.origin_organization_id.in_(allowed),
-                Specimen.current_organization_id.in_(allowed),
-            )
-        )
+        specimen_query = specimen_query.filter(_specimen_scope_clause(db, allowed))
         shipment_query = shipment_query.filter(
             or_(
                 SpecimenShipment.sender_organization_id.in_(allowed),
@@ -1124,10 +1135,7 @@ def specimen_report_summary(
             db, current_user, organization_id, active_only=False
         )
         specimen_query = specimen_query.filter(
-            or_(
-                Specimen.origin_organization_id == organization_id,
-                Specimen.current_organization_id == organization_id,
-            )
+            _specimen_scope_clause(db, {organization_id})
         )
         shipment_query = shipment_query.filter(
             or_(

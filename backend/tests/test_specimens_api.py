@@ -58,6 +58,155 @@ def _create_orgs_and_type(db):
     return sender, receiver, specimen_type
 
 
+def test_facility_retains_access_to_specimens_in_its_custody_history(
+    client, admin_token, db
+):
+    from app.models.user import User
+    from app.services.security import hash_password
+
+    sender, sector, specimen_type = _create_orgs_and_type(db)
+    sector.org_type = "primary_health_care_sector"
+    sector.facility_level = "sector"
+    destination = Organization(
+        name="مختبر وجهة تاريخية",
+        code="BLS-HISTORY-LAB",
+        org_type="public_health_laboratory",
+        facility_level="laboratory",
+        status="active",
+    )
+    db.add(destination)
+    db.flush()
+    db.add(SpecimenRoute(
+        sender_organization_id=str(sector.id),
+        receiver_organization_id=str(destination.id),
+        specimen_type_id=str(specimen_type.id),
+        program_code="PHC",
+        is_active=True,
+    ))
+    db.commit()
+    now = datetime.now(timezone.utc)
+    created = client.post(
+        "/api/bls/specimens",
+        json={
+            "specimen_type_id": str(specimen_type.id),
+            "origin_organization_id": str(sender.id),
+            "patient_ref": "LOCAL-REF-HISTORY-01",
+            "order_ref": "ORDER-HISTORY-01",
+            "program_code": "PHC",
+            "collected_at": (now - timedelta(minutes=5)).isoformat(),
+            "collected_by": "COLLECTOR-HISTORY",
+            "priority": "routine",
+            "metadata": {},
+            "origin_device_id": "DEVICE-HISTORY",
+            "idempotency_key": "registration-history-01",
+        },
+        headers=_headers(admin_token),
+    )
+    assert created.status_code == 201
+    specimen = _unwrap(created)
+
+    first_shipment = client.post(
+        "/api/bls/shipments",
+        json={
+            "sender_organization_id": str(sender.id),
+            "receiver_organization_id": str(sector.id),
+            "specimen_ids": [specimen["id"]],
+            "transport_mode": "courier",
+            "courier_name": "COURIER-HISTORY-1",
+            "seal_code": "SEAL-HISTORY-1",
+            "temperature_at_dispatch_c": 4.0,
+            "dispatched_at": (now - timedelta(minutes=3)).isoformat(),
+            "idempotency_key": "shipment-history-01",
+            "notes": "",
+        },
+        headers=_headers(admin_token),
+    )
+    assert first_shipment.status_code == 201
+    first_data = _unwrap(first_shipment)
+    first_receipt = client.post(
+        f"/api/bls/shipments/{first_data['id']}/receive",
+        json={
+            "items": [{
+                "specimen_id": specimen["id"],
+                "outcome": "received",
+                "temperature_c": 4.0,
+                "condition_note": "",
+                "reason": "",
+            }],
+            "received_at": (now - timedelta(minutes=2)).isoformat(),
+            "temperature_at_receipt_c": 4.0,
+        },
+        headers=_headers(admin_token),
+    )
+    assert first_receipt.status_code == 200
+
+    second_shipment = client.post(
+        "/api/bls/shipments",
+        json={
+            "sender_organization_id": str(sector.id),
+            "receiver_organization_id": str(destination.id),
+            "specimen_ids": [specimen["id"]],
+            "transport_mode": "courier",
+            "courier_name": "COURIER-HISTORY-2",
+            "seal_code": "SEAL-HISTORY-2",
+            "temperature_at_dispatch_c": 4.0,
+            "dispatched_at": (now - timedelta(minutes=1)).isoformat(),
+            "idempotency_key": "shipment-history-02",
+            "notes": "",
+        },
+        headers=_headers(admin_token),
+    )
+    assert second_shipment.status_code == 201
+    second_data = _unwrap(second_shipment)
+    second_receipt = client.post(
+        f"/api/bls/shipments/{second_data['id']}/receive",
+        json={
+            "items": [{
+                "specimen_id": specimen["id"],
+                "outcome": "received",
+                "temperature_c": 4.0,
+                "condition_note": "",
+                "reason": "",
+            }],
+            "received_at": now.isoformat(),
+            "temperature_at_receipt_c": 4.0,
+        },
+        headers=_headers(admin_token),
+    )
+    assert second_receipt.status_code == 200
+
+    supervisor = User(
+        username="history_supervisor",
+        full_name="History Supervisor",
+        password_hash=hash_password("History@123"),
+        role="supervisor",
+        status="active",
+        organization_id=str(sector.id),
+    )
+    db.add(supervisor)
+    db.commit()
+    login = client.post(
+        "/api/v1/auth/login",
+        json={"username": "history_supervisor", "password": "History@123"},
+    )
+    assert login.status_code == 200
+    token = login.json()["data"]["access_token"]
+
+    listing = client.get("/api/bls/specimens", headers=_headers(token))
+    assert listing.status_code == 200
+    assert any(x["id"] == specimen["id"] for x in _unwrap(listing)["items"])
+    detail = client.get(
+        f"/api/bls/specimens/{specimen['id']}", headers=_headers(token)
+    )
+    assert detail.status_code == 200
+    assert len(_unwrap(detail)["custody_events"]) >= 5
+    barcode = client.get(
+        f"/api/bls/specimens/barcode/{specimen['barcode_token']}",
+        headers=_headers(token),
+    )
+    assert barcode.status_code == 200
+
+
 def test_bls_fails_closed_for_unassigned_field_user(client, user_token):
     response = client.get("/api/bls/specimens", headers=_headers(user_token))
     assert response.status_code == 403
