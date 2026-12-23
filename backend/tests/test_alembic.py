@@ -33,7 +33,10 @@ def test_alembic_upgrade_downgrade_upgrade_and_check(tmp_path):
 
     current = _run_alembic(database_url, "current")
     assert current.returncode == 0, current.stderr
-    assert "8c2d4e5f6a02" in current.stdout
+    heads = _run_alembic(database_url, "heads")
+    assert heads.returncode == 0, heads.stderr
+    head_revision = heads.stdout.split()[0]
+    assert head_revision in current.stdout
 
     with sqlite3.connect(tmp_path / "alembic.db") as conn:
         columns = {row[1] for row in conn.execute("PRAGMA table_info(sync_logs)")}
