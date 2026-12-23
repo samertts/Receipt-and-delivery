@@ -300,7 +300,7 @@ def test_late_specimen_can_be_reviewed_and_quarantined_at_laboratory_receipt(
             "transport_mode": "courier",
             "courier_name": "COURIER-LATE",
             "seal_code": "SEAL-LATE",
-            "temperature_at_dispatch_c": None,
+            "temperature_at_dispatch_c": 4.0,
             "dispatched_at": (now - timedelta(minutes=1)).isoformat(),
             "idempotency_key": "shipment-lab-late-key-01",
             "notes": "",
@@ -316,12 +316,12 @@ def test_late_specimen_can_be_reviewed_and_quarantined_at_laboratory_receipt(
             "items": [{
                 "specimen_id": specimen["id"],
                 "outcome": "received",
-                "temperature_c": None,
+                "temperature_c": 4.0,
                 "condition_note": "وصلت سليمة ظاهرياً",
                 "reason": "",
             }],
             "received_at": now.isoformat(),
-            "temperature_at_receipt_c": None,
+            "temperature_at_receipt_c": 4.0,
         },
         headers=_headers(admin_token),
     )
