@@ -7,6 +7,27 @@ export async function getBlsDeviceId(){const k='bls-track-device-id';try{let v=l
 async function keyFor(db){if(!crypto?.subtle)throw Error('يتطلب التشفير المحلي HTTPS أو سياقاً آمناً');let r=db.transaction(META,'readonly'),d=done(r),x=await req(r.objectStore(META).get('aes'));await d;if(x?.value)return x.value;const k=await crypto.subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt']);r=db.transaction(META,'readwrite');d=done(r);const s=r.objectStore(META),existing=await req(s.get('aes'));if(existing?.value){await d;return existing.value}s.put({key:'aes',value:k});await d;return k}
 async function enc(k,p){const iv=crypto.getRandomValues(new Uint8Array(12)),plain=new TextEncoder().encode(JSON.stringify(p)),cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv},k,plain);return{iv:[...iv],cipher:[...new Uint8Array(cipher)]}}
 async function dec(k,r){const p=await crypto.subtle.decrypt({name:'AES-GCM',iv:new Uint8Array(r.iv)},k,new Uint8Array(r.cipher));return JSON.parse(new TextDecoder().decode(p))}
+export async function cacheBlsCatalogs(catalogs,ownerUserId,ownerOrganizationId,role){
+ if(!ownerUserId)throw Error('هوية الحساب مطلوبة لحفظ بيانات المؤسسات محلياً');
+ const db=await openDb();
+ try{
+  const k=await keyFor(db),encrypted=await enc(k,catalogs),tx=db.transaction(META,'readwrite'),d=done(tx);
+  tx.objectStore(META).put({key:'catalogs',ownerUserId:String(ownerUserId),ownerOrganizationId:ownerOrganizationId?String(ownerOrganizationId):'',role:String(role||''),cachedAt:new Date().toISOString(),...encrypted});
+  await d;
+ }finally{db.close()}
+}
+export async function readBlsCatalogs(ownerUserId,ownerOrganizationId,role){
+ if(!ownerUserId)return null;
+ const db=await openDb();
+ try{
+  const tx=db.transaction(META,'readonly'),d=done(tx),row=await req(tx.objectStore(META).get('catalogs'));await d;
+  if(!row||row.ownerUserId!==String(ownerUserId)||row.ownerOrganizationId!==(ownerOrganizationId?String(ownerOrganizationId):'')||row.role!==String(role||''))return null;
+  const age=Date.now()-Date.parse(row.cachedAt);
+  if(!Number.isFinite(age)||age<0||age>24*60*60*1000)return null;
+  const k=await keyFor(db);
+  return {...await dec(k,row),cachedAt:row.cachedAt};
+ }finally{db.close()}
+}
 export async function enqueueSpecimen(payload,ownerUserId){if(!payload?.idempotency_key)throw Error('مفتاح منع التكرار مطلوب');if(!ownerUserId)throw Error('لا يمكن حفظ عينة محلياً دون هوية حساب موثقة');const db=await openDb();try{const k=await keyFor(db),encrypted=await enc(k,payload),tx=db.transaction(STORE,'readwrite'),d=done(tx),s=tx.objectStore(STORE),count=await req(s.count());if(count>=LIMIT){tx.abort();throw Error('قائمة العمليات المحلية ممتلئة؛ نفذ المزامنة')}s.put({key:payload.idempotency_key,kind:'specimen.create',ownerUserId:String(ownerUserId),organizationId:String(payload.origin_organization_id),createdAt:new Date().toISOString(),...encrypted});await d;try{await navigator.storage?.persist?.()}catch{}}finally{db.close()}}
 export async function acknowledgeSpecimen(idempotencyKey){if(!idempotencyKey)throw Error('مفتاح العملية غير موجود');const db=await openDb();try{const tx=db.transaction(STORE,'readwrite'),d=done(tx);tx.objectStore(STORE).delete(idempotencyKey);await d}finally{db.close()}}
 export async function getPendingSpecimenCount(){const db=await openDb();try{const tx=db.transaction(STORE,'readonly'),d=done(tx),n=await req(tx.objectStore(STORE).count());await d;return n}finally{db.close()}}

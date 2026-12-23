@@ -152,3 +152,11 @@ The catalog enforces configured transport-time and temperature limits and whethe
 ## 13. Quarantined specimens
 
 A quarantined specimen cannot be dispatched to another health center or sector. It may be forwarded only to an authorized laboratory for assessment. The quarantine flag remains active through that transit and laboratory receipt; only the laboratory's recorded decision can accept or reject it. A temperature excursion at an intermediate sector must not leave the specimen permanently stranded at that sector.
+
+
+## 14. Offline catalog cache
+
+- The active specimen-type catalog and the user's authorized active organizations are cached encrypted in IndexedDB after a successful online refresh.
+- The cache is bound to the same user ID, assigned organization and role as the offline queue, and expires after 24 hours. A different account or changed role/assigned organization cannot reuse it.
+- If there is no fresh matching catalog cache, offline registration is blocked rather than allowing selection against unknown or stale organizations and specimen types.
+- Organization hierarchy or permission changes made while a device is offline cannot be known until reconnection. The server revalidates every queued registration against current permissions before accepting it.

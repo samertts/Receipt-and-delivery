@@ -69,7 +69,7 @@
 import {computed,onMounted,onBeforeUnmount,reactive,ref} from 'vue'
 import {blsApi,organizationsApi} from '../api'
 import {useAuthStore} from '../stores/auth'
-import {createIdempotencyKey,enqueueSpecimen,acknowledgeSpecimen,flushSpecimenQueue,getBlsDeviceId,getPendingSpecimenCount} from '../offline/blsQueue'
+import {createIdempotencyKey,enqueueSpecimen,acknowledgeSpecimen,flushSpecimenQueue,getBlsDeviceId,getPendingSpecimenCount,cacheBlsCatalogs,readBlsCatalogs} from '../offline/blsQueue'
 const auth=useAuthStore(),canManageRoutes=computed(()=>auth.hasPermission('manage_specimen_routes')),canManageCatalog=computed(()=>auth.hasPermission('manage_specimen_catalog'))
 const tabs=computed(()=>[{id:'list',label:'العينات'},{id:'new',label:'تسجيل عينة'},{id:'ship',label:'الشحنات والاستلام'},{id:'routes',label:'مسارات الإرسال'},...(canManageCatalog.value?[{id:'catalog',label:'أنواع العينات'}]:[])])
 const tab=ref('list'),samples=ref([]),samplePage=ref(1),samplePageSize=ref(50),sampleTotal=ref(0),types=ref([]),orgs=ref([]),shipments=ref([]),routes=ref([]),selected=ref([]),barcode=ref(''),search=ref(''),pending=ref(0),pendingRegistration=ref(null),pendingDispatch=ref(null),online=ref(navigator.onLine),saving=ref(false),syncing=ref(false),error=ref(''),notice=ref('')
@@ -88,7 +88,24 @@ function date(x){return x?new Date(x).toLocaleString('ar-IQ'):'—'}
 function program(x){return ({NBS:'غربلة حديثي الولادة',PHC:'الرعاية الأولية',CDS:'الترصد الوبائي'})[x]||x||'عام'}
 function state(x){return ({collected:'مجمعة',ready_for_dispatch:'جاهزة للإرسال',in_transit:'قيد النقل',received:'مستلمة',accepted:'مقبولة',quarantined:'بالحجر',rejected:'مرفوضة',missing:'مفقودة',processing:'قيد الفحص',completed:'مكتملة'})[x]||x}
 function shipmentState(x){return ({dispatched:'مرسلة',partially_received:'استلام جزئي',received:'مستلمة',exception:'استثناء'})[x]||x}
-async function catalogs(){const [a,b]=await Promise.all([blsApi.specimenTypes(),organizationsApi.list({page:1,limit:100,active_only:true})]);types.value=a.data||[];orgs.value=b.data?.items||[]}
+async function catalogs(){
+ const ownerId=auth.user?.id,ownerOrg=auth.user?.organization_id,role=auth.userRole;
+ try{
+  if(!online.value)throw Error('offline');
+  const [typeResponse,orgFirst]=await Promise.all([blsApi.specimenTypes(),organizationsApi.list({page:1,limit:100,active_only:true})]);
+  const orgRows=orgFirst.data?.items||[];
+  const pages=Math.ceil((orgFirst.data?.total||orgRows.length)/100);
+  for(let page=2;page<=pages;page++){const next=await organizationsApi.list({page,limit:100,active_only:true});orgRows.push(...(next.data?.items||[]))}
+  const catalog={types:typeResponse.data||[],organizations:orgRows};
+  types.value=catalog.types;orgs.value=catalog.organizations;
+  await cacheBlsCatalogs(catalog,ownerId,ownerOrg,role);
+ }catch(error){
+  const cached=await readBlsCatalogs(ownerId,ownerOrg,role);
+  if(!cached)throw Error('تعذر تحميل دليل أنواع العينات والمؤسسات، ولا توجد نسخة محلية صالحة خلال آخر 24 ساعة');
+  types.value=cached.types||[];orgs.value=cached.organizations||[];
+  notice.value='تعمل حالياً على دليل محلي مشفر محفوظ بتاريخ '+date(cached.cachedAt)+'؛ حدّث الدليل عند عودة الاتصال.';
+ }
+}
 async function loadSamples(){const r=await blsApi.specimens({page:samplePage.value,limit:samplePageSize.value,search:search.value});samples.value=r.data?.items||[];sampleTotal.value=r.data?.total||0}
 async function searchSamples(){samplePage.value=1;await loadSamples()}
 async function previousSamplesPage(){if(samplePage.value>1){samplePage.value--;await loadSamples()}}
