@@ -5,7 +5,7 @@ import { VitePWA } from 'vite-plugin-pwa'
 export default defineConfig({
   plugins: [vue(), VitePWA({
     registerType: 'autoUpdate',
-    workbox: { globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'], navigateFallbackDenylist: [/^\\/api\\//], runtimeCaching: [], cleanupOutdatedCaches: true },
+    workbox: { globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'], navigateFallbackDenylist: [new RegExp('^/api/')], runtimeCaching: [], cleanupOutdatedCaches: true },
     manifest: {
       name: 'نظام تتبع العينات المختبرية — دائرة صحة بابل',
       short_name: 'BLS-Track',
