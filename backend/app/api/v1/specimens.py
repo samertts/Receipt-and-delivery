@@ -95,9 +95,11 @@ def _organization_scope(db: Session, user: User) -> set[str] | None:
     return allowed
 
 
-def _require_org_access(db: Session, user: User, organization_id: str) -> Organization:
+def _require_org_access(
+    db: Session, user: User, organization_id: str, *, active_only: bool = True
+) -> Organization:
     org = db.query(Organization).filter(Organization.id == organization_id).first()
-    if not org or org.status != "active":
+    if not org or (active_only and org.status != "active"):
         raise NotFoundError("المؤسسة غير موجودة أو غير فعالة")
     scope = _organization_scope(db, user)
     if scope is not None and str(org.id) not in scope:
