@@ -14,6 +14,7 @@ from app.api.v1 import (
     notifications,
     organizations,
     reports,
+    specimens,
     sync,
     transactions,
     users,
@@ -26,19 +27,11 @@ from app.core.security import rate_limit_middleware
 
 
 ENVELOPE_EXCLUDE_PATHS = {
-    "/api/docs",
-    "/api/redoc",
-    "/api/openapi.json",
-    "/api/health",
-    "/api/health/live",
-    "/api/health/ready",
-    "/api/health/version",
-    "/api/health/dependencies",
-    "/api/v1/health",
-    "/api/v1/health/live",
-    "/api/v1/health/ready",
-    "/api/v1/health/version",
-    "/api/v1/health/dependencies",
+    "/api/docs", "/api/redoc", "/api/openapi.json",
+    "/api/health", "/api/health/live", "/api/health/ready",
+    "/api/health/version", "/api/health/dependencies",
+    "/api/v1/health", "/api/v1/health/live", "/api/v1/health/ready",
+    "/api/v1/health/version", "/api/v1/health/dependencies",
 }
 
 
@@ -165,6 +158,7 @@ app.include_router(attachments.router, prefix="/api")
 app.include_router(dashboard.router, prefix="/api")
 app.include_router(notifications.router, prefix="/api")
 app.include_router(reports.router, prefix="/api")
+app.include_router(specimens.router, prefix="/api")
 
 app.include_router(auth.router, prefix="/api/v1")
 app.include_router(users.router, prefix="/api/v1")
@@ -176,5 +170,6 @@ app.include_router(attachments.router, prefix="/api/v1")
 app.include_router(dashboard.router, prefix="/api/v1")
 app.include_router(notifications.router, prefix="/api/v1")
 app.include_router(reports.router, prefix="/api/v1")
+app.include_router(specimens.router, prefix="/api/v1")
 app.include_router(health.router, prefix="/api")
 app.include_router(health.router, prefix="/api/v1")

@@ -3,6 +3,13 @@ from app.models.custody_event import CustodyEvent as CustodyEvent  # noqa: F401
 from app.models.audit_log import AuditLog as AuditLog  # noqa: F401
 from app.models.blacklisted_token import BlacklistedToken as BlacklistedToken  # noqa: F401
 from app.models.organization import Organization as Organization  # noqa: F401
+from app.models.specimen import FormSubmission as FormSubmission  # noqa: F401
+from app.models.specimen import FormTemplate as FormTemplate  # noqa: F401
+from app.models.specimen import ShipmentItem as ShipmentItem  # noqa: F401
+from app.models.specimen import Specimen as Specimen  # noqa: F401
+from app.models.specimen import SpecimenRoute as SpecimenRoute  # noqa: F401
+from app.models.specimen import SpecimenShipment as SpecimenShipment  # noqa: F401
+from app.models.specimen import SpecimenType as SpecimenType  # noqa: F401
 from app.models.sync_log import SyncLog as SyncLog  # noqa: F401
 from app.models.transaction import Transaction as Transaction  # noqa: F401
 from app.models.transaction_item import TransactionItem as TransactionItem  # noqa: F401

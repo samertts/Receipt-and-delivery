@@ -4,6 +4,15 @@ from app.models.custody_event import CustodyEvent
 from app.models.audit_log import AuditLog
 from app.models.blacklisted_token import BlacklistedToken
 from app.models.organization import Organization
+from app.models.specimen import (
+    FormSubmission,
+    FormTemplate,
+    ShipmentItem,
+    Specimen,
+    SpecimenRoute,
+    SpecimenShipment,
+    SpecimenType,
+)
 from app.models.sync_log import SyncLog
 from app.models.transaction import Transaction
 from app.models.transaction_item import TransactionItem
@@ -15,7 +24,14 @@ __all__ = [
     "AuditLog",
     "Base",
     "BlacklistedToken",
+    "FormSubmission",
+    "FormTemplate",
     "Organization",
+    "ShipmentItem",
+    "Specimen",
+    "SpecimenRoute",
+    "SpecimenShipment",
+    "SpecimenType",
     "SyncLog",
     "Transaction",
     "TransactionItem",

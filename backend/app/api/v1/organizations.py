@@ -19,12 +19,15 @@ router = APIRouter(prefix="/organizations", tags=["المؤسسات"])
 def list_organizations(
     page: int = Query(1, ge=1),
     limit: int = Query(20, le=100),
-    _active_only: bool = Query(False),
+    active_only: bool = Query(False),
     db: Session = Depends(get_db),
     _: User = Depends(require_permission("view_organizations")),
 ):
     svc = get_organization_service(db)
     items, total = svc.list_organizations(page=page, limit=limit)
+    if active_only:
+        items = [item for item in items if item.status == "active"]
+        total = len(items)
     return paginated_response(
         items=[
             OrganizationResponse.model_validate(o).model_dump(mode="json")
@@ -47,10 +50,14 @@ def create_organization(
     return svc.create_organization(
         name=payload.name,
         code=payload.code,
-        address=payload.address or "",
-        phone=payload.phone or "",
-        email=payload.email or "",
-        logo_path=payload.logo_path or "",
+        org_type=payload.org_type,
+        governorate=payload.governorate,
+        parent_organization_id=payload.parent_organization_id,
+        facility_level=payload.facility_level,
+        address=payload.address,
+        phone=payload.phone,
+        email=payload.email,
+        logo_path=payload.logo_path,
         request=request,
         current_user=current_user,
     )
@@ -79,6 +86,11 @@ def update_organization(
         org_id,
         name=payload.name,
         code=payload.code,
+        org_type=payload.org_type,
+        governorate=payload.governorate,
+        parent_organization_id=payload.parent_organization_id,
+        facility_level=payload.facility_level,
+        status=payload.status,
         address=payload.address,
         phone=payload.phone,
         email=payload.email,

@@ -1,0 +1,236 @@
+from datetime import datetime, timedelta, timezone
+
+from app.models.organization import Organization
+from app.models.specimen import SpecimenRoute, SpecimenType
+from app.models.user import User
+from app.services.security import hash_password
+
+
+def _unwrap(response):
+    body = response.json()
+    return body.get("data", body)
+
+
+def _headers(token):
+    return {"Authorization": f"Bearer {token}"}
+
+
+def _create_orgs_and_type(db):
+    sender = Organization(
+        name="مركز صحي تجريبي",
+        code="BLS-CENTER-01",
+        org_type="health_center",
+        facility_level="primary",
+        status="active",
+    )
+    receiver = Organization(
+        name="مختبر صحة عامة تجريبي",
+        code="BLS-PHL-01",
+        org_type="public_health_laboratory",
+        facility_level="laboratory",
+        status="active",
+    )
+    db.add_all([sender, receiver])
+    db.flush()
+    specimen_type = SpecimenType(
+        code="BLS-BLOOD-01",
+        name="دم كامل EDTA",
+        category="blood",
+        matrix="whole_blood",
+        container_type="EDTA tube",
+        transport_temp_min_c=2.0,
+        transport_temp_max_c=8.0,
+        max_transport_minutes=240,
+        requires_temperature_record=True,
+        is_active=True,
+    )
+    db.add(specimen_type)
+    db.flush()
+    db.add(
+        SpecimenRoute(
+            sender_organization_id=str(sender.id),
+            receiver_organization_id=str(receiver.id),
+            specimen_type_id=str(specimen_type.id),
+            program_code="",
+            is_active=True,
+        )
+    )
+    db.commit()
+    return sender, receiver, specimen_type
+
+
+def test_bls_fails_closed_for_unassigned_field_user(client, user_token):
+    response = client.get("/api/bls/specimens", headers=_headers(user_token))
+    assert response.status_code == 403
+
+
+def test_specimen_registration_is_individual_and_idempotent(client, admin_token, db):
+    sender, _, specimen_type = _create_orgs_and_type(db)
+    now = datetime.now(timezone.utc)
+    payload = {
+        "specimen_type_id": str(specimen_type.id),
+        "origin_organization_id": str(sender.id),
+        "patient_ref": "LOCAL-REF-0021",
+        "order_ref": "ORDER-0021",
+        "program_code": "PHC",
+        "collected_at": (now - timedelta(minutes=10)).isoformat(),
+        "collected_by": "COLLECTOR-01",
+        "priority": "routine",
+        "metadata": {"collection_site": "health_center"},
+        "origin_device_id": "DEVICE-01",
+        "idempotency_key": "registration-key-000021",
+    }
+    first = client.post("/api/bls/specimens", json=payload, headers=_headers(admin_token))
+    second = client.post("/api/bls/specimens", json=payload, headers=_headers(admin_token))
+
+    assert first.status_code == 201
+    assert second.status_code == 201
+    first_data = _unwrap(first)
+    second_data = _unwrap(second)
+    assert first_data["id"] == second_data["id"]
+    assert first_data["specimen_no"] == second_data["specimen_no"]
+
+    changed = {**payload, "order_ref": "ORDER-CHANGED"}
+    conflict = client.post("/api/bls/specimens", json=changed, headers=_headers(admin_token))
+    assert conflict.status_code == 409
+
+
+def test_shipment_requires_approved_route_and_receipt_is_idempotent(
+    client, admin_token, db
+):
+    sender, receiver, specimen_type = _create_orgs_and_type(db)
+    now = datetime.now(timezone.utc)
+    collected_at = now - timedelta(minutes=20)
+    specimen_payload = {
+        "specimen_type_id": str(specimen_type.id),
+        "origin_organization_id": str(sender.id),
+        "patient_ref": "LOCAL-REF-0031",
+        "order_ref": "ORDER-0031",
+        "program_code": "",
+        "collected_at": collected_at.isoformat(),
+        "collected_by": "COLLECTOR-02",
+        "priority": "routine",
+        "metadata": {},
+        "origin_device_id": "DEVICE-02",
+        "idempotency_key": "registration-key-000031",
+    }
+    created = client.post(
+        "/api/bls/specimens",
+        json=specimen_payload,
+        headers=_headers(admin_token),
+    )
+    assert created.status_code == 201
+    specimen = _unwrap(created)
+
+    dispatch_at = now - timedelta(minutes=5)
+    shipment_payload = {
+        "sender_organization_id": str(sender.id),
+        "receiver_organization_id": str(receiver.id),
+        "specimen_ids": [specimen["id"]],
+        "transport_mode": "approved_courier",
+        "courier_name": "COURIER-01",
+        "seal_code": "SEAL-010",
+        "temperature_at_dispatch_c": 4.0,
+        "dispatched_at": dispatch_at.isoformat(),
+        "idempotency_key": "shipment-key-00000031",
+        "notes": "",
+    }
+    dispatched = client.post(
+        "/api/bls/shipments",
+        json=shipment_payload,
+        headers=_headers(admin_token),
+    )
+    assert dispatched.status_code == 201
+    shipment = _unwrap(dispatched)
+
+    received_at = now - timedelta(seconds=2)
+    receipt_payload = {
+        "items": [{
+            "specimen_id": specimen["id"],
+            "outcome": "received",
+            "temperature_c": 4.5,
+            "condition_note": "intact",
+            "reason": "",
+        }],
+        "received_at": received_at.isoformat(),
+        "temperature_at_receipt_c": 4.5,
+    }
+    first_receipt = client.post(
+        f"/api/bls/shipments/{shipment['id']}/receive",
+        json=receipt_payload,
+        headers=_headers(admin_token),
+    )
+    duplicate_receipt = client.post(
+        f"/api/bls/shipments/{shipment['id']}/receive",
+        json=receipt_payload,
+        headers=_headers(admin_token),
+    )
+
+    assert first_receipt.status_code == 200
+    assert duplicate_receipt.status_code == 200
+    assert _unwrap(first_receipt)["status"] == "received"
+    assert _unwrap(duplicate_receipt)["status"] == "received"
+
+    specimen_detail = client.get(
+        f"/api/bls/specimens/{specimen['id']}",
+        headers=_headers(admin_token),
+    )
+    assert specimen_detail.status_code == 200
+    detail = _unwrap(specimen_detail)
+    assert detail["status"] == "received"
+    assert len(detail["custody_events"]) >= 4
+
+
+def test_form_templates_are_versioned_and_submissions_are_idempotent(
+    client, admin_token, db
+):
+    org = Organization(
+        name="مركز صحة للنماذج",
+        code="BLS-FORM-01",
+        org_type="health_center",
+        status="active",
+    )
+    db.add(org)
+    db.commit()
+    template_payload = {
+        "code": "PHC-TEST-001",
+        "title": "نموذج تجريبي",
+        "category": "primary_health_care",
+        "schema": {
+            "fields": [
+                {"key": "local_ref", "label": "المعرف المحلي", "type": "text", "required": True}
+            ]
+        },
+    }
+    created = client.post(
+        "/api/bls/form-templates",
+        json=template_payload,
+        headers=_headers(admin_token),
+    )
+    assert created.status_code == 201
+    template = _unwrap(created)
+    published = client.post(
+        f"/api/bls/form-templates/{template['id']}/publish",
+        headers=_headers(admin_token),
+    )
+    assert published.status_code == 200
+
+    submission_payload = {
+        "template_id": template["id"],
+        "organization_id": str(org.id),
+        "idempotency_key": "form-submit-key-000001",
+        "payload": {"local_ref": "LOCAL-0001"},
+    }
+    first = client.post(
+        "/api/bls/form-submissions",
+        json=submission_payload,
+        headers=_headers(admin_token),
+    )
+    second = client.post(
+        "/api/bls/form-submissions",
+        json=submission_payload,
+        headers=_headers(admin_token),
+    )
+    assert first.status_code == 201
+    assert second.status_code == 201
+    assert _unwrap(first)["id"] == _unwrap(second)["id"]

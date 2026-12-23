@@ -1,0 +1,185 @@
+[
+  {
+    "code": "NBS-001",
+    "title": "استمارة جمع عينة غربلة حديث الولادة",
+    "category": "newborn_screening",
+    "schema": {
+      "fields": [
+        {"key":"newborn_ref","label":"المعرف المرجعي للمولود","type":"text","required":true},
+        {"key":"birth_datetime","label":"تاريخ ووقت الولادة","type":"datetime","required":true},
+        {"key":"collection_datetime","label":"تاريخ ووقت جمع العينة","type":"datetime","required":true},
+        {"key":"birth_weight_g","label":"وزن الولادة بالغرام","type":"number","required":true},
+        {"key":"gestational_age_weeks","label":"عمر الحمل بالأسابيع","type":"number","required":true},
+        {"key":"premature","label":"ولادة مبكرة","type":"boolean","required":true},
+        {"key":"transfusion_before_collection","label":"نقل دم قبل جمع العينة","type":"select","required":true,"options":["yes","no","unknown"]},
+        {"key":"filter_paper_lot","label":"رقم تشغيلة ورق الترشيح","type":"text","required":true},
+        {"key":"collection_card_barcode","label":"باركود بطاقة الغربلة","type":"text","required":true},
+        {"key":"collector_code","label":"رمز جامع العينة","type":"text","required":true}
+      ]
+    }
+  },
+  {
+    "code": "NBS-002",
+    "title": "فحص جودة بطاقة الدم الجاف DBS",
+    "category": "newborn_screening",
+    "schema": {
+      "fields": [
+        {"key":"card_barcode","label":"باركود البطاقة","type":"text","required":true},
+        {"key":"all_circles_filled","label":"جميع الدوائر مستوفاة","type":"boolean","required":true},
+        {"key":"spots_saturated","label":"تشبع الورق بالدم بصورة صحيحة","type":"boolean","required":true},
+        {"key":"layered_spots","label":"وجود طبقات أو تراكب غير مقبول","type":"boolean","required":true},
+        {"key":"contamination","label":"وجود تلوث ظاهر","type":"boolean","required":true},
+        {"key":"drying_complete","label":"اكتمال التجفيف وفق الإجراء المعتمد","type":"boolean","required":true},
+        {"key":"quality_decision","label":"قرار الجودة","type":"select","required":true,"options":["acceptable","unsuitable","hold_for_review"]},
+        {"key":"quality_note","label":"ملاحظات الجودة","type":"text","required":false}
+      ]
+    }
+  },
+  {
+    "code": "NBS-003",
+    "title": "متابعة إعادة جمع عينة غربلة حديث الولادة",
+    "category": "newborn_screening",
+    "schema": {
+      "fields": [
+        {"key":"newborn_ref","label":"المعرف المرجعي للمولود","type":"text","required":true},
+        {"key":"original_card_barcode","label":"باركود البطاقة السابقة","type":"text","required":true},
+        {"key":"repeat_reason","label":"سبب إعادة الجمع","type":"select","required":true,"options":["insufficient_sample","poor_spot_quality","missing_data","transport_delay","other"]},
+        {"key":"notification_datetime","label":"وقت تبليغ المركز","type":"datetime","required":true},
+        {"key":"repeat_collection_due","label":"موعد إعادة الجمع المطلوب","type":"date","required":false},
+        {"key":"followup_status","label":"حالة المتابعة","type":"select","required":true,"options":["pending","recollected","unable_to_contact","escalated"]}
+      ]
+    }
+  },
+  {
+    "code": "NBS-004",
+    "title": "سجل إحالة واستلام بطاقات غربلة حديثي الولادة",
+    "category": "newborn_screening",
+    "schema": {
+      "fields": [
+        {"key":"shipment_no","label":"رقم شحنة النقل","type":"text","required":true},
+        {"key":"card_count","label":"عدد البطاقات المرسلة","type":"number","required":true},
+        {"key":"dispatch_datetime","label":"وقت الإرسال","type":"datetime","required":true},
+        {"key":"receipt_datetime","label":"وقت الاستلام","type":"datetime","required":false},
+        {"key":"received_card_count","label":"عدد البطاقات المستلمة","type":"number","required":false},
+        {"key":"mismatch_note","label":"ملاحظات اختلاف العدد","type":"text","required":false}
+      ]
+    }
+  },
+  {
+    "code": "PHC-001",
+    "title": "طلب فحص مختبري من مركز الرعاية الصحية الأولية",
+    "category": "primary_health_care",
+    "schema": {
+      "fields": [
+        {"key":"local_patient_ref","label":"المعرف المحلي للمراجع","type":"text","required":true},
+        {"key":"requested_test_codes","label":"رموز الفحوص المطلوبة","type":"text","required":true},
+        {"key":"clinical_priority","label":"الأولوية","type":"select","required":true,"options":["routine","urgent","critical"]},
+        {"key":"collection_datetime","label":"تاريخ ووقت جمع العينة","type":"datetime","required":true},
+        {"key":"requesting_unit","label":"الوحدة الصحية الطالبة","type":"text","required":true},
+        {"key":"clinical_note","label":"ملاحظة سريرية موجزة","type":"text","required":false}
+      ]
+    }
+  },
+  {
+    "code": "PHC-002",
+    "title": "بيانات جمع عينات الدم",
+    "category": "primary_health_care",
+    "schema": {
+      "fields": [
+        {"key":"local_patient_ref","label":"المعرف المحلي للمراجع","type":"text","required":true},
+        {"key":"tube_type","label":"نوع الأنبوب","type":"select","required":true,"options":["edta","serum","citrate","fluoride","other"]},
+        {"key":"collection_datetime","label":"وقت الجمع","type":"datetime","required":true},
+        {"key":"collection_site","label":"موقع الجمع","type":"text","required":true},
+        {"key":"hemolysis_observed","label":"انحلال دم ظاهر","type":"boolean","required":false},
+        {"key":"collector_code","label":"رمز جامع العينة","type":"text","required":true}
+      ]
+    }
+  },
+  {
+    "code": "PHC-003",
+    "title": "بيانات جمع عينة البول",
+    "category": "primary_health_care",
+    "schema": {
+      "fields": [
+        {"key":"local_patient_ref","label":"المعرف المحلي للمراجع","type":"text","required":true},
+        {"key":"collection_method","label":"طريقة الجمع","type":"select","required":true,"options":["midstream","catheter","other"]},
+        {"key":"collection_datetime","label":"وقت الجمع","type":"datetime","required":true},
+        {"key":"container_sealed","label":"الوعاء محكم الإغلاق","type":"boolean","required":true},
+        {"key":"visible_contamination","label":"تلوث ظاهر","type":"boolean","required":true}
+      ]
+    }
+  },
+  {
+    "code": "PHC-004",
+    "title": "بيانات جمع عينة البراز",
+    "category": "primary_health_care",
+    "schema": {
+      "fields": [
+        {"key":"local_patient_ref","label":"المعرف المحلي للمراجع","type":"text","required":true},
+        {"key":"collection_datetime","label":"وقت الجمع","type":"datetime","required":true},
+        {"key":"container_type","label":"نوع الوعاء","type":"text","required":true},
+        {"key":"preservative_used","label":"استخدام مادة حافظة","type":"boolean","required":true},
+        {"key":"visible_contamination","label":"تلوث ظاهر","type":"boolean","required":true}
+      ]
+    }
+  },
+  {
+    "code": "PHC-005",
+    "title": "إحالة عينة القشع لفحوص الجهاز التنفسي والسل",
+    "category": "primary_health_care",
+    "schema": {
+      "fields": [
+        {"key":"local_patient_ref","label":"المعرف المحلي للمراجع","type":"text","required":true},
+        {"key":"specimen_sequence","label":"تسلسل العينة ضمن خطة الجمع","type":"select","required":true,"options":["spot","morning","second","other"]},
+        {"key":"collection_datetime","label":"وقت الجمع","type":"datetime","required":true},
+        {"key":"container_sealed","label":"الوعاء محكم الإغلاق","type":"boolean","required":true},
+        {"key":"leakage_observed","label":"تسرب ظاهر","type":"boolean","required":true},
+        {"key":"program_ref","label":"رمز الإحالة للبرنامج","type":"text","required":false}
+      ]
+    }
+  },
+  {
+    "code": "PHC-006",
+    "title": "إحالة مسحة للفحص المجهري أو الزرع",
+    "category": "primary_health_care",
+    "schema": {
+      "fields": [
+        {"key":"local_patient_ref","label":"المعرف المحلي للمراجع","type":"text","required":true},
+        {"key":"swab_site","label":"موقع أخذ المسحة","type":"select","required":true,"options":["throat","nasal","wound","skin","other"]},
+        {"key":"collection_datetime","label":"وقت الجمع","type":"datetime","required":true},
+        {"key":"transport_medium","label":"وسط النقل","type":"text","required":false},
+        {"key":"leakage_observed","label":"تسرب ظاهر","type":"boolean","required":true}
+      ]
+    }
+  },
+  {
+    "code": "PHC-007",
+    "title": "إحالة عينة تحري مرض انتقالي",
+    "category": "communicable_disease_surveillance",
+    "schema": {
+      "fields": [
+        {"key":"surveillance_event_ref","label":"معرف حدث الترصد","type":"text","required":true},
+        {"key":"local_patient_ref","label":"المعرف المحلي للحالة","type":"text","required":true},
+        {"key":"suspected_disease_code","label":"رمز المرض المشتبه به","type":"text","required":true},
+        {"key":"collection_datetime","label":"وقت الجمع","type":"datetime","required":true},
+        {"key":"specimen_site","label":"مصدر العينة","type":"text","required":true},
+        {"key":"urgent_referral","label":"إحالة عاجلة","type":"boolean","required":true}
+      ]
+    }
+  },
+  {
+    "code": "PHC-008",
+    "title": "كشف تجميع العينات على مستوى القطاع",
+    "category": "primary_health_care_sector",
+    "schema": {
+      "fields": [
+        {"key":"sector_code","label":"رمز القطاع","type":"text","required":true},
+        {"key":"shipment_no","label":"رقم الشحنة","type":"text","required":true},
+        {"key":"source_center_codes","label":"رموز المراكز المرسلة","type":"text","required":true},
+        {"key":"total_specimens","label":"إجمالي العينات","type":"number","required":true},
+        {"key":"urgent_specimens","label":"العينات العاجلة","type":"number","required":true},
+        {"key":"dispatch_datetime","label":"وقت الإرسال إلى المختبر","type":"datetime","required":true}
+      ]
+    }
+  }
+]

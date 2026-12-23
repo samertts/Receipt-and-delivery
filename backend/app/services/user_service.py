@@ -1,4 +1,4 @@
-"""User service — business logic for user CRUD operations."""
+"""User service — user CRUD and mandatory org assignment for BLS field accounts."""
 
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.core.audit import log_audit
 from app.core.exceptions import ConflictError, NotFoundError, ValidationError
 from app.core.security import validate_password_strength
+from app.models.organization import Organization
 from app.models.user import User
 from app.repositories import UserRepository
 from app.services.security import hash_password
@@ -20,11 +21,7 @@ class UserService:
         self.repo = UserRepository(db)
 
     def list_users(
-        self,
-        page: int = 1,
-        limit: int = 20,
-        role: str = "",
-        status: str = "",
+        self, page: int = 1, limit: int = 20, role: str = "", status: str = ""
     ) -> tuple[list[User], int]:
         filters = {}
         if role:
@@ -35,30 +32,42 @@ class UserService:
             page=page, limit=limit, filters=filters, order_by="created_at", desc=True
         )
 
+    def _validate_org(self, organization_id: str | None, role: str) -> None:
+        # Legacy accounts may remain unassigned, but BLS-Track fails closed
+        # for every non-admin user until an organization is assigned.
+        if organization_id is None:
+            return
+        organization = self.db.query(Organization).filter(
+            Organization.id == organization_id,
+            Organization.status == "active",
+        ).first()
+        if not organization:
+            raise NotFoundError("المؤسسة المحددة غير موجودة أو غير فعالة")
+
     def create_user(
         self,
         username: str,
         full_name: str,
         password: str,
         role: str = "user",
+        organization_id: str | None = None,
         request: Any = None,
         current_user: User | None = None,
     ) -> User:
         existing = self.repo.find_by_username(username)
         if existing:
             raise ConflictError("اسم المستخدم موجود مسبقاً")
-
         error = validate_password_strength(password)
         if error:
             raise ValidationError(error)
-
+        self._validate_org(organization_id, role)
         user = self.repo.create(
             username=username,
             full_name=full_name,
             password_hash=hash_password(password),
             role=role,
+            organization_id=organization_id,
         )
-
         log_audit(
             user_id=str(current_user.id) if current_user else "system",
             action_type="user_created",
@@ -81,13 +90,13 @@ class UserService:
         role: str | None = None,
         status: str | None = None,
         password: str | None = None,
+        organization_id: str | None = None,
         request: Any = None,
         current_user: User | None = None,
     ) -> User:
         user = self.repo.get(user_id)
         if not user:
             raise NotFoundError("المستخدم غير موجود")
-
         is_self = current_user is not None and str(user.id) == str(current_user.id)
         if is_self and role is not None and role != current_user.role:
             raise ValidationError("لا يمكن تغيير صلاحية المستخدم الحالي")
@@ -95,32 +104,34 @@ class UserService:
             raise ValidationError("لا يمكن تعطيل المستخدم الحالي")
 
         target_role = role or user.role
-        target_status = status or user.status
+        if organization_id is not None:
+            self._validate_org(organization_id, target_role)
+        elif target_role != "admin" and not user.organization_id:
+            raise ValidationError("يجب ربط حساب الموظف بمؤسسة")
+        active_admins = self.db.query(User).filter(
+            User.role == "admin", User.status == "active"
+        ).count()
         if user.role == "admin" and user.status == "active" and (
-            target_role != "admin" or target_status != "active"
-        ):
-            active_admins = self.db.query(User).filter(
-                User.role == "admin", User.status == "active"
-            ).count()
-            if active_admins <= 1:
-                raise ValidationError("لا يمكن إزالة أو تعطيل آخر مدير نظام")
+            target_role != "admin" or status == "inactive"
+        ) and active_admins <= 1:
+            raise ValidationError("لا يمكن إزالة أو تعطيل آخر مدير نظام")
 
-        update_kwargs = {}
+        update_kwargs: dict[str, Any] = {}
         if full_name is not None:
             update_kwargs["full_name"] = full_name
         if role is not None:
             update_kwargs["role"] = role
         if status is not None:
             update_kwargs["status"] = status
+        if organization_id is not None:
+            update_kwargs["organization_id"] = organization_id
         if password:
             error = validate_password_strength(password)
             if error:
                 raise ValidationError(error)
             update_kwargs["password_hash"] = hash_password(password)
-
         if update_kwargs:
             user = self.repo.update(user_id, **update_kwargs)
-
         log_audit(
             user_id=str(current_user.id) if current_user else "system",
             action_type="user_updated",
@@ -131,32 +142,25 @@ class UserService:
         return user
 
     def delete_user(
-        self,
-        user_id: str,
-        request: Any = None,
-        current_user: User | None = None,
+        self, user_id: str, request: Any = None, current_user: User | None = None
     ) -> None:
         user = self.repo.get(user_id)
         if not user:
             raise NotFoundError("المستخدم غير موجود")
         if current_user and str(user.id) == str(current_user.id):
             raise ValidationError("لا يمكن حذف المستخدم الحالي")
-
         if user.role == "admin":
-            admin_count = (
-                self.db.query(User)
-                .filter(User.role == "admin", User.status == "active")
-                .count()
-            )
+            admin_count = self.db.query(User).filter(
+                User.role == "admin", User.status == "active"
+            ).count()
             if admin_count <= 1:
                 raise ValidationError("لا يمكن حذف آخر مدير نظام")
-
-        self.repo.delete(user_id)
-
+        # Preserve user references in audit/custody records: disable instead of delete.
+        user.status = "inactive"
         log_audit(
             user_id=str(current_user.id) if current_user else "system",
-            action_type="user_deleted",
+            action_type="user_deactivated",
             request=request,
-            details=f"حذف مستخدم: {user.username}",
+            details=f"تعطيل مستخدم: {user.username}",
             db=self.db,
         )
