@@ -42,6 +42,9 @@ class Specimen(UUIDMixin, TimestampMixin, Base):
     __table_args__ = (
         Index("ix_specimens_origin_status", "origin_organization_id", "status"),
         Index("ix_specimens_current_status", "current_organization_id", "status"),
+        Index("ix_specimens_collected_at", "collected_at"),
+        Index("ix_specimens_origin_collected", "origin_organization_id", "collected_at"),
+        Index("ix_specimens_current_collected", "current_organization_id", "collected_at"),
     )
 
     specimen_no: Mapped[str] = mapped_column(String(40), unique=True, index=True)
@@ -97,6 +100,11 @@ class SpecimenRoute(UUIDMixin, TimestampMixin, Base):
 
 class SpecimenShipment(UUIDMixin, TimestampMixin, Base):
     __tablename__ = "specimen_shipments"
+    __table_args__ = (
+        Index("ix_specimen_shipments_dispatched_at", "dispatched_at"),
+        Index("ix_specimen_shipments_sender_dispatched", "sender_organization_id", "dispatched_at"),
+        Index("ix_specimen_shipments_receiver_dispatched", "receiver_organization_id", "dispatched_at"),
+    )
 
     shipment_no: Mapped[str] = mapped_column(String(40), unique=True, index=True)
     sender_organization_id: Mapped[str] = mapped_column(
