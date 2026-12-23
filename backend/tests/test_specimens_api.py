@@ -387,13 +387,22 @@ def test_quarantined_specimen_can_only_be_forwarded_to_lab_for_review(
     )
     db.add(laboratory)
     db.flush()
-    db.add(SpecimenRoute(
-        sender_organization_id=str(sector.id),
-        receiver_organization_id=str(laboratory.id),
-        specimen_type_id=str(specimen_type.id),
-        program_code="PHC",
-        is_active=True,
-    ))
+    db.add_all([
+        SpecimenRoute(
+            sender_organization_id=str(sector.id),
+            receiver_organization_id=str(laboratory.id),
+            specimen_type_id=str(specimen_type.id),
+            program_code="PHC",
+            is_active=True,
+        ),
+        SpecimenRoute(
+            sender_organization_id=str(sector.id),
+            receiver_organization_id=str(sender.id),
+            specimen_type_id=str(specimen_type.id),
+            program_code="PHC",
+            is_active=True,
+        ),
+    ])
     db.commit()
     now = datetime.now(timezone.utc)
     created = client.post(

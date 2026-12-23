@@ -744,6 +744,7 @@ def create_shipment(
     for specimen_id in payload.specimen_ids:
         specimen = by_id[specimen_id]
         old_state = specimen.status
+        quarantine_forwarding = old_state == SpecimenStatus.QUARANTINED.value
         event_time = dispatched_at
         if old_state in {
             SpecimenStatus.COLLECTED.value,
@@ -769,7 +770,7 @@ def create_shipment(
             from_org_id=str(sender.id), to_org_id=str(receiver.id),
             metadata={
                 "shipment_no": shipment.shipment_no,
-                "quarantine_forwarding": old_state == SpecimenStatus.QUARANTINED.value,
+                "quarantine_forwarding": quarantine_forwarding,
             },
         )
         specimen.status = SpecimenStatus.IN_TRANSIT.value
