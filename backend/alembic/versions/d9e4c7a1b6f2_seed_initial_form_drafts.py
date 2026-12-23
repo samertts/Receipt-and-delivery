@@ -121,12 +121,10 @@ def upgrade() -> None:
             (id, code, title, category, version, schema_json, status,
              organization_scope_id, created_by, approved_by, approved_at,
              created_at, updated_at)
-        SELECT
-            :id, :code, :title, :category, 1, :schema_json, 'draft',
-            NULL, 'system', '', NULL, :created_at, :updated_at
-        WHERE NOT EXISTS (
-            SELECT 1 FROM specimen_form_templates WHERE code = :code AND version = 1
-        )
+        VALUES
+            (:id, :code, :title, :category, 1, :schema_json, 'draft',
+             NULL, 'system', '', NULL, :created_at, :updated_at)
+        ON CONFLICT (code, version) DO NOTHING
         """
     ).bindparams(sa.bindparam("id", type_=sa.Uuid(as_uuid=False)))
     for template in TEMPLATES:
