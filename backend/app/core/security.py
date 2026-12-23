@@ -36,11 +36,8 @@ def validate_password_strength(password: str) -> Optional[str]:
 
 
 class MemoryRateLimiter:
-    """
-    SECURITY NOTE: Rate limiter state is lost on restart.
-    TODO: Implement Redis-backed or database-backed rate limiting for production.
-    For now, the in-memory limiter provides basic protection.
-    """
+    """Per-process fallback limiter; not a distributed security boundary."""
+
 
     def __init__(self, max_requests: int = 10, window_seconds: int = 60) -> None:
         self.max_requests = max_requests
@@ -121,7 +118,7 @@ class RedisRateLimiter:
             return fallback_limiter.is_rate_limited(key)
 
 
-fallback_limiter = MemoryRateLimiter(max_requests=10, window_seconds=60)
+fallback_limiter = MemoryRateLimiter(\n    max_requests=settings.rate_limit_api_max,\n    window_seconds=settings.rate_limit_api_window,\n)
 api_rate_limiter = MemoryRateLimiter(
     max_requests=settings.rate_limit_api_max,
     window_seconds=settings.rate_limit_api_window,

@@ -28,8 +28,8 @@ def check_login_rate_limit(
 ) -> bool:
     """Atomically increment a fixed-window counter shared by all app workers."""
     global _cleanup_counter
-    limit = max_requests or settings.rate_limit_login_max
-    window = window_seconds or settings.rate_limit_login_window
+    limit = settings.rate_limit_login_max if max_requests is None else max_requests
+    window = settings.rate_limit_login_window if window_seconds is None else window_seconds
     if limit < 1 or window < 1:
         raise ValueError("Login rate-limit configuration must be positive")
 
