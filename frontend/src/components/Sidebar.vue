@@ -103,9 +103,6 @@ const navGroups = computed(() => [
   {
     title: L.nav.operations,
     items: [
-      { path: '/dashboard', label: L.nav.dashboard, icon: ICONS.dashboard, permission: 'view_dashboard' },
-      { path: '/transactionslist', label: L.nav.transactions, icon: ICONS.transactions, permission: 'view_transactions' },
-      { path: '/newtransaction', label: L.nav.newTransaction, icon: ICONS.newTransaction, permission: 'create_transaction' },
       { path: '/specimens', label: 'العينات والشحنات', icon: ICONS.transactions, permission: 'view_specimens' },
     ],
   },
@@ -120,7 +117,6 @@ const navGroups = computed(() => [
   {
     title: L.nav.reports,
     items: [
-      { path: '/reports', label: L.nav.reportsTitle, icon: ICONS.reports, permission: 'view_reports' },
       { path: '/specimen-reports', label: 'تقارير العينات', icon: ICONS.reports, permission: 'view_specimens' },
     ],
   },
