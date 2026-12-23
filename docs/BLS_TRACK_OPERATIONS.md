@@ -199,3 +199,16 @@ Never apply migrations to the only production database without a verified, resto
 ### Private PostgreSQL replication network
 
 The Compose database port binds to loopback by default. If a separate standby site requires physical streaming replication, set `POSTGRES_BIND_ADDRESS` to the primary site's private VPN/interface IP only after the network tunnel, host firewall, PostgreSQL `pg_hba.conf`, and a dedicated least-privilege replication account have been configured. Permit TCP 5432 only from the standby's fixed private address; never publish PostgreSQL to the public Internet. If no approved replication link is configured, leave the loopback default unchanged.
+
+
+## 18. Rate-limiting deployment gate
+
+The current FastAPI rate limiter is process-local memory. It is useful as a per-process secondary control, but it is not a distributed limit across multiple Uvicorn workers, containers, or the primary and standby sites. Restarting a process also resets its counters.
+
+Until a shared limiter is implemented and tested:
+- Keep one Uvicorn worker per application container (`WEB_CONCURRENCY=1`).
+- Enforce shared login and API limits at the approved central reverse proxy/API gateway, with limits applied consistently across all backend replicas.
+- Do not treat the in-process limiter as the sole defense against credential stuffing or request floods.
+- Verify gateway limits, forwarded-client-IP trust, and failover behavior during the security acceptance test.
+
+A future Redis or PostgreSQL-backed distributed limiter must be introduced only after load tests establish the required throughput and failure behavior. When the shared limiter is unavailable, authentication endpoints must fail safely rather than silently bypassing rate limits.
