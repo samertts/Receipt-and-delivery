@@ -205,7 +205,7 @@ The Compose database port binds to loopback by default. If a separate standby si
 
 Login attempts now use an atomic PostgreSQL-backed fixed-window counter shared by application workers and the replicated database. Client addresses are HMAC-hashed before storage; raw IP addresses are not persisted. If the shared counter store is unavailable, login requests fail closed with HTTP 503 rather than falling back to per-process memory.
 
-The general API limiter remains process-local unless Redis is explicitly configured. It is a secondary per-process control, not a distributed limit across workers or sites. Therefore:
+The general API limiter remains process-local unless Redis is explicitly configured and healthy; the current Redis adapter falls back to process-local memory if Redis is unavailable. It is a secondary per-process control, not a guaranteed distributed limit across workers or sites. Therefore:
 - Keep one Uvicorn worker per application container (`WEB_CONCURRENCY=1`) until gateway limits are verified.
 - Enforce shared API request limits at the approved central reverse proxy/API gateway, consistently across all backend replicas.
 - Do not treat the in-process API limiter as the sole defense against request floods.
