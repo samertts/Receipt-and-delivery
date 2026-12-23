@@ -103,12 +103,15 @@ def validate_form_definition(schema: dict[str, Any]) -> None:
     seen: set[str] = set()
     allowed_types = {"text", "number", "date", "datetime", "boolean", "select"}
     forbidden_keys = (
-        "patient_name", "full_name", "mother_name", "father_name",
-        "national_id", "identity_number", "phone", "email", "address",
+        "patient_name", "child_name", "parent_name", "guardian_name",
+        "full_name", "mother_name", "father_name", "national_id",
+        "national_number", "identity_number", "phone", "mobile", "email",
+        "contact", "address",
     )
     forbidden_labels = (
         "اسم المريض", "اسم الطفل", "اسم الأم", "اسم الاب", "اسم الأب",
-        "الرقم الوطني", "رقم الهوية", "رقم الهاتف", "العنوان",
+        "اسم ولي الأمر", "الاسم", "الرقم الوطني", "رقم البطاقة الوطنية",
+        "رقم الهوية", "رقم الهاتف", "الموبايل", "البريد الالكتروني", "العنوان",
     )
     for field in fields:
         if not isinstance(field, dict):
@@ -136,11 +139,11 @@ def validate_form_definition(schema: dict[str, Any]) -> None:
                 not isinstance(options, list)
                 or not options
                 or len(options) > 100
-                or len(options) != len(set(options))
                 or any(
                     not isinstance(option, str) or not option.strip() or len(option) > 120
                     for option in options
                 )
+                or len(options) != len(set(options))
             ):
                 raise ValueError("قائمة خيارات الحقل غير صالحة")
         if not isinstance(field.get("required", False), bool):
