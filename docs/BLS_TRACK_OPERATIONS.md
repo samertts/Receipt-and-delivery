@@ -1,48 +1,111 @@
-# BLS-Track Operations and Reliability Controls
+# BLS-Track — Operational Architecture and Release Controls
 
-## Service topology
+## 1. Scope
 
-- Primary PostgreSQL and FastAPI service in the directorate data centre.
-- Separate DR site with replicated database/WAL and encrypted backup repository.
-- TLS reverse proxy, restricted database network, centralized monitoring and audited administrative access.
-- Facilities use the PWA over internet or directorate LAN. A registered local client queue supports temporary disconnection.
-- Optional sector relay nodes are deployed only after a connectivity survey and load test.
+BLS-Track records the identity, location, handling, handover and receipt of physical laboratory specimens. It is not a LIMS and does not replace laboratory analysis, result validation or clinical reporting.
 
-## Data correctness
+The application must not be used with production patient data until the release gates in this document have passed and the Directorate of Health Babylon has approved the pilot.
 
-- Each physical specimen has one stable ID, one printed specimen number and one opaque barcode token.
-- Each physical movement is a shipment with expected items and sender/receiver organizations.
-- Dispatch is blocked unless an active sender-to-receiver route is configured.
-- Partial receipt is allowed and remains open until all items have an outcome.
-- A missing item remains at its last confirmed custody location and is marked missing; the system must not claim receipt at the destination.
-- A damaged or temperature-excursion item is quarantined, not silently accepted.
-- Acceptance/rejection is a separate authorized decision.
-- Idempotency keys are required for client specimen registration, shipment dispatch and form submissions. Reuse with a different payload is a conflict.
-- All date-times from clients must include timezone information; the backend normalizes event times to UTC and also stores server commit timestamps.
+## 2. Target hosting topology
 
-## Privacy and security
+- **Primary:** centrally managed application and PostgreSQL service inside the Directorate of Health Babylon's approved data-centre environment.
+- **Secondary:** a separately powered, separately connected recovery site under the same Iraqi public-sector data-governance authority.
+- **LAN:** facilities reach the primary service over the Directorate's private network even when the public Internet is unavailable.
+- **Internet:** remote authorized facilities use TLS through the approved government gateway or VPN. PostgreSQL is never exposed directly to the Internet.
+- **Local offline:** the PWA can queue specimen-registration requests in encrypted browser storage. A queued request is not a centrally confirmed specimen until the server acknowledges synchronization.
+- **Sector-local server:** optional future capability, enabled only where a field connectivity study demonstrates need. It is not represented as implemented by the current PWA queue.
 
-- Barcode/QR contains an opaque token only.
-- Use patient reference codes, not names or national identity numbers, in transport labels and generic metadata.
-- BLS APIs require organization assignment for non-admin accounts and restrict access to the user's organization subtree.
-- No public specimen lookup by sequential specimen number.
-- Restrict form-builder, route, specimen-type and user administration to authorized roles.
-- Keep audit/custody logs append-only; correct errors by a new correction event.
-- TLS, secure cookies/CSRF, rate limits, request size limits, secret rotation and OS-level file permissions remain mandatory deployment controls.
+Shipment dispatch and receipt confirmations remain online-only in this release. This prevents an offline device from asserting custody transfer against stale central state. A later offline custody-event workflow must use signed, append-only events, unique event IDs, conflict review and reconciliation tests before activation.
 
-## Offline sync invariants
+## 3. Recovery design
 
-1. Offline commands are written to a durable local queue before the UI reports local success.
-2. Every command has a globally unique idempotency key and device ID.
-3. Queue order is preserved per specimen and per shipment.
-4. Server receipt time is separate from client event time.
-5. A duplicate command with an identical payload is acknowledged without a second effect.
-6. The same key with different payload is rejected and quarantined.
-7. Conflicting custody state never resolves through last-writer-wins.
-8. Offline state is displayed distinctly from server-confirmed state.
+Use PostgreSQL physical streaming replication or a supported managed equivalent between the primary and secondary sites. Start with asynchronous replication; synchronous commit is a later decision only after measuring inter-site latency and availability. Never enable automatic promotion without fencing the old primary and a tested split-brain prevention procedure.
 
-## Monitoring and restore
+Provisional service objectives for the pilot:
 
-Alert on repeated 4xx/5xx, high P95 latency, queue age, unresolved sync conflicts, shipment overdue, missing specimens, temperature excursions, disk watermark, replication lag and backup age. Keep health/readiness endpoints minimal and protect dependency diagnostics.
+| Measure | Target | Evidence required |
+|---|---:|---|
+| Recovery point objective (RPO) | <= 5 minutes | measured WAL/archive lag during failure exercise |
+| Recovery time objective (RTO) | <= 60 minutes | timed failover and service validation |
+| Backup freshness | <= 24 hours for full backup, continuous WAL archive | automated backup and archive monitoring |
+| Restore exercise | monthly | successful isolated restore report |
+| Primary availability | 99.9% monthly target | monitored service-level report; not yet achieved or certified |
 
-A backup is not considered valid until restore to an isolated environment succeeds and row counts, migration head, integrity checks, and recent custody-chain samples are validated.
+These are acceptance targets, not current service guarantees. The Directorate must approve final RPO/RTO based on its network, power and staffing capability.
+
+### Backup policy
+
+1. Daily encrypted full database backup.
+2. Continuous WAL archiving to the secondary site.
+3. Retain at least 30 daily recovery points and 12 monthly recovery points, subject to the approved Iraqi records-retention schedule.
+4. Keep one immutable/offline copy separated from the production credentials and network.
+5. Store encryption keys separately from backup files; restrict key access to named custodians.
+6. Monitor backup completion, archive lag, storage capacity and last successful restore.
+7. Perform monthly isolated restore tests and quarterly disaster-recovery exercises.
+8. Never treat a successful backup job as proof of recoverability; only a verified restore counts.
+
+### Failover sequence
+
+1. Declare an incident and stop new writes if primary integrity is uncertain.
+2. Fence or power-isolate the old primary to prevent split brain.
+3. Verify the secondary's replay position and recorded RPO.
+4. Promote the secondary using the approved runbook.
+5. Switch the application endpoint through the approved gateway/DNS mechanism.
+6. Verify database health, migrations, authentication, organization scope, specimen lookup, shipment receipt and audit-log continuity.
+7. Re-enable writes only after the incident commander signs off.
+8. Rebuild the former primary as a replica; never merge two writable primaries.
+
+## 4. Offline and synchronization rules
+
+- Every offline registration receives a cryptographically random idempotency key and device ID.
+- Local queued specimen data is encrypted with a non-exportable browser key where the browser supports it.
+- The queue is ordered and retries use the same payload and idempotency key.
+- The server returns the existing specimen for an identical replay and rejects reuse of a key with changed content.
+- A specimen whose collection-to-registration delay exceeds its configured limit is recorded in quarantine for review; it is not silently discarded.
+- An offline queue is device-local. Device loss, browser-profile deletion or storage eviction can destroy unsynchronized records. Staff must synchronize before device replacement and report any lost device immediately.
+- Dispatch and receipt are not confirmed offline in this release.
+
+## 5. Security baseline
+
+- Use TLS for every network hop outside a physically protected host boundary.
+- Keep PostgreSQL on a private subnet; permit connections only from application and backup hosts.
+- Enforce role permissions and organization-subtree scope on every list, detail and mutation route.
+- Require MFA for privileged accounts and prohibit shared staff accounts.
+- Use managed secrets or protected environment injection; never commit production secrets.
+- Keep audit and custody events append-only. Corrections are new events with reason and actor.
+- QR contains only an opaque token; Code 128 contains the specimen reference. Neither contains patient name, national ID, phone number or diagnosis.
+- Apply encrypted backups, least-privilege database users, host patching and log access controls.
+- Keep patient and specimen data within the approved Iraqi public-sector hosting jurisdiction unless a written legal authorization states otherwise.
+
+## 6. Pilot sequence
+
+1. Approve organization hierarchy, specimen types, transport limits and acceptance rules by the responsible laboratory authority.
+2. Configure the primary and secondary environments and complete restore/failover exercises.
+3. Create a test-only tenant and synthetic specimen records.
+4. Pilot one health centre, its receiving sector and one designated laboratory.
+5. Test QR and Code 128 printing on the actual label stock and scanners.
+6. Simulate Internet loss, LAN loss, application restart, duplicate submissions, delayed synchronization, wrong receiver, temperature excursion, missing specimen and database failover.
+7. Compare paper/electronic handover records for a controlled period.
+8. Obtain written sign-off from laboratory operations, public health, IT/security and Directorate management.
+9. Expand by sector only after the pilot meets all acceptance thresholds.
+
+## 7. Release gates
+
+A release is not production-ready until all of the following are evidenced:
+
+- CI passes on the exact release commit.
+- PostgreSQL upgrade, downgrade rehearsal and schema-drift check pass.
+- Backup restore and secondary-site failover meet approved RPO/RTO.
+- Organization-scope and permission tests pass, including cross-organization denial.
+- Offline registration replay creates no duplicates and does not lose acknowledged records.
+- Custody transitions, missing/recovered samples and quarantine decisions are auditable.
+- Label scans and printing pass on actual devices.
+- Laboratory owners approve the specimen catalog and each published form version.
+- Load tests on Directorate reference hardware meet the agreed latency and memory budgets.
+- No unresolved critical/high security finding remains; documented exceptions require written risk acceptance.
+
+## 8. Current implementation boundary
+
+The feature branch contains the application-level foundations and test coverage for specimen registration, shipments, custody events, organization hierarchy, form versioning, NBS/PHC draft templates, barcode/QR labels and encrypted local specimen-registration queue.
+
+The secondary site, database replication, production backups, automated failover, sector-local servers and field-device acceptance tests are operational deployment work and are **not** claimed as completed by source-code changes alone.
