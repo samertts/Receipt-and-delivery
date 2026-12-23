@@ -160,3 +160,8 @@ A quarantined specimen cannot be dispatched to another health center or sector. 
 - The cache is bound to the same user ID, assigned organization and role as the offline queue, and expires after 24 hours. A different account or changed role/assigned organization cannot reuse it.
 - If there is no fresh matching catalog cache, offline registration is blocked rather than allowing selection against unknown or stale organizations and specimen types.
 - Organization hierarchy or permission changes made while a device is offline cannot be known until reconnection. The server revalidates every queued registration against current permissions before accepting it.
+
+
+## 15. Missing specimen recovery
+
+A specimen marked missing remains assigned to its last confirmed location. If found later, an authorized receiving user records the actual finding organization, reason and idempotency key through the recovery workflow. The system appends a new custody event; it does not rewrite the original missing event or shipment record.

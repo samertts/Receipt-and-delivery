@@ -60,6 +60,7 @@ from app.schemas.specimens import (
     SpecimenDecision,
     SpecimenTypeCreate,
     SpecimenTypeStatusUpdate,
+    SpecimenRecoveryRequest,
 )
 
 router = APIRouter(prefix="/bls", tags=["BLS-Track"])
@@ -947,6 +948,60 @@ def receive_shipment(
     db.commit()
     db.refresh(shipment)
     return _shipment_dict(db, shipment)
+
+
+@router.post("/specimens/{specimen_id}/recover")
+def recover_missing_specimen(
+    specimen_id: str,
+    payload: SpecimenRecoveryRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("receive_shipments")),
+):
+    specimen = db.query(Specimen).filter(
+        Specimen.id == specimen_id
+    ).with_for_update().first()
+    if not specimen:
+        raise NotFoundError("العينة غير موجودة")
+    prior_event = db.query(CustodyEvent).filter(
+        CustodyEvent.idempotency_key == payload.idempotency_key
+    ).first()
+    if prior_event:
+        if (
+            prior_event.sample_id == str(specimen.id)
+            and prior_event.event_type == "specimen_recovered"
+            and prior_event.to_org_id == payload.found_at_organization_id
+            and prior_event.reason == payload.reason
+        ):
+            return _specimen_dict(db, specimen)
+        raise ConflictError("مفتاح استعادة العينة مستخدم لعملية مختلفة")
+    if specimen.status != SpecimenStatus.MISSING.value:
+        raise ConflictError("لا يمكن استعادة عينة ليست مسجلة كمفقودة")
+    _require_org_access(db, current_user, payload.found_at_organization_id)
+    validate_transition(
+        SpecimenStatus.MISSING,
+        SpecimenStatus.RECEIVED,
+        payload.reason,
+    )
+    previous_organization_id = specimen.current_organization_id
+    specimen.current_organization_id = payload.found_at_organization_id
+    specimen.status = SpecimenStatus.RECEIVED.value
+    _append_event(
+        db,
+        specimen=specimen,
+        actor=current_user,
+        event_type="specimen_recovered",
+        from_state=SpecimenStatus.MISSING.value,
+        to_state=SpecimenStatus.RECEIVED.value,
+        idempotency_key=payload.idempotency_key,
+        occurred_at=datetime.now(timezone.utc).replace(tzinfo=None),
+        from_org_id=previous_organization_id,
+        to_org_id=payload.found_at_organization_id,
+        reason=payload.reason,
+        metadata={"recovered": True},
+    )
+    db.commit()
+    db.refresh(specimen)
+    return _specimen_dict(db, specimen)
 
 
 @router.post("/specimens/{specimen_id}/decision")

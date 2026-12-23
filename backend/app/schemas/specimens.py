@@ -162,3 +162,10 @@ class FormSubmissionCreate(BaseModel):
 
 class SpecimenTypeStatusUpdate(BaseModel):
     is_active: bool
+
+
+
+class SpecimenRecoveryRequest(BaseModel):
+    found_at_organization_id: str = Field(min_length=1, max_length=64)
+    reason: str = Field(min_length=5, max_length=500)
+    idempotency_key: str = Field(min_length=8, max_length=128)

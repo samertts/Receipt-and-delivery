@@ -630,6 +630,96 @@ def test_specimen_type_catalog_returns_reference_acceptance_rules(client, admin_
     }
 
 
+def test_missing_specimen_can_be_recovered_with_audited_handover(
+    client, admin_token, db
+):
+    sender, receiver, specimen_type = _create_orgs_and_type(db)
+    now = datetime.now(timezone.utc)
+    created = client.post(
+        "/api/bls/specimens",
+        json={
+            "specimen_type_id": str(specimen_type.id),
+            "origin_organization_id": str(sender.id),
+            "patient_ref": "LOCAL-REF-RECOVER-01",
+            "order_ref": "ORDER-RECOVER-01",
+            "program_code": "PHC",
+            "collected_at": (now - timedelta(minutes=2)).isoformat(),
+            "collected_by": "COLLECTOR-RECOVER",
+            "priority": "routine",
+            "metadata": {},
+            "origin_device_id": "DEVICE-RECOVER",
+            "idempotency_key": "registration-recover-01",
+        },
+        headers=_headers(admin_token),
+    )
+    assert created.status_code == 201
+    specimen = _unwrap(created)
+    shipment = client.post(
+        "/api/bls/shipments",
+        json={
+            "sender_organization_id": str(sender.id),
+            "receiver_organization_id": str(receiver.id),
+            "specimen_ids": [specimen["id"]],
+            "transport_mode": "courier",
+            "courier_name": "COURIER-RECOVER",
+            "seal_code": "SEAL-RECOVER",
+            "temperature_at_dispatch_c": 4.0,
+            "dispatched_at": (now - timedelta(minutes=1)).isoformat(),
+            "idempotency_key": "shipment-recover-01",
+            "notes": "",
+        },
+        headers=_headers(admin_token),
+    )
+    assert shipment.status_code == 201
+    shipment_data = _unwrap(shipment)
+    receipt = client.post(
+        f"/api/bls/shipments/{shipment_data['id']}/receive",
+        json={
+            "items": [{
+                "specimen_id": specimen["id"],
+                "outcome": "missing",
+                "temperature_c": None,
+                "condition_note": "لم تصل مع الشحنة",
+                "reason": "تعذر العثور على العينة عند الاستلام",
+            }],
+            "received_at": now.isoformat(),
+            "temperature_at_receipt_c": 4.0,
+        },
+        headers=_headers(admin_token),
+    )
+    assert receipt.status_code == 200
+    missing = client.get(
+        f"/api/bls/specimens/{specimen['id']}",
+        headers=_headers(admin_token),
+    )
+    assert _unwrap(missing)["status"] == "missing"
+
+    recovered = client.post(
+        f"/api/bls/specimens/{specimen['id']}/recover",
+        json={
+            "found_at_organization_id": str(receiver.id),
+            "reason": "تم العثور على العينة والتحقق من هويتها وسلامة ملصقها",
+            "idempotency_key": "specimen-recovery-01",
+        },
+        headers=_headers(admin_token),
+    )
+    assert recovered.status_code == 200
+    recovered_data = _unwrap(recovered)
+    assert recovered_data["status"] == "received"
+    assert recovered_data["current_organization_id"] == str(receiver.id)
+    replay = client.post(
+        f"/api/bls/specimens/{specimen['id']}/recover",
+        json={
+            "found_at_organization_id": str(receiver.id),
+            "reason": "تم العثور على العينة والتحقق من هويتها وسلامة ملصقها",
+            "idempotency_key": "specimen-recovery-01",
+        },
+        headers=_headers(admin_token),
+    )
+    assert replay.status_code == 200
+    assert _unwrap(replay)["status"] == "received"
+
+
 def test_specimen_type_can_be_deactivated_without_deleting_history(client, admin_token):
     created = client.post(
         "/api/bls/specimen-types",
