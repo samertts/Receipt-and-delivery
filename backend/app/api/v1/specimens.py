@@ -333,19 +333,9 @@ def create_specimen(
     now = now_aware.replace(tzinfo=None)
     if collected_at > now_aware:
         raise ValidationError("وقت جمع العينة لا يمكن أن يكون في المستقبل")
-    elapsed_minutes = (now_aware - collected_at).total_seconds() / 60
-    late_registration = (
-        specimen_type.max_transport_minutes is not None
-        and elapsed_minutes > specimen_type.max_transport_minutes
-    )
-    initial_status = (
-        SpecimenStatus.QUARANTINED.value
-        if late_registration else SpecimenStatus.COLLECTED.value
-    )
-    late_reason = (
-        "تجاوزت مدة الجمع إلى التسجيل حد النقل المحدد؛ يلزم تقييم مختبري قبل الإرسال"
-        if late_registration else ""
-    )
+    # Collection-to-laboratory transport time is evaluated at lab receipt,
+    # not when a health center registers the specimen.
+    initial_status = SpecimenStatus.COLLECTED.value
     specimen = Specimen(
         specimen_no=f"SP-{datetime.now(timezone.utc):%y%m%d}-{secrets.token_hex(5).upper()}",
         barcode_token=secrets.token_urlsafe(24),
@@ -371,14 +361,14 @@ def create_specimen(
             db,
             specimen=specimen,
             actor=current_user,
-            event_type="specimen_registered_late_quarantined" if late_registration else "specimen_registered",
+            event_type="specimen_registered",
             from_state="none",
             to_state=initial_status,
             idempotency_key=_derived_key(payload.idempotency_key, "registered"),
             occurred_at=now,
             from_org_id=None,
             to_org_id=str(organization.id),
-            reason=late_reason,
+            reason="",
             metadata={"request_id": request.headers.get("X-Request-ID", "")},
         )
         db.commit()

@@ -280,7 +280,7 @@ def test_form_templates_are_versioned_and_submissions_are_idempotent(
 
 
 
-def test_late_specimen_can_be_reviewed_and_quarantined_at_laboratory_receipt(
+def test_late_specimen_is_quarantined_at_laboratory_receipt_not_registration(
     client, admin_token, db
 ):
     sender, receiver, specimen_type = _create_orgs_and_type(db)
@@ -306,15 +306,7 @@ def test_late_specimen_can_be_reviewed_and_quarantined_at_laboratory_receipt(
     created = client.post("/api/bls/specimens", json=payload, headers=_headers(admin_token))
     assert created.status_code == 201
     specimen = _unwrap(created)
-    assert specimen["status"] == "quarantined"
-
-    decision = client.post(
-        f"/api/bls/specimens/{specimen['id']}/decision",
-        json={"decision": "accepted", "reason": "مراجعة مختبرية موثقة قبل الإرسال"},
-        headers=_headers(admin_token),
-    )
-    assert decision.status_code == 200
-    assert _unwrap(decision)["status"] == "accepted"
+    assert specimen["status"] == "collected"
 
     route = client.post(
         "/api/bls/routes",
@@ -369,6 +361,14 @@ def test_late_specimen_can_be_reviewed_and_quarantined_at_laboratory_receipt(
         headers=_headers(admin_token),
     )
     assert _unwrap(detail)["status"] == "quarantined"
+
+    decision = client.post(
+        f"/api/bls/specimens/{specimen['id']}/decision",
+        json={"decision": "accepted", "reason": "مراجعة مختبرية موثقة بعد تقييم التأخير"},
+        headers=_headers(admin_token),
+    )
+    assert decision.status_code == 200
+    assert _unwrap(decision)["status"] == "accepted"
 
 
 def test_specimen_reference_must_be_a_pseudonymous_code(client, admin_token, db):
