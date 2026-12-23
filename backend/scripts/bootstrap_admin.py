@@ -4,6 +4,7 @@ from __future__ import annotations
 import os
 import sys
 
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.core.audit import log_audit
@@ -19,6 +20,13 @@ def bootstrap_admin(
 ) -> User:
     username = username.strip()
     full_name = full_name.strip()
+    if db.get_bind().dialect.name == "postgresql":
+        db.execute(
+            text(
+                "SELECT pg_advisory_xact_lock("
+                "hashtextextended('BLS_TRACK_BOOTSTRAP_ADMIN', 0))"
+            )
+        )
     if not username or not full_name:
         raise ValidationError("اسم المستخدم والاسم الكامل مطلوبان")
     if len(username) < 3 or len(username) > 80:
