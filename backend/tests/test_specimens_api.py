@@ -1037,7 +1037,7 @@ def test_missing_specimen_can_be_recovered_with_audited_handover(
             "reason": "تم العثور على العينة والتحقق من هويتها وسلامة ملصقها",
             "idempotency_key": "specimen-recovery-01",
         },
-        headers=_headers(admin_token),
+        headers=_headers(recovery_token),
     )
     assert replay.status_code == 200
     assert _unwrap(replay)["status"] == "quarantined"
