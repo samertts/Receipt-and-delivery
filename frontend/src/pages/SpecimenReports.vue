@@ -4,7 +4,8 @@
  <form @submit.prevent="load" class="grid gap-3 rounded-xl border bg-white p-4 sm:grid-cols-3">
   <label class="text-sm">من تاريخ<input v-model="filters.start_date" type="date" class="mt-1 w-full rounded border p-2"/></label>
   <label class="text-sm">إلى تاريخ<input v-model="filters.end_date" type="date" class="mt-1 w-full rounded border p-2"/></label>
-  <div class="flex items-end"><button :disabled="loading" class="w-full rounded bg-blue-700 px-4 py-2 text-white">تطبيق الفترة</button></div>
+  <label class="text-sm">المؤسسة أو القطاع<select v-model="filters.organization_id" class="mt-1 w-full rounded border p-2"><option value="">جميع المؤسسات ضمن صلاحيتك</option><option v-for="o in organizations" :key="o.id" :value="o.id">{{o.name}} — {{o.code}}</option></select></label>
+  <div class="flex items-end"><button :disabled="loading" class="w-full rounded bg-blue-700 px-4 py-2 text-white">تطبيق الفلاتر</button></div>
  </form>
  <p v-if="error" class="rounded bg-red-50 p-3 text-sm text-red-700">{{error}}</p>
  <section v-if="report" class="space-y-4">
@@ -22,10 +23,10 @@
 </main></template>
 <script setup>
 import {computed,onMounted,reactive,ref} from 'vue'
-import {blsApi} from '../api'
+import {blsApi,organizationsApi} from '../api'
 const localNow=new Date(),today=new Date(localNow.getTime()-localNow.getTimezoneOffset()*60000).toISOString().slice(0,10)
-const filters=reactive({start_date:today,end_date:today})
-const report=ref(null),loading=ref(false),error=ref('')
+const filters=reactive({start_date:today,end_date:today,organization_id:''})
+const report=ref(null),organizations=ref([]),loading=ref(false),error=ref('')
 const cards=computed(()=>report.value?[
  {key:'specimens',label:'إجمالي العينات',value:report.value.summary.specimens_total},
  {key:'shipments',label:'إجمالي الشحنات',value:report.value.summary.shipments_total},
@@ -39,6 +40,7 @@ const cards=computed(()=>report.value?[
 function statusLabel(s){return ({collected:'مجمعة',ready_for_dispatch:'جاهزة للإرسال',in_transit:'قيد النقل',received:'مستلمة',accepted:'مقبولة',quarantined:'بالحجر',rejected:'مرفوضة',missing:'مفقودة',processing:'قيد الفحص',completed:'مكتملة'})[s]||s}
 function programLabel(s){return ({NBS:'غربلة حديثي الولادة',PHC:'الرعاية الصحية الأولية',CDS:'الترصد الوبائي'})[s]||s}
 function shipmentLabel(s){return ({dispatched:'مرسلة',partially_received:'استلام جزئي',received:'مستلمة',exception:'استثناء'})[s]||s}
-async function load(){loading.value=true;error.value='';try{const r=await blsApi.reportSummary(filters);report.value=r.data}catch(e){error.value=e.apiMessage||'تعذر تحميل التقرير'}finally{loading.value=false}}
-onMounted(load)
+async function load(){loading.value=true;error.value='';try{const r=await blsApi.reportSummary({...filters,organization_id:filters.organization_id||undefined});report.value=r.data}catch(e){error.value=e.apiMessage||'تعذر تحميل التقرير'}finally{loading.value=false}}
+async function loadOrganizations(){const first=(await organizationsApi.list({page:1,limit:100,active_only:true})).data;const rows=first?.items||[];const pages=Math.ceil((first?.total||rows.length)/100);for(let page=2;page<=pages;page++){const next=await organizationsApi.list({page,limit:100,active_only:true});rows.push(...(next.data?.items||[]))}organizations.value=rows}
+onMounted(async()=>{try{await loadOrganizations()}catch(e){error.value=e.apiMessage||'تعذر تحميل المؤسسات'}await load()})
 </script>
