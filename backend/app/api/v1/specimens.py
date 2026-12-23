@@ -221,6 +221,12 @@ def _shipment_dict(db: Session, shipment: SpecimenShipment) -> dict[str, Any]:
         .order_by(ShipmentItem.created_at.asc())
         .all()
     )
+    specimen_info = {
+        str(row.id): {"specimen_no": row.specimen_no, "specimen_type_id": row.specimen_type_id}
+        for row in db.query(Specimen).filter(
+            Specimen.id.in_([item.specimen_id for item in items])
+        ).all()
+    }
     return {
         "id": str(shipment.id),
         "shipment_no": shipment.shipment_no,
@@ -232,6 +238,8 @@ def _shipment_dict(db: Session, shipment: SpecimenShipment) -> dict[str, Any]:
         "items": [
             {
                 "specimen_id": item.specimen_id,
+                "specimen_no": specimen_info.get(item.specimen_id, {}).get("specimen_no"),
+                "specimen_type_id": specimen_info.get(item.specimen_id, {}).get("specimen_type_id"),
                 "receipt_status": item.receipt_status,
                 "received_at": item.received_at.isoformat() if item.received_at else None,
                 "condition_note": item.condition_note,
