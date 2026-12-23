@@ -861,6 +861,14 @@ def receive_shipment(
         ).first()
         outcome = entry.outcome
         reason = entry.reason.strip()
+        receiver_organization = db.query(Organization).filter(
+            Organization.id == shipment.receiver_organization_id
+        ).first()
+        receiver_is_laboratory = _is_laboratory(receiver_organization)
+        if outcome == "rejected" and not receiver_is_laboratory:
+            raise ValidationError(
+                "القطاع أو المركز لا يصدر رفضاً مختبرياً نهائياً؛ استخدم الحجر والإحالة إلى المختبر"
+            )
         dispatch_event = db.query(CustodyEvent).filter(
             CustodyEvent.sample_id == str(specimen.id),
             CustodyEvent.shipment_id == str(shipment.id),
