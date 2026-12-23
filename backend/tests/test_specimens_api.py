@@ -207,6 +207,55 @@ def test_facility_retains_access_to_specimens_in_its_custody_history(
     assert barcode.status_code == 200
 
 
+def test_custody_event_idempotency_rejects_payload_changes(db):
+    from app.api.v1.specimens import _append_event
+    from app.core.exceptions import ConflictError
+    from app.models.specimen import Specimen
+    from app.models.user import User
+
+    sender, receiver, specimen_type = _create_orgs_and_type(db)
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    specimen = Specimen(
+        specimen_no="SP-IDEMPOTENCY-001",
+        barcode_token="BLS-IDEMPOTENCY-001",
+        registration_idempotency_key="registration-idempotency-001",
+        specimen_type_id=str(specimen_type.id),
+        origin_organization_id=str(sender.id),
+        current_organization_id=str(sender.id),
+        collected_at=now,
+        status="collected",
+    )
+    actor = User(
+        username="event_actor",
+        full_name="Event Actor",
+        password_hash="test-hash",
+        role="admin",
+        status="active",
+    )
+    db.add_all([specimen, actor])
+    db.flush()
+    event_args = {
+        "db": db,
+        "specimen": specimen,
+        "actor": actor,
+        "event_type": "test_handover",
+        "from_state": "collected",
+        "to_state": "received",
+        "idempotency_key": "custody-idempotency-unique-001",
+        "occurred_at": now,
+        "from_org_id": str(sender.id),
+        "to_org_id": str(receiver.id),
+        "reason": "استلام موثق",
+        "metadata": {"temperature_c": 4.0},
+    }
+    first = _append_event(**event_args)
+    replay = _append_event(**event_args)
+    assert replay.id == first.id
+    with pytest.raises(ConflictError, match="مفتاح العملية"):
+        _append_event(**{**event_args, "reason": "سبب مختلف"})
+    db.rollback()
+
+
 def test_bls_fails_closed_for_unassigned_field_user(client, user_token):
     response = client.get("/api/bls/specimens", headers=_headers(user_token))
     assert response.status_code == 403

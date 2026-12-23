@@ -186,7 +186,24 @@ def _append_event(
         .first()
     )
     if duplicate:
-        if duplicate.sample_id == str(specimen.id) and duplicate.to_state == to_state:
+        try:
+            duplicate_metadata = json.loads(duplicate.metadata_json or "{}")
+        except (TypeError, json.JSONDecodeError):
+            duplicate_metadata = None
+        same_operation = (
+            duplicate.sample_id == str(specimen.id)
+            and duplicate.actor_id == str(actor.id)
+            and duplicate.event_type == event_type
+            and duplicate.from_state == from_state
+            and duplicate.to_state == to_state
+            and duplicate.shipment_id == shipment_id
+            and duplicate.from_organization_id == from_org_id
+            and duplicate.to_organization_id == to_org_id
+            and duplicate.occurred_at == occurred_at
+            and duplicate.reason == reason
+            and duplicate_metadata == (metadata or {})
+        )
+        if same_operation:
             return duplicate
         raise ConflictError("مفتاح العملية مستخدم سابقاً لحدث مختلف")
     previous = (
