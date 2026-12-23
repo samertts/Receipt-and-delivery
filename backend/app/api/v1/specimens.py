@@ -97,6 +97,19 @@ def _iso_utc(value: datetime) -> str:
     return _as_utc_aware(value).isoformat()
 
 
+def _is_laboratory(organization: Organization | None) -> bool:
+    if organization is None:
+        return False
+    org_type = (organization.org_type or "").casefold()
+    facility_level = (organization.facility_level or "").casefold()
+    return (
+        facility_level in {"laboratory", "lab"}
+        or org_type in {
+            "laboratory", "lab", "public_health_laboratory", "medical_laboratory"
+        }
+    )
+
+
 def _validate_metadata(metadata: dict[str, Any]) -> str:
     encoded = json.dumps(metadata, ensure_ascii=False, separators=(",", ":"))
     if len(encoded.encode("utf-8")) > 16_384:
@@ -793,14 +806,7 @@ def receive_shipment(
     receiver_organization = _require_org_access(
         db, current_user, shipment.receiver_organization_id, active_only=False
     )
-    receiver_type = (receiver_organization.org_type or "").casefold()
-    receiver_level = (receiver_organization.facility_level or "").casefold()
-    is_laboratory = (
-        receiver_level in {"laboratory", "lab"}
-        or receiver_type in {
-            "laboratory", "lab", "public_health_laboratory", "medical_laboratory"
-        }
-    )
+    is_laboratory = _is_laboratory(receiver_organization)
     items = db.query(ShipmentItem).filter(
         ShipmentItem.shipment_id == str(shipment.id)
     ).with_for_update().all()
@@ -928,7 +934,12 @@ def decide_specimen(
     ).with_for_update().first()
     if not specimen:
         raise NotFoundError("العينة غير موجودة")
+    current_organization = db.query(Organization).filter(
+        Organization.id == specimen.current_organization_id
+    ).first()
     _require_org_access(db, current_user, specimen.current_organization_id)
+    if not _is_laboratory(current_organization):
+        raise ForbiddenError("قرار القبول أو الرفض النهائي يجب أن يصدر من مختبر مخول")
     target = SpecimenStatus(payload.decision)
     reason = payload.reason.strip()
     validate_transition(specimen.status, target, reason)

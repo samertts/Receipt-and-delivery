@@ -441,6 +441,12 @@ def test_collection_to_lab_limit_is_not_applied_at_intermediate_sector(
         headers=_headers(admin_token),
     )
     assert _unwrap(detail)["status"] == "received"
+    rejected_sector_decision = client.post(
+        f"/api/bls/specimens/{specimen['id']}/decision",
+        json={"decision": "accepted", "reason": "قرار تجريبي"},
+        headers=_headers(admin_token),
+    )
+    assert rejected_sector_decision.status_code == 403
 
 
 def test_specimen_type_catalog_returns_reference_acceptance_rules(client, admin_token):
