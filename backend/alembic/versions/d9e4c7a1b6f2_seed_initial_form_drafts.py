@@ -128,7 +128,7 @@ def upgrade() -> None:
             SELECT 1 FROM specimen_form_templates WHERE code = :code AND version = 1
         )
         """
-    )
+    ).bindparams(sa.bindparam("id", type_=sa.Uuid(as_uuid=False)))
     for template in TEMPLATES:
         bind.execute(
             insert,
