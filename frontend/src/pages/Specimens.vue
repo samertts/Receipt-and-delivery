@@ -95,7 +95,47 @@ async function nextSamplesPage(){if(samplePage.value<samplePages.value){samplePa
 async function loadShipments(){const r=await blsApi.shipments({page:1,limit:50});shipments.value=r.data?.items||[]}
 async function loadRoutes(){const r=await blsApi.routes();routes.value=r.data||[]}
 async function refresh(){try{await Promise.all([catalogs(),loadSamples(),loadShipments(),loadRoutes()]);pending.value=await getPendingSpecimenCount()}catch(e){error.value=e.apiMessage||'تعذر تحميل البيانات أو لا توجد صلاحية للمؤسسة'}}
-async function createSample(){saving.value=true;error.value='';notice.value='';try{if(!pendingRegistration.value){pendingRegistration.value={...sample,collected_at:new Date(sample.collected_at).toISOString(),origin_device_id:await getBlsDeviceId(),idempotency_key:createIdempotencyKey(),metadata:{}}}const p=pendingRegistration.value;await enqueueSpecimen(p,auth.user?.id);if(!online.value){pendingRegistration.value=null;sample.patient_ref='';sample.order_ref='';notice.value='حُفظت العينة محلياً بصورة مشفرة؛ ستتم مزامنتها عند عودة الاتصال بالحساب نفسه.'}else{try{const r=await blsApi.createSpecimen(p);try{await acknowledgeSpecimen(p.idempotency_key)}catch{notice.value='سُجلت العينة في الخادم؛ بقي تأكيد الحفظ المحلي وسيُعالج بأمان عند المزامنة.'}notice.value=notice.value||('تم تسجيل '+r.data.specimen_no);pendingRegistration.value=null;sample.patient_ref='';sample.order_ref='';samplePage.value=1;await loadSamples()}catch(e){if([400,422].includes(e.response?.status)){await acknowledgeSpecimen(p.idempotency_key);pendingRegistration.value=null;throw e}pendingRegistration.value=null;sample.patient_ref='';sample.order_ref='';notice.value='حُفظت العملية محلياً بصورة مشفرة؛ ستُعاد بنفس مفتاح منع التكرار بعد استقرار الاتصال.'}}pending.value=await getPendingSpecimenCount()}catch(e){error.value=e.apiMessage||e.message||'تعذر التسجيل'}finally{saving.value=false}}
+async function createSample(){
+ saving.value=true;error.value='';notice.value='';
+ try{
+  if(!pendingRegistration.value){
+   pendingRegistration.value={...sample,collected_at:new Date(sample.collected_at).toISOString(),origin_device_id:await getBlsDeviceId(),idempotency_key:createIdempotencyKey(),metadata:{}}
+  }
+  const p=pendingRegistration.value;
+  await enqueueSpecimen(p,auth.user?.id);
+  if(!online.value){
+   pendingRegistration.value=null;sample.patient_ref='';sample.order_ref='';
+   notice.value='حُفظت العينة محلياً بصورة مشفرة؛ ستتم مزامنتها عند عودة الاتصال بالحساب نفسه.';
+  }else{
+   let created;
+   try{
+    created=await blsApi.createSpecimen(p);
+   }catch(e){
+    if([400,422].includes(e.response?.status)){
+     await acknowledgeSpecimen(p.idempotency_key);
+     pendingRegistration.value=null;
+     throw e;
+    }
+    pendingRegistration.value=null;sample.patient_ref='';sample.order_ref='';
+    if(e.response?.status===409){
+     error.value=e.apiMessage||'يوجد تعارض في مفتاح العملية؛ احتفظنا بالطلب محلياً ولم نحذفه.';
+    }else{
+     notice.value='حُفظت العملية محلياً بصورة مشفرة؛ ستُعاد بنفس مفتاح منع التكرار بعد استقرار الاتصال.';
+    }
+   }
+   if(created){
+    let acknowledged=true;
+    try{await acknowledgeSpecimen(p.idempotency_key)}catch{acknowledged=false}
+    pendingRegistration.value=null;sample.patient_ref='';sample.order_ref='';samplePage.value=1;
+    notice.value=acknowledged?'تم تسجيل '+created.data.specimen_no:'سُجلت العينة في الخادم؛ بقيت نسخة المزامنة المحلية وسيُعالج تكرارها بأمان.';
+    try{await loadSamples()}catch(e){error.value=e.apiMessage||'تم التسجيل، لكن تعذر تحديث قائمة العينات.'}
+   }
+  }
+  pending.value=await getPendingSpecimenCount();
+ }catch(e){
+  error.value=e.apiMessage||e.message||'تعذر التسجيل';
+ }finally{saving.value=false}
+}
 async function sync(){syncing.value=true;error.value='';try{const r=await flushSpecimenQueue(p=>blsApi.createSpecimen(p),auth.user?.id);pending.value=await getPendingSpecimenCount();await loadSamples();samplePage.value=1;notice.value=`تمت مزامنة ${r.sent}؛ العمليات المتبقية ${r.failed}`}catch(e){error.value=e.apiMessage||'فشلت المزامنة'}finally{syncing.value=false}}
 async function addBarcode(){try{const r=await blsApi.specimenByBarcode(barcode.value);if(selected.value.some(x=>x.id===r.data.id))throw Error('العينة مضافة مسبقاً');selected.value.push(r.data);barcode.value=''}catch(e){error.value=e.apiMessage||e.message||'الرمز غير موجود'}}
 async function createRoute(){saving.value=true;error.value='';try{await blsApi.createRoute({...route,specimen_type_id:route.specimen_type_id||null});notice.value='تم اعتماد مسار الإرسال';Object.assign(route,{sender_organization_id:'',receiver_organization_id:'',specimen_type_id:'',program_code:''});await loadRoutes()}catch(e){error.value=e.apiMessage||'تعذر اعتماد المسار'}finally{saving.value=false}}
