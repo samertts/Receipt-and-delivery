@@ -6,9 +6,9 @@ const AR = {
   english: 'English',
   switchToEnglish: 'English',
   switchToArabic: 'العربية',
-  appName: 'الاستلام المختبري',
-  appSubtitle: 'نظام الاستلام والتسليم المختبري',
-  appFullName: 'نظام إدارة الاستلام المختبري',
+  appName: 'BLS-Track',
+  appSubtitle: 'تتبع العينات المختبرية وسلسلة الحيازة',
+  appFullName: 'نظام بابل لتتبع العينات المختبرية',
   nav: { operations: 'العمليات', admin: 'الإدارة', reports: 'التقارير', system: 'النظام', dashboard: 'لوحة التحكم', transactions: 'المعاملات', newTransaction: 'معاملة جديدة', organizations: 'المؤسسات', auditLogs: 'سجل التدقيق', reportsTitle: 'التقارير', settings: 'الإعدادات', devices: 'الأجهزة' },
   actions: { save: 'حفظ', cancel: 'إلغاء', delete: 'حذف', edit: 'تعديل', create: 'إنشاء', search: 'بحث', clear: 'مسح', close: 'إغلاق', confirm: 'تأكيد', retry: 'إعادة المحاولة', back: 'العودة', viewAll: 'عرض الكل', logout: 'تسجيل خروج', loading: 'جاري التحميل...', noData: 'لا توجد بيانات', noResults: 'لا توجد نتائج تطابق معايير البحث', expand: 'توسيع القائمة', collapse: 'طي القائمة', confirmMessage: 'هل أنت متأكد؟' },
   status: { draft: 'مسودة', approved: 'معتمد', rejected: 'مرفوض', archived: 'مؤرشف', cancelled: 'ملغي', active: 'نشط', inactive: 'غير نشط' },
@@ -30,7 +30,7 @@ const AR = {
 
 const EN = {
   language: 'Language', arabic: 'العربية', english: 'English', switchToEnglish: 'English', switchToArabic: 'العربية',
-  appName: 'Lab Receiving', appSubtitle: 'Laboratory Receiving and Delivery System', appFullName: 'Laboratory Receiving Management System',
+  appName: 'BLS-Track', appSubtitle: 'Laboratory Specimen Tracking and Chain of Custody', appFullName: 'Babylon Laboratory Specimen Tracking System',
   nav: { operations: 'Operations', admin: 'Administration', reports: 'Reports', system: 'System', dashboard: 'Dashboard', transactions: 'Transactions', newTransaction: 'New Transaction', organizations: 'Organizations', auditLogs: 'Audit Log', reportsTitle: 'Reports', settings: 'Settings', devices: 'Devices' },
   actions: { save: 'Save', cancel: 'Cancel', delete: 'Delete', edit: 'Edit', create: 'Create', search: 'Search', clear: 'Clear', close: 'Close', confirm: 'Confirm', retry: 'Retry', back: 'Back', viewAll: 'View all', logout: 'Log out', loading: 'Loading...', noData: 'No data available', noResults: 'No results match your criteria', expand: 'Expand sidebar', collapse: 'Collapse sidebar', confirmMessage: 'Are you sure?' },
   status: { draft: 'Draft', approved: 'Approved', rejected: 'Rejected', archived: 'Archived', cancelled: 'Cancelled', active: 'Active', inactive: 'Inactive' },

@@ -47,7 +47,7 @@ def _read_app_version() -> str:
 
 
 class Settings(BaseSettings):
-    app_name: str = "نظام إدارة المعاملات المختبرية"
+    app_name: str = "BLS-Track — نظام بابل لتتبع العينات المختبرية"
     app_version: str = _read_app_version()
     debug: bool = False
     environment: str = "development"
