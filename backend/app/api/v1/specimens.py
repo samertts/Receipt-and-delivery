@@ -115,16 +115,20 @@ def _specimen_scope_clause(db: Session, organization_ids: set[str]):
     """A facility retains visibility of specimens it handled in the custody chain."""
     if not organization_ids:
         return or_(Specimen.origin_organization_id.is_(None))
-    historical_specimen_ids = (
-        db.query(CustodyEvent.sample_id)
-        .outerjoin(
+    historical_event_ids = db.query(CustodyEvent.sample_id).filter(
+        or_(
+            CustodyEvent.from_organization_id.in_(organization_ids),
+            CustodyEvent.to_organization_id.in_(organization_ids),
+        )
+    )
+    shipment_specimen_ids = (
+        db.query(ShipmentItem.specimen_id)
+        .join(
             SpecimenShipment,
-            CustodyEvent.shipment_id == SpecimenShipment.id,
+            ShipmentItem.shipment_id == SpecimenShipment.id,
         )
         .filter(
             or_(
-                CustodyEvent.from_organization_id.in_(organization_ids),
-                CustodyEvent.to_organization_id.in_(organization_ids),
                 SpecimenShipment.sender_organization_id.in_(organization_ids),
                 SpecimenShipment.receiver_organization_id.in_(organization_ids),
             )
@@ -133,9 +137,9 @@ def _specimen_scope_clause(db: Session, organization_ids: set[str]):
     return or_(
         Specimen.origin_organization_id.in_(organization_ids),
         Specimen.current_organization_id.in_(organization_ids),
-        Specimen.id.in_(historical_specimen_ids),
+        Specimen.id.in_(historical_event_ids),
+        Specimen.id.in_(shipment_specimen_ids),
     )
-
 
 def _validate_metadata(metadata: dict[str, Any]) -> str:
     encoded = json.dumps(metadata, ensure_ascii=False, separators=(",", ":"))
