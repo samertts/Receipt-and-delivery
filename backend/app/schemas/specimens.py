@@ -2,7 +2,7 @@ from datetime import datetime
 import re
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 class SpecimenTypeCreate(BaseModel):
@@ -15,7 +15,7 @@ class SpecimenTypeCreate(BaseModel):
     transport_temp_max_c: float | None = None
     max_transport_minutes: int | None = Field(default=None, ge=1, le=100000)
     requires_temperature_record: bool = False
-    handling_instructions: str = Field(default="", max_length=4000)
+    handling_instructions: str = Field(min_length=5, max_length=4000)
     acceptance_rules: dict[str, Any] = Field(default_factory=dict)
 
     @field_validator("transport_temp_max_c")
@@ -25,6 +25,18 @@ class SpecimenTypeCreate(BaseModel):
         if value is not None and minimum is not None and value < minimum:
             raise ValueError("الحد الأعلى للحرارة أقل من الحد الأدنى")
         return value
+
+    @model_validator(mode="after")
+    def validate_handling_policy(self):
+        if not self.acceptance_rules:
+            raise ValueError("يجب إدخال قواعد قبول معتمدة لنوع العينة")
+        if (self.transport_temp_min_c is None) != (self.transport_temp_max_c is None):
+            raise ValueError("يجب إدخال الحدين الأدنى والأعلى للحرارة معاً")
+        if self.requires_temperature_record and (
+            self.transport_temp_min_c is None or self.transport_temp_max_c is None
+        ):
+            raise ValueError("توثيق الحرارة يتطلب حدوداً دنيا وعليا معتمدة")
+        return self
 
 
 class SpecimenCreate(BaseModel):
