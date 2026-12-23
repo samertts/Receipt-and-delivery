@@ -44,7 +44,7 @@ ALLOWED_TRANSITIONS: dict[SpecimenStatus, frozenset[SpecimenStatus]] = {
         {SpecimenStatus.ACCEPTED, SpecimenStatus.REJECTED}
     ),
     SpecimenStatus.REJECTED: frozenset(),
-    SpecimenStatus.MISSING: frozenset(),
+    SpecimenStatus.MISSING: frozenset({SpecimenStatus.RECEIVED}),
     SpecimenStatus.PROCESSING: frozenset(
         {SpecimenStatus.COMPLETED, SpecimenStatus.REJECTED}
     ),
@@ -107,6 +107,11 @@ def validate_form_definition(schema: dict[str, Any]) -> None:
         field_type = field.get("type")
         if not key or len(key) > 64 or key in seen or not label:
             raise ValueError("مفتاح الحقل أو اسمه مفقود أو مكرر")
+        normalized_key = key.casefold().replace("-", "_")
+        forbidden = ("patient_name", "full_name", "mother_name", "father_name",
+                     "national_id", "identity_number", "phone", "email", "address")
+        if any(part in normalized_key for part in forbidden):
+            raise ValueError("لا يسمح بحقول هوية مباشرة؛ استخدم معرفاً مرجعياً")
         if field_type not in allowed_types:
             raise ValueError("نوع الحقل غير مدعوم")
         seen.add(key)

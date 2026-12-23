@@ -48,6 +48,23 @@ def _get_process_memory_mb() -> float:
         except (AttributeError, OSError, TypeError):
             pass
 
+    # Prefer current resident-set size. Unix ru_maxrss is a lifetime
+    # high-water mark and is not current memory consumption.
+    try:
+        import psutil
+
+        return psutil.Process().memory_info().rss / (1024 * 1024)
+    except (ImportError, AttributeError, OSError):
+        pass
+
+    if sys.platform.startswith("linux"):
+        try:
+            with open("/proc/self/statm", encoding="ascii") as statm:
+                resident_pages = int(statm.read().split()[1])
+            return resident_pages * os.sysconf("SC_PAGE_SIZE") / (1024 * 1024)
+        except (OSError, ValueError, IndexError):
+            pass
+
     try:
         import resource
 
@@ -55,12 +72,7 @@ def _get_process_memory_mb() -> float:
         divisor = 1024 * 1024 if sys.platform == "darwin" else 1024
         return usage.ru_maxrss / divisor
     except (ImportError, AttributeError, OSError):
-        try:
-            import psutil
-
-            return psutil.Process().memory_info().rss / (1024 * 1024)
-        except (ImportError, AttributeError, OSError):
-            return 0.0
+        return 0.0
 
 
 class PerformanceMonitor:
