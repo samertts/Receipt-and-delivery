@@ -67,10 +67,10 @@ def log_audit(
             f"Audit: {action_type} by user {user_id}",
             extra={"user_id": user_id, "ip_address": ip_address, "action": action_type},
         )
-    except Exception as e:
-        logger.error(f"Failed to log audit: {e}")
-        if close_db:
-            db.rollback()
+    except Exception:
+        logger.exception("Failed to persist audit record; rolling back the associated operation")
+        db.rollback()
+        raise
     finally:
         if close_db:
             db.close()
