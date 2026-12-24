@@ -163,3 +163,10 @@ This implementation slice does not yet provide a full dated appointment/transfer
 ### Migration safety decision
 
 The staff lifecycle migration is forward-only. Administrative employee profile and responsibility data must not be removed by a routine downgrade after they have been entered. Corrections and future schema changes must be delivered as new forward migrations. CI explicitly verifies this behavior.
+
+
+### Official administrative order linkage
+
+Changes to an employee's organization, job title, grade/step or employment status now require the administrative order number, order date and issuing authority. The effective date and a document/reference note are optional. These values are stored alongside the before/after values in the existing hash-chained audit details; the same requirement applies when assigning, replacing or clearing an organization's responsible person. The browser UI presents a dedicated confirmation form rather than silently applying inline HR changes.
+
+The order metadata is a reference to the official document, not a substitute for retaining the signed order in the institution's records. The current implementation does not upload or archive scanned orders.
