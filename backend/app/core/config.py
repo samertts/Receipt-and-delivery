@@ -82,6 +82,12 @@ class Settings(BaseSettings):
     storage_root: str = "storage"
     log_level: str = "INFO"
 
+    # Production uploads fail closed unless a private ClamAV daemon is reachable.
+    av_scan_required: bool = False
+    clamd_host: str = ""
+    clamd_port: int = 3310
+    clamd_timeout_seconds: float = 20.0
+
     allowed_origins: str = "http://localhost:5173,http://localhost:8000"
     cors_allow_credentials: bool = True
 
@@ -143,6 +149,14 @@ class Settings(BaseSettings):
             raise ValueError(
                 "Production REDIS_URL must use an authenticated redis:// or rediss:// connection"
             )
+        if not self.av_scan_required:
+            raise ValueError("Production AV_SCAN_REQUIRED must be enabled")
+        if not self.clamd_host.strip():
+            raise ValueError("Production CLAMD_HOST must point to a private ClamAV scanner")
+        if not 1 <= self.clamd_port <= 65535:
+            raise ValueError("CLAMD_PORT must be between 1 and 65535")
+        if not 1 <= self.clamd_timeout_seconds <= 120:
+            raise ValueError("CLAMD_TIMEOUT_SECONDS must be between 1 and 120")
 
 
 settings = Settings()
