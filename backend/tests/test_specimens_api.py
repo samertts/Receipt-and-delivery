@@ -1145,7 +1145,7 @@ def test_bls_report_summary_is_aggregated_and_contains_no_patient_reference(
     ).astimezone(timezone.utc)
     previous_day_payload = {
         **payload,
-        "patient_ref": "LOCAL-REF-REPORT-PREV",
+        "patient_ref": "LOCAL-REF-REPORT-PREV-02",
         "order_ref": "ORDER-REPORT-PREV",
         "program_code": "PHC",
         "collected_at": (local_start_utc - timedelta(seconds=10)).isoformat(),
