@@ -18,7 +18,7 @@ from app.models.transaction import Transaction
 from app.models.transaction_item import TransactionItem
 from app.models.user import User
 from app.repositories import TransactionRepository
-from app.services.organization_access import organization_scope
+from app.services.organization_access import data_access_scope
 
 
 class TransactionService:
@@ -36,7 +36,7 @@ class TransactionService:
         search: str = "",
         current_user: User | None = None,
     ) -> tuple[list[Transaction], int]:
-        allowed = organization_scope(self.db, current_user) if current_user is not None else None
+        allowed = data_access_scope(self.db, current_user) if current_user is not None else None
         return self.repo.list_with_filters(
             page=page, limit=limit, status=status, search=search,
             institution_ids=allowed,
@@ -47,7 +47,7 @@ class TransactionService:
     ) -> None:
         if current_user is None:
             return
-        allowed = organization_scope(self.db, current_user)
+        allowed = data_access_scope(self.db, current_user)
         if allowed is not None and not (
             str(txn.sender_organization_id) in allowed
             or str(txn.receiver_organization_id) in allowed
@@ -60,7 +60,7 @@ class TransactionService:
     ) -> None:
         if current_user is None:
             return
-        allowed = organization_scope(self.db, current_user)
+        allowed = data_access_scope(self.db, current_user)
         if allowed is not None and not (
             str(sender_id) in allowed or str(receiver_id) in allowed
         ):
