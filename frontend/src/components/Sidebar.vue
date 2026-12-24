@@ -103,6 +103,7 @@ const navGroups = computed(() => [
   {
     title: L.nav.operations,
     items: [
+      { path: '/dashboard', label: 'لوحة القيادة', icon: ICONS.reports, permission: 'view_dashboard' },
       { path: '/specimens', label: 'العينات والشحنات', icon: ICONS.transactions, permission: 'view_specimens' },
     ],
   },
