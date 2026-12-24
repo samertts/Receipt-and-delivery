@@ -103,6 +103,11 @@ class OrganizationService:
                             facility_level: str | None = None, status: str | None = None,
                             logo_path: str | None = None,
                             responsible_user_id: str | None = None,
+                            administrative_order_number: str | None = None,
+                            administrative_order_date: Any = None,
+                            administrative_issuing_authority: str | None = None,
+                            administrative_effective_date: Any = None,
+                            administrative_notes: str | None = None,
                             request: Any = None, current_user: User | None = None) -> Organization:
         org = self.repo.get(org_id)
         if not org:
@@ -121,12 +126,25 @@ class OrganizationService:
                 if not responsible:
                     raise ValidationError("المسؤول المحدد يجب أن يكون موظفاً فعالاً تابعاً للمؤسسة نفسها")
             if org.responsible_user_id != new_responsible_id:
+                if not (
+                    administrative_order_number
+                    and administrative_order_date
+                    and administrative_issuing_authority
+                ):
+                    raise ValidationError("تغيير مسؤول المؤسسة يتطلب رقم الأمر الإداري وتاريخه والجهة المصدرة")
                 old_responsible = self.db.get(User, org.responsible_user_id) if org.responsible_user_id else None
                 changes["responsible_user_id"] = {
                     "old": org.responsible_user_id or "",
                     "old_name": old_responsible.full_name if old_responsible else "",
                     "new": new_responsible_id or "",
                     "new_name": responsible.full_name if new_responsible_id else "",
+                    "administrative_order": {
+                        "number": administrative_order_number.strip(),
+                        "date": administrative_order_date.isoformat(),
+                        "issuing_authority": administrative_issuing_authority.strip(),
+                        "effective_date": administrative_effective_date.isoformat() if administrative_effective_date else "",
+                        "notes": (administrative_notes or "").strip(),
+                    },
                 }
             updates["responsible_user_id"] = new_responsible_id
         for key, value in (("name", name), ("address", address), ("phone", phone),
