@@ -9,10 +9,16 @@ from app.models.user import User
 from app.models.audit_log import AuditLog
 
 
-def test_shipment_receipt_pdf_download_is_scoped_and_uses_a5(client, admin_token, db):
-    admin = db.query(User).filter(User.username == "admin").first()
-    sender = Organization(name="دائرة صحة بابل", code="PDF-SENDER", status="active")
-    receiver = Organization(name="مختبر الصحة العامة", code="PDF-RECEIVER", status="active")
+def test_shipment_receipt_pdf_download_is_scoped_and_uses_a5(client, supervisor_token, db):
+    supervisor = db.query(User).filter(User.username == "bls_supervisor").one()
+    sender = Organization(
+        name="دائرة صحة بابل", code="PDF-SENDER", status="active",
+        parent_organization_id=supervisor.organization_id,
+    )
+    receiver = Organization(
+        name="مختبر الصحة العامة", code="PDF-RECEIVER", status="active",
+        parent_organization_id=supervisor.organization_id,
+    )
     db.add_all([sender, receiver])
     db.flush()
 
@@ -25,7 +31,7 @@ def test_shipment_receipt_pdf_download_is_scoped_and_uses_a5(client, admin_token
         courier_name="سائق الاختبار",
         seal_code="SEAL-001",
         dispatched_at=datetime(2026, 12, 24, 8, 0, tzinfo=timezone.utc),
-        dispatched_by=str(admin.id),
+        dispatched_by=str(supervisor.id),
         idempotency_key="receipt-pdf-test-key-0001",
         notes="اختبار وصل دون بيانات مرضى",
     )
@@ -34,7 +40,7 @@ def test_shipment_receipt_pdf_download_is_scoped_and_uses_a5(client, admin_token
 
     response = client.get(
         f"/api/bls/shipments/{shipment.id}/receipt.pdf?paper_size=a5",
-        headers={"Authorization": f"Bearer {admin_token}"},
+        headers={"Authorization": f"Bearer {supervisor_token}"},
     )
     assert response.status_code == 200
     assert response.headers["content-type"] == "application/pdf"
@@ -43,7 +49,7 @@ def test_shipment_receipt_pdf_download_is_scoped_and_uses_a5(client, admin_token
     audit = (
         db.query(AuditLog)
         .filter(
-            AuditLog.user_id == str(admin.id),
+            AuditLog.user_id == str(supervisor.id),
             AuditLog.action_type == "shipment_receipt_downloaded",
         )
         .order_by(AuditLog.created_at.desc(), AuditLog.id.desc())
@@ -63,15 +69,15 @@ def test_shipment_receipt_pdf_download_is_scoped_and_uses_a5(client, admin_token
     assert "BLS-PDF-0001" in extracted or "0001" in extracted
 
 
-def test_shipment_receipt_pdf_rejects_unsupported_paper_size(client, admin_token):
+def test_shipment_receipt_pdf_rejects_unsupported_paper_size(client, supervisor_token):
     response = client.get(
         "/api/bls/shipments/not-used/receipt.pdf?paper_size=a4",
-        headers={"Authorization": f"Bearer {admin_token}"},
+        headers={"Authorization": f"Bearer {supervisor_token}"},
     )
     assert response.status_code == 422
 
 
-def test_partial_shipment_receipt_shows_actual_item_receiver_and_temperature(client, admin_token, db):
+def test_partial_shipment_receipt_shows_actual_item_receiver_and_temperature(client, supervisor_token, db):
     receiver_user = User(
         username="partial-receiver",
         full_name="Public Lab Receiver",
@@ -79,8 +85,15 @@ def test_partial_shipment_receipt_shows_actual_item_receiver_and_temperature(cli
         role="user",
         status="active",
     )
-    sender = Organization(name="Sender Lab", code="PDF-PARTIAL-SENDER", status="active")
-    receiver = Organization(name="Receiver Lab", code="PDF-PARTIAL-RECEIVER", status="active")
+    supervisor = db.query(User).filter(User.username == "bls_supervisor").one()
+    sender = Organization(
+        name="Sender Lab", code="PDF-PARTIAL-SENDER", status="active",
+        parent_organization_id=supervisor.organization_id,
+    )
+    receiver = Organization(
+        name="Receiver Lab", code="PDF-PARTIAL-RECEIVER", status="active",
+        parent_organization_id=supervisor.organization_id,
+    )
     db.add_all([receiver_user, sender, receiver])
     db.flush()
 
@@ -125,7 +138,7 @@ def test_partial_shipment_receipt_shows_actual_item_receiver_and_temperature(cli
 
     response = client.get(
         f"/api/bls/shipments/{shipment.id}/receipt.pdf?paper_size=a5",
-        headers={"Authorization": f"Bearer {admin_token}"},
+        headers={"Authorization": f"Bearer {supervisor_token}"},
     )
     assert response.status_code == 200
     extracted = " ".join(" ".join(page.extract_text() or "" for page in PdfReader(BytesIO(response.content)).pages).split())
