@@ -66,14 +66,15 @@
 <script setup>
 import {onMounted,ref} from 'vue'
 import {useAuthStore} from '../stores/auth'
+import {useRouter} from 'vue-router'
 import {authApi} from '../api'
 import {useLocale} from '../composables/useLocale'
-const auth=useAuthStore()
+const auth=useAuthStore(),router=useRouter()
 const {locale,direction}=useLocale()
 const current=ref(''),next=ref(''),confirm=ref(''),saving=ref(false),error=ref(''),notice=ref('')
 const mfaEnabled=ref(false),mfaLoading=ref(false),mfaError=ref(''),enrollment=ref(null),mfaCode=ref(''),recoveryCodes=ref([])
 function roleLabel(r){return ({admin:locale.value==='ar'?'مدير النظام':'Administrator',supervisor:locale.value==='ar'?'مشرف':'Supervisor',user:locale.value==='ar'?'موظف تشغيل':'Operator',auditor:locale.value==='ar'?'مدقق':'Auditor'})[r]||'—'}
-async function change(){error.value='';notice.value='';if(next.value!==confirm.value){error.value=locale.value==='ar'?'كلمتا المرور الجديدتان غير متطابقتين.':'New passwords do not match.';return}if(current.value===next.value){error.value=locale.value==='ar'?'يجب اختيار كلمة مرور مختلفة عن الحالية.':'Choose a password different from the current one.';return}saving.value=true;try{await auth.changePassword(current.value,next.value);current.value='';next.value='';confirm.value='';notice.value=locale.value==='ar'?'تم تغيير كلمة المرور بنجاح.':'Password changed successfully.'}catch(e){error.value=e.apiMessage|| (locale.value==='ar'?'تعذر تغيير كلمة المرور.':'Could not change password.')}finally{saving.value=false}}
+async function change(){error.value='';notice.value='';if(next.value!==confirm.value){error.value=locale.value==='ar'?'كلمتا المرور الجديدتان غير متطابقتين.':'New passwords do not match.';return}if(current.value===next.value){error.value=locale.value==='ar'?'يجب اختيار كلمة مرور مختلفة عن الحالية.':'Choose a password different from the current one.';return}saving.value=true;try{await auth.changePassword(current.value,next.value);current.value='';next.value='';confirm.value='';notice.value=locale.value==='ar'?'تم تغيير كلمة المرور. سجّل الدخول مجدداً.':'Password changed. Please sign in again.';await router.replace('/')}catch(e){error.value=e.apiMessage|| (locale.value==='ar'?'تعذر تغيير كلمة المرور.':'Could not change password.')}finally{saving.value=false}}
 async function loadMfaStatus(){try{const response=await authApi.mfaStatus();mfaEnabled.value=!!response.data?.enabled}catch(e){mfaError.value=e.apiMessage||'Unable to load MFA status'}}
 async function startEnrollment(){mfaLoading.value=true;mfaError.value='';try{const response=await authApi.mfaEnrollStart();enrollment.value=response.data;mfaCode.value=''}catch(e){mfaError.value=e.apiMessage||'Could not start MFA enrollment'}finally{mfaLoading.value=false}}
 async function verifyEnrollment(){mfaLoading.value=true;mfaError.value='';try{const response=await authApi.mfaEnrollVerify({code:mfaCode.value});mfaEnabled.value=true;recoveryCodes.value=response.data?.recovery_codes||[];enrollment.value=null;mfaCode.value='';await auth.loadProfile(true)}catch(e){mfaError.value=e.apiMessage||'MFA verification failed'}finally{mfaLoading.value=false}}
