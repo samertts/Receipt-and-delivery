@@ -7,6 +7,7 @@ export default defineConfig({
     registerType: 'autoUpdate',
     workbox: {
       globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
+      globIgnores: ['**/ocr/**'], // OCR engine/core are lazy runtime-cached, not eagerly precached.
       navigateFallbackDenylist: [new RegExp('^/api/')],
       runtimeCaching: [
         {
