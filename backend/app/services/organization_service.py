@@ -100,6 +100,7 @@ class OrganizationService:
                             org_type: str | None = None, governorate: str | None = None,
                             parent_organization_id: str | None = None,
                             facility_level: str | None = None, status: str | None = None,
+                            logo_path: str | None = None,
                             request: Any = None, current_user: User | None = None) -> Organization:
         org = self.repo.get(org_id)
         if not org:
@@ -109,7 +110,8 @@ class OrganizationService:
         updates: dict[str, Any] = {}
         for key, value in (("name", name), ("address", address), ("phone", phone),
                            ("email", email), ("org_type", org_type),
-                           ("governorate", governorate), ("facility_level", facility_level)):
+                           ("governorate", governorate), ("facility_level", facility_level),
+                           ("logo_path", logo_path)):
             if value is not None:
                 updates[key] = value
         if code is not None:
