@@ -7,6 +7,11 @@ from typing import Any
 from uuid import uuid4
 
 from fastapi import WebSocket
+from sqlalchemy import and_, or_
+from sqlalchemy.orm import Session
+
+from app.models.user import User
+from app.services.organization_access import organization_ancestors
 
 
 class NotificationManager:
@@ -111,3 +116,43 @@ def build_transaction_notification(
         "actor_username": actor_username,
         "created_at": datetime.now(timezone.utc).isoformat(),
     }
+
+
+
+def transaction_notification_recipients(
+    db: Session, transaction: Any
+) -> set[str]:
+    """Return active users whose facility scope intersects this transaction.
+
+    Administrators are global recipients. Facility users receive notifications
+    for their assigned facility. Supervisors and auditors also receive events
+    for descendant facilities within their organization subtree.
+    """
+    endpoint_ids = {
+        str(transaction.sender_organization_id),
+        str(transaction.receiver_organization_id),
+    }
+    endpoint_ids.discard("")
+    if not endpoint_ids:
+        return set()
+
+    ancestor_ids = set(endpoint_ids)
+    for organization_id in endpoint_ids:
+        ancestor_ids.update(organization_ancestors(db, organization_id))
+
+    rows = (
+        db.query(User.id)
+        .filter(
+            User.status == "active",
+            or_(
+                User.role == "admin",
+                User.organization_id.in_(endpoint_ids),
+                and_(
+                    User.role.in_(("supervisor", "auditor")),
+                    User.organization_id.in_(ancestor_ids),
+                ),
+            ),
+        )
+        .all()
+    )
+    return {str(row[0]) for row in rows}
