@@ -73,7 +73,10 @@ def require_permission(permission: str):
     ) -> User:
         if current_user.must_change_password:
             raise ForbiddenError("يجب تغيير كلمة المرور المؤقتة قبل استخدام وظائف النظام")
-        if current_user.role in {"admin", "supervisor"}:
+        if (
+            current_user.role in {"admin", "supervisor"}
+            and settings.environment.lower() in {"prod", "production", "staging"}
+        ):
             mfa_enabled = (
                 db.query(UserMFA)
                 .filter(
