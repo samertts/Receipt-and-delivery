@@ -222,15 +222,14 @@ class MFAAdminRecoveryService:
             .all()
         )
         now = _utcnow()
+        if any(_aware(item.expires_at) > now for item in pending_rows):
+            raise ConflictError("يوجد طلب استرداد فعال لهذا الحساب بالفعل")
         expired_request_ids: list[str] = []
         for old_request in pending_rows:
-            if _aware(old_request.expires_at) <= now:
-                old_request.status = "expired"
-                old_request.notification_status = "not_required"
-                old_request.decided_at = now
-                expired_request_ids.append(str(old_request.id))
-            else:
-                raise ConflictError("يوجد طلب استرداد فعال لهذا الحساب بالفعل")
+            old_request.status = "expired"
+            old_request.notification_status = "not_required"
+            old_request.decided_at = now
+            expired_request_ids.append(str(old_request.id))
 
         self._reauthenticate_admin(
             requester,
