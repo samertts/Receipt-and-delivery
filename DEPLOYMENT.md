@@ -242,7 +242,13 @@ source venv/bin/activate
 DATABASE_URL='postgresql+psycopg://bls_migrator:<migrator-secret>@localhost:5432/lab_txn' alembic -c alembic.ini upgrade head
 ```
 
-### 3.5 Create Storage Directory
+### 3.5 Archive Scanning and Encryption (Bare Metal)
+
+Before enabling administrative-order uploads, provide a private ClamAV 1.5.5-or-newer daemon reachable only over localhost or a trusted internal interface. Configure the backend with CLAMAV_HOST, CLAMAV_PORT, MALWARE_SCAN_REQUIRED=true, MALWARE_SCAN_TIMEOUT_SECONDS=10 and MALWARE_SCAN_MAX_SIGNATURE_AGE_HOURS=72. Keep the signature database fresh; stale signatures block uploads.
+
+Configure ADMIN_ORDER_ENCRYPTION_KEYS as a JSON keyring containing base64-encoded 32-byte keys and ADMIN_ORDER_ENCRYPTION_ACTIVE_KEY_ID as the active key ID. Inject these values from Vault or an approved secret manager into the backend service environment; do not put key material in Git or the database. Production startup rejects missing scanner or encryption configuration. See [ClamAV operations](docs/CLAMAV_OPERATIONS.md) and [archive encryption](docs/ADMIN_ORDER_ENCRYPTION.md).
+
+### 3.6 Create Storage Directory
 
 ```bash
 mkdir -p /opt/lab-receipt-system/backend/storage
