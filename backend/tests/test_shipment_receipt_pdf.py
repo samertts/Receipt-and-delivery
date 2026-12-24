@@ -4,7 +4,7 @@ from io import BytesIO
 from pypdf import PdfReader
 
 from app.models.organization import Organization
-from app.models.specimen import SpecimenShipment
+from app.models.specimen import ShipmentItem, Specimen, SpecimenShipment, SpecimenType
 from app.models.user import User
 
 
@@ -55,3 +55,66 @@ def test_shipment_receipt_pdf_rejects_unsupported_paper_size(client, admin_token
         headers={"Authorization": f"Bearer {admin_token}"},
     )
     assert response.status_code == 422
+
+
+def test_partial_shipment_receipt_shows_actual_item_receiver_and_temperature(client, admin_token, db):
+    receiver_user = User(
+        username="partial-receiver",
+        full_name="Public Lab Receiver",
+        password_hash="not-used-in-this-test",
+        role="user",
+        status="active",
+    )
+    sender = Organization(name="Sender Lab", code="PDF-PARTIAL-SENDER", status="active")
+    receiver = Organization(name="Receiver Lab", code="PDF-PARTIAL-RECEIVER", status="active")
+    db.add_all([receiver_user, sender, receiver])
+    db.flush()
+
+    specimen_type = SpecimenType(code="PDF-BLOOD", name="Blood sample", category="blood")
+    db.add(specimen_type)
+    db.flush()
+    specimen = Specimen(
+        specimen_no="SP-PARTIAL-RECEIVED-01",
+        barcode_token="PDF-PARTIAL-BARCODE-01",
+        registration_idempotency_key="pdf-partial-specimen-key-01",
+        specimen_type_id=str(specimen_type.id),
+        origin_organization_id=str(sender.id),
+        current_organization_id=str(receiver.id),
+        patient_ref="LOCAL-REF-01",
+        collected_at=datetime(2026, 12, 24, 7, 0, tzinfo=timezone.utc),
+        status="received",
+    )
+    db.add(specimen)
+    db.flush()
+    shipment = SpecimenShipment(
+        shipment_no="BLS-PDF-PARTIAL-0001",
+        sender_organization_id=str(sender.id),
+        receiver_organization_id=str(receiver.id),
+        status="partially_received",
+        dispatched_at=datetime(2026, 12, 24, 8, 0, tzinfo=timezone.utc),
+        dispatched_by="",
+        received_by="",
+        idempotency_key="receipt-pdf-partial-key-0001",
+    )
+    db.add(shipment)
+    db.flush()
+    db.add(ShipmentItem(
+        shipment_id=str(shipment.id),
+        specimen_id=str(specimen.id),
+        receipt_status="received",
+        receipt_temperature_c=4.2,
+        condition_note="Condition documented",
+        received_at=datetime(2026, 12, 24, 9, 0, tzinfo=timezone.utc),
+        received_by=str(receiver_user.id),
+    ))
+    db.commit()
+
+    response = client.get(
+        f"/api/bls/shipments/{shipment.id}/receipt.pdf?paper_size=a5",
+        headers={"Authorization": f"Bearer {admin_token}"},
+    )
+    assert response.status_code == 200
+    extracted = " ".join(" ".join(page.extract_text() or "" for page in PdfReader(BytesIO(response.content)).pages).split())
+    assert "Public Lab Receiver" in extracted
+    assert "SP-PARTIAL-RECEIVED-01" in extracted
+    assert "4.2" in extracted
