@@ -26,7 +26,7 @@ def _key_from_config(encoded_key: str) -> bytes:
     if not encoded_key:
         raise ArchiveEncryptionError("Archive encryption key is not configured")
     try:
-        key = base64.urlsafe_b64decode(encoded_key.encode("ascii"))
+        key = base64.b64decode(encoded_key.encode("ascii"), altchars=b"-_", validate=True)
     except (UnicodeEncodeError, binascii.Error, ValueError) as exc:
         raise ArchiveEncryptionError("Archive encryption key must be URL-safe base64") from exc
     if len(key) != 32:
