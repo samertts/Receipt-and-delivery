@@ -72,19 +72,19 @@ This ADR records the target contract and the actual implementation state. A back
 
 Use foreign keys, indexes on lookup/expiry columns, bounded retention/cleanup, and transactional single-use enforcement. Prefer separate tables over JSON blobs.
 
-## Proposed API contract
+## Implemented API contract (development branch)
 
 - POST /api/v1/auth/mfa/enroll/start — authenticated and requires current_password reauthentication; returns one-time provisioning URI, QR image, and manual secret.
 - POST /api/v1/auth/mfa/enroll/verify — confirm TOTP and issue one-time recovery codes.
 - POST /api/v1/auth/mfa/verify-login — complete login MFA challenge and issue session.
 - GET /api/v1/auth/mfa/status — return enabled/required state only.
-- MFA disable, recovery reset, and privileged administrative reset endpoints are not implemented.
+- MFA disable and controlled privileged administrative reset endpoints are not implemented. Administrative recovery/reset remains a production blocker.
 
 Routes and schemas must follow the existing router prefix and must not leak normal access tokens before MFA completion.
 
 ## Session revocation
 
-MFA enrollment, factor reset, password reset, account disablement, and recovery must revoke all active sessions. The current token blacklist is token-specific. Introduce a user token_version embedded in JWT claims and checked on every authenticated request, or a dedicated server-side session registry. Select one approach and test revocation across all workers. Cookie deletion alone is insufficient.
+MFA enrollment, factor reset, password reset, account disablement, and recovery must revoke all active sessions. The development branch implements a monotonically increasing user token_version embedded in access and refresh JWTs and checked on authenticated requests and refresh. Password changes, MFA enrollment, recovery-code rotation and security-sensitive account changes increment the version. The token blacklist remains for explicit token revocation. Exact-head multi-worker tests and production acceptance remain required; cookie deletion alone is insufficient.
 
 ## Required tests before merge
 
@@ -135,6 +135,6 @@ Not yet implemented / not accepted:
 - Controlled administrative MFA reset workflow with independent approval and recovery ownership.
 - Dedicated bootstrap process for the first administrator.
 - Full security review, multi-worker concurrency tests on PostgreSQL, backup/restore validation, and field acceptance.
-- User-facing UI and deployment verification on the separately maintained UI modernization branch.
+- UI modernization branch parity and deployment verification remain to be completed.
 
 The above implementation is not a production authorization. Keep PR #23 in Draft until all required gates pass.
