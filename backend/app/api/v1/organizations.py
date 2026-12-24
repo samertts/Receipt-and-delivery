@@ -1,14 +1,70 @@
-from fastapi import APIRouter, Depends, Query, Request
+from __future__ import annotations
+
+import io
+import os
+import tempfile
+import uuid
+import warnings
+from pathlib import Path
+
+from fastapi import APIRouter, Depends, File, Query, Request, UploadFile
+from fastapi.responses import FileResponse
+from PIL import Image, UnidentifiedImageError
 from sqlalchemy.orm import Session
 
 from app.api.container_deps import get_organization_service
 from app.api.deps import require_permission
+from app.core.config import settings
+from app.core.exceptions import NotFoundError, ValidationError
 from app.core.response_envelope import paginated_response
 from app.db.session import get_db
 from app.models.user import User
 from app.schemas.transaction import OrganizationCreate, OrganizationResponse, OrganizationUpdate
 
 router = APIRouter(prefix="/organizations", tags=["المؤسسات"])
+
+MAX_LOGO_BYTES = 2 * 1024 * 1024
+MAX_LOGO_DIMENSION = 2048
+LOGO_STORAGE_KEY = "organization-logos"
+
+
+def _logo_storage_dir() -> Path:
+    return (Path(settings.storage_root).resolve() / LOGO_STORAGE_KEY).resolve()
+
+
+def _safe_logo_path(storage_key: str) -> Path:
+    root = _logo_storage_dir()
+    candidate = (Path(settings.storage_root).resolve() / storage_key).resolve()
+    try:
+        candidate.relative_to(root)
+    except ValueError as exc:
+        raise NotFoundError("ملف شعار المؤسسة غير متاح") from exc
+    return candidate
+
+
+def _normalize_logo(payload: bytes) -> bytes:
+    if not payload or len(payload) > MAX_LOGO_BYTES:
+        raise ValidationError("حجم الشعار يجب ألا يتجاوز 2 ميغابايت")
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", Image.DecompressionBombWarning)
+            with Image.open(io.BytesIO(payload)) as image:
+                if image.format not in {"PNG", "JPEG", "WEBP"}:
+                    raise ValidationError("صيغة الشعار المسموحة PNG أو JPEG أو WEBP")
+                if getattr(image, "n_frames", 1) != 1:
+                    raise ValidationError("لا تقبل الصور المتحركة كشعار")
+                image.load()
+                if image.width > MAX_LOGO_DIMENSION or image.height > MAX_LOGO_DIMENSION:
+                    raise ValidationError("أبعاد الشعار يجب ألا تتجاوز 2048×2048 بكسل")
+                normalized = image.convert("RGBA")
+                normalized.thumbnail((MAX_LOGO_DIMENSION, MAX_LOGO_DIMENSION), Image.Resampling.LANCZOS)
+                output = io.BytesIO()
+                normalized.save(output, format="PNG", optimize=True)
+                return output.getvalue()
+    except ValidationError:
+        raise
+    except (UnidentifiedImageError, OSError, Image.DecompressionBombError, Image.DecompressionBombWarning) as exc:
+        raise ValidationError("ملف الشعار تالف أو غير صالح كصورة") from exc
 
 
 @router.get("")
@@ -43,6 +99,68 @@ def create_organization(payload: OrganizationCreate, request: Request,
 def get_organization(org_id: str, db: Session = Depends(get_db),
                      current_user: User = Depends(require_permission("view_organizations"))):
     return get_organization_service(db).get_organization(org_id, current_user=current_user)
+
+
+@router.post("/{org_id}/logo")
+async def upload_organization_logo(
+    org_id: str,
+    request: Request,
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("manage_organizations")),
+):
+    service = get_organization_service(db)
+    organization = service.get_organization(org_id, current_user=current_user)
+    raw = await file.read(MAX_LOGO_BYTES + 1)
+    normalized = _normalize_logo(raw)
+    storage_dir = _logo_storage_dir()
+    storage_dir.mkdir(parents=True, exist_ok=True)
+    filename = f"org-{uuid.uuid4().hex}.png"
+    target = storage_dir / filename
+    fd, temporary_name = tempfile.mkstemp(prefix="logo-", suffix=".tmp", dir=storage_dir)
+    temporary = Path(temporary_name)
+    try:
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(normalized)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, target)
+        new_key = f"{LOGO_STORAGE_KEY}/{filename}"
+        try:
+            service.update_organization(
+                org_id, logo_path=new_key, request=request, current_user=current_user
+            )
+        except Exception:
+            target.unlink(missing_ok=True)
+            raise
+    finally:
+        temporary.unlink(missing_ok=True)
+
+    old_key = organization.logo_path or ""
+    if old_key and old_key != new_key:
+        try:
+            _safe_logo_path(old_key).unlink(missing_ok=True)
+        except NotFoundError:
+            pass
+    return {"organization_id": org_id, "logo_path": new_key, "content_type": "image/png"}
+
+
+@router.get("/{org_id}/logo")
+def get_organization_logo(
+    org_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("view_organizations")),
+):
+    organization = get_organization_service(db).get_organization(org_id, current_user=current_user)
+    if not organization.logo_path:
+        raise NotFoundError("لم يتم رفع شعار لهذه المؤسسة")
+    path = _safe_logo_path(organization.logo_path)
+    if not path.is_file():
+        raise NotFoundError("ملف شعار المؤسسة غير موجود على الخادم")
+    return FileResponse(
+        path, media_type="image/png", filename=f"organization-{org_id}-logo.png",
+        headers={"Cache-Control": "private, max-age=300", "X-Content-Type-Options": "nosniff"},
+    )
 
 
 @router.put("/{org_id}", response_model=OrganizationResponse)
