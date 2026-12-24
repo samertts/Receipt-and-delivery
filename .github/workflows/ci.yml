@@ -484,6 +484,7 @@ jobs:
           import json
           config = json.load(open("compose-config.json", encoding="utf-8"))
           backend = config["services"]["backend"]["environment"]
+          networks = config["networks"]
           migrate = config["services"]["migrate"]["environment"]
           database = config["services"]["db"]["environment"]
           assert backend["RUN_MIGRATIONS"] == "false"
