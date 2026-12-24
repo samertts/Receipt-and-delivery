@@ -23,7 +23,7 @@ class User(UUIDMixin, TimestampMixin, Base):
         nullable=True,
         index=True,
     )
-    employee_code: Mapped[str] = mapped_column(String(80), default="", index=True)
+    employee_code: Mapped[str] = mapped_column(String(80), default="")
     job_title: Mapped[str] = mapped_column(String(180), default="")
     grade: Mapped[str] = mapped_column(String(40), default="")
     employment_status: Mapped[str] = mapped_column(
