@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import base64
 import hashlib
 import pytest
 from sqlalchemy import delete, text, update
@@ -56,6 +57,7 @@ def test_archive_employee_order_upload_list_download_and_hash(
         headers={"Authorization": f"Bearer {admin_token}"},
     )
     assert listing.status_code == 200
+    assert listing.headers["cache-control"] == "private, no-store"
     assert len(listing.json()["data"]) == 1
     employee_list_audit = db.query(AuditLog).filter(
         AuditLog.action_type == "administrative_order_employee_archive_listed"
@@ -105,6 +107,7 @@ def test_organization_archive_list_read_is_audited(client, db, admin_token):
         headers={"Authorization": f"Bearer {admin_token}"},
     )
     assert response.status_code == 200
+    assert response.headers["cache-control"] == "private, no-store"
     assert response.json()["data"] == []
 
     admin = db.query(User).filter(User.username == "admin").one()
@@ -222,3 +225,84 @@ def test_archive_metadata_is_append_only(db, admin_token):
             )
         )
     db.rollback()
+
+def test_archive_upload_fails_closed_in_deployed_environment_without_scanner(
+    monkeypatch,
+):
+    from fastapi import HTTPException
+
+    from app.api.v1.administrative_orders import _assert_archive_security_ready
+
+    monkeypatch.setattr(settings, "environment", "production")
+    with pytest.raises(HTTPException) as error:
+        _assert_archive_security_ready()
+    assert error.value.status_code == 503
+
+
+
+def test_archive_upload_scans_and_encrypts_before_persisting(
+    client, db, admin_token, monkeypatch, tmp_path
+):
+    monkeypatch.setattr(settings, "storage_root", str(tmp_path))
+    encryption_key = base64.urlsafe_b64encode(bytes(range(32))).decode("ascii")
+    monkeypatch.setattr(settings, "archive_encryption_key", encryption_key)
+    monkeypatch.setattr(settings, "clamav_host", "clamav")
+    scanned = []
+    monkeypatch.setattr(
+        "app.api.v1.administrative_orders.scan_bytes",
+        lambda payload, **kwargs: scanned.append((payload, kwargs)) or "stream: OK",
+    )
+    employee = _employee(db)
+    response = client.post(
+        f"/api/v1/administrative-orders/employees/{employee.id}",
+        headers={"Authorization": f"Bearer {admin_token}"},
+        data={
+            "order_number": "ENC/2026",
+            "order_date": "2026-12-24",
+            "issuing_authority": "دائرة صحة بابل",
+        },
+        files={"file": ("order.pdf", VALID_PDF, "application/pdf")},
+    )
+    assert response.status_code == 201
+    assert scanned and scanned[0][0] == VALID_PDF
+
+    record = response.json()["data"]
+    document = db.query(AdministrativeOrderDocument).filter(
+        AdministrativeOrderDocument.id == record["id"]
+    ).one()
+    stored = (tmp_path / "administrative-orders" / document.path).read_bytes()
+    assert stored.startswith(b"BLSAEG1")
+    assert VALID_PDF not in stored
+
+    downloaded = client.get(
+        f"/api/v1/administrative-orders/documents/{record['id']}/download",
+        headers={"Authorization": f"Bearer {admin_token}"},
+    )
+    assert downloaded.status_code == 200
+    assert downloaded.content == VALID_PDF
+
+
+def test_archive_upload_fails_closed_when_clamav_is_unavailable(
+    client, db, admin_token, monkeypatch, tmp_path
+):
+    from app.services.malware_scanner import MalwareScannerUnavailable
+
+    monkeypatch.setattr(settings, "storage_root", str(tmp_path))
+    monkeypatch.setattr(settings, "clamav_host", "clamav")
+    monkeypatch.setattr(
+        "app.api.v1.administrative_orders.scan_bytes",
+        lambda *_args, **_kwargs: (_ for _ in ()).throw(MalwareScannerUnavailable("offline")),
+    )
+    employee = _employee(db)
+    response = client.post(
+        f"/api/v1/administrative-orders/employees/{employee.id}",
+        headers={"Authorization": f"Bearer {admin_token}"},
+        data={
+            "order_number": "FAIL/2026",
+            "order_date": "2026-12-24",
+            "issuing_authority": "دائرة صحة بابل",
+        },
+        files={"file": ("order.pdf", VALID_PDF, "application/pdf")},
+    )
+    assert response.status_code == 503
+    assert not list((tmp_path / "administrative-orders").glob("*")) if (tmp_path / "administrative-orders").exists() else True

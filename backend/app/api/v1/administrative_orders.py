@@ -24,6 +24,14 @@ from app.core.config import settings
 from app.core.exceptions import NotFoundError, ValidationError
 from app.db.session import get_db
 from app.models.administrative_order_document import AdministrativeOrderDocument
+from app.services.administrative_order_service import AdministrativeOrderService
+from app.services.archive_crypto import (
+    ArchiveEncryptionError,
+    decrypt_archive_bytes,
+    encrypt_archive_bytes,
+    is_encrypted_archive,
+)
+from app.services.malware_scanner import MalwareDetected, MalwareScannerUnavailable, scan_bytes
 from app.models.user import User
 
 router = APIRouter(prefix="/administrative-orders", tags=["أرشيف الأوامر الإدارية"])
@@ -107,6 +115,22 @@ def _document_summary(document: AdministrativeOrderDocument) -> dict:
     }
 
 
+def _assert_archive_security_ready() -> None:
+    """Fail closed in deployed environments unless scanning and authenticated encryption are configured."""
+    if settings.environment.lower() in {"prod", "production", "staging"}:
+        if not settings.clamav_host or not settings.archive_encryption_key:
+            raise HTTPException(
+                status_code=503,
+                detail="أرشيف الأوامر الإدارية يتطلب تفعيل ClamAV ومفتاح تشفير التخزين قبل الاستخدام",
+            )
+        try:
+            # Validate key format before accepting an upload.
+            encrypt_archive_bytes(b"configuration-check", encoded_key=settings.archive_encryption_key,
+                                  storage_name="configuration-check")
+        except ArchiveEncryptionError as exc:
+            raise HTTPException(status_code=503, detail="مفتاح تشفير الأرشيف غير صالح") from exc
+
+
 async def _archive_order(
     *,
     target_type: str,
@@ -121,6 +145,8 @@ async def _archive_order(
     db: Session,
     request: Request,
 ) -> dict:
+    _assert_archive_security_ready()
+    archive_service = AdministrativeOrderService(db)
     normalized_number = order_number.strip()
     normalized_authority = issuing_authority.strip()
     if not normalized_number or not normalized_authority:
@@ -132,6 +158,21 @@ async def _archive_order(
     if len(payload) > MAX_DOCUMENT_BYTES:
         raise ValidationError("حجم المستند يجب ألا يتجاوز 10 ميغابايت")
     normalized, content_type, suffix = _normalize_document(payload, file.content_type or "")
+    if settings.clamav_host:
+        try:
+            scan_bytes(
+                normalized,
+                host=settings.clamav_host,
+                port=settings.clamav_port,
+                timeout=settings.clamav_timeout_seconds,
+            )
+        except MalwareDetected as exc:
+            raise HTTPException(status_code=422, detail="تم رفض الملف: اكتشف ClamAV محتوى ضاراً") from exc
+        except MalwareScannerUnavailable as exc:
+            raise HTTPException(status_code=503, detail="خدمة فحص الملفات غير متاحة؛ لم يتم حفظ المستند") from exc
+    elif settings.environment.lower() in {"prod", "production", "staging"}:
+        raise HTTPException(status_code=503, detail="فحص ClamAV غير مهيأ؛ لم يتم حفظ المستند")
+
     digest = hashlib.sha256(normalized).hexdigest()
 
     root = _storage_root()
@@ -141,12 +182,22 @@ async def _archive_order(
     if not target.is_relative_to(root):
         raise ValidationError("مسار التخزين غير صالح")
 
+    stored_payload = (
+        encrypt_archive_bytes(
+            normalized,
+            encoded_key=settings.archive_encryption_key,
+            storage_name=storage_name,
+        )
+        if settings.archive_encryption_key
+        else normalized
+    )
+
     fd, temporary_name = tempfile.mkstemp(prefix="order-", suffix=".tmp", dir=root)
     temporary = Path(temporary_name)
     try:
         os.fchmod(fd, 0o600)
         with os.fdopen(fd, "wb") as stream:
-            stream.write(normalized)
+            stream.write(stored_payload)
             stream.flush()
             os.fsync(stream.fileno())
         os.replace(temporary, target)
@@ -168,8 +219,8 @@ async def _archive_order(
             path=storage_name,
             uploaded_by_user_id=str(current_user.id),
         )
-        db.add(document)
-        db.flush()
+        archive_service.add(document)
+        archive_service.flush()
         log_audit(
             user_id=str(current_user.id),
             action_type="administrative_order_archived",
@@ -195,7 +246,7 @@ async def _archive_order(
         return _document_summary(document)
     except Exception:
         target.unlink(missing_ok=True)
-        db.rollback()
+        archive_service.rollback()
         raise
     finally:
         temporary.unlink(missing_ok=True)
@@ -249,16 +300,12 @@ async def archive_organization_order(
 def list_employee_orders(
     user_id: str,
     request: Request,
+    response: Response,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_permission("view_users")),
 ):
     get_user_service(db).get_user(user_id, current_user=current_user)
-    rows = (
-        db.query(AdministrativeOrderDocument)
-        .filter(AdministrativeOrderDocument.employee_id == user_id)
-        .order_by(AdministrativeOrderDocument.created_at.desc())
-        .all()
-    )
+    rows = AdministrativeOrderService(db).list_for_employee(user_id)
     log_audit(
         user_id=str(current_user.id),
         action_type="administrative_order_employee_archive_listed",
@@ -271,6 +318,7 @@ def list_employee_orders(
         ),
         db=db,
     )
+    response.headers["Cache-Control"] = "private, no-store"
     return [_document_summary(row) for row in rows]
 
 
@@ -278,16 +326,12 @@ def list_employee_orders(
 def list_organization_orders(
     org_id: str,
     request: Request,
+    response: Response,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_permission("manage_organizations")),
 ):
     get_organization_service(db).get_organization(org_id, current_user=current_user)
-    rows = (
-        db.query(AdministrativeOrderDocument)
-        .filter(AdministrativeOrderDocument.organization_id == org_id)
-        .order_by(AdministrativeOrderDocument.created_at.desc())
-        .all()
-    )
+    rows = AdministrativeOrderService(db).list_for_organization(org_id)
     log_audit(
         user_id=str(current_user.id),
         action_type="administrative_order_organization_archive_listed",
@@ -300,6 +344,7 @@ def list_organization_orders(
         ),
         db=db,
     )
+    response.headers["Cache-Control"] = "private, no-store"
     return [_document_summary(row) for row in rows]
 
 
@@ -310,9 +355,7 @@ def download_administrative_order(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_permission("view_users")),
 ):
-    document = db.query(AdministrativeOrderDocument).filter(
-        AdministrativeOrderDocument.id == document_id
-    ).first()
+    document = AdministrativeOrderService(db).get(document_id)
     if not document:
         raise NotFoundError("الأمر الإداري غير موجود")
     if document.target_type == "employee" and document.employee_id:
@@ -329,7 +372,22 @@ def download_administrative_order(
     path = _safe_document_path(document.path)
     if not path.is_file():
         raise NotFoundError("ملف الأمر الإداري غير موجود على الخادم")
-    payload = path.read_bytes()
+    stored_payload = path.read_bytes()
+    try:
+        if is_encrypted_archive(stored_payload):
+            if not settings.archive_encryption_key:
+                raise ArchiveEncryptionError("Archive encryption key is not configured")
+            payload = decrypt_archive_bytes(
+                stored_payload,
+                encoded_key=settings.archive_encryption_key,
+                storage_name=document.storage_name,
+            )
+        elif settings.environment.lower() in {"prod", "production", "staging"}:
+            raise ArchiveEncryptionError("Unencrypted archive blob rejected in deployed environment")
+        else:
+            payload = stored_payload
+    except ArchiveEncryptionError as exc:
+        raise HTTPException(status_code=409, detail="تعذر فك تشفير ملف الأمر الإداري والتحقق منه") from exc
     if len(payload) != document.size_bytes or hashlib.sha256(payload).hexdigest() != document.sha256_hash:
         raise HTTPException(status_code=409, detail="فشل التحقق من سلامة ملف الأمر الإداري")
     # Audit only after authorization and integrity checks succeed. Serve the
