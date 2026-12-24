@@ -6,6 +6,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from sqlalchemy.orm import Session, aliased
+from cryptography.exceptions import InvalidTag
 
 from app.core.audit import log_audit
 from app.core.exceptions import (
@@ -108,7 +109,7 @@ class MFAAdminRecoveryService:
             try:
                 secret = decrypt_totp_secret(credential.secret_encrypted)
                 matched_step = matching_totp_step(secret, code)
-            except (ValueError, RuntimeError):
+            except (InvalidTag, ValueError, RuntimeError, TypeError):
                 matched_step = None
             factor_valid = (
                 matched_step is not None
