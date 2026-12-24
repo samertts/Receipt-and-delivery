@@ -7,11 +7,11 @@ from __future__ import annotations
 
 import io
 import os
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from html import escape
 from pathlib import Path
 from typing import Any
-from zoneinfo import ZoneInfo
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import arabic_reshaper
 import qrcode
@@ -33,7 +33,10 @@ from reportlab.platypus import (
     TableStyle,
 )
 
-BAGHDAD_TZ = ZoneInfo("Asia/Baghdad")
+try:
+    BAGHDAD_TZ = ZoneInfo("Asia/Baghdad")
+except ZoneInfoNotFoundError:  # minimal containers may omit the system tz database
+    BAGHDAD_TZ = timezone(timedelta(hours=3))
 FONT_NAME = "BLSReceiptArabic"
 BOLD_FONT_NAME = "BLSReceiptArabicBold"
 
