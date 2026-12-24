@@ -1,88 +1,66 @@
-# BLS-Track UI Modernization Standard
+# معيار تحديث الواجهة | BLS-Track UI Modernization Standard
 
-## Scope
+## 1. النطاق | Scope
 
-This standard governs the Vue 3 Progressive Web App used for BLS-Track specimen registration, shipment custody, receipt, forms, organization administration, reporting and device workflows. It does not change laboratory acceptance rules, specimen state transitions, authorization policy, or clinical form content.
+**العربية:** ينظم هذا المعيار واجهة Vue 3 PWA لمسارات تسجيل العينات والشحنات والحيازة والاستلام والنماذج وإدارة المؤسسات والتقارير والأجهزة. لا يغير قواعد قبول العينات أو انتقال الحالات أو الصلاحيات أو محتوى النماذج السريرية.
 
-## Design principles
+**English:** This standard governs the Vue 3 PWA for specimen registration, shipments, custody, receipt, forms, organization administration, reporting and device workflows. It does not change specimen acceptance rules, state transitions, authorization policy or clinical form content.
 
-1. Arabic-first RTL with complete English LTR parity; layout must use logical CSS properties where practical.
-2. Operational clarity before decoration. Critical specimen state, custody owner, pending synchronization and exception status must be visible without relying on color alone.
-3. Mobile-first responsive behavior for phones, tablets and desktop workstations, including low-resolution institutional displays.
-4. Accessible controls: semantic landmarks, visible keyboard focus, programmatic labels, adequate contrast, reduced-motion support and touch targets of at least 44 CSS pixels for primary actions.
-5. Resilient states: loading, empty, error, offline, pending sync, permission denied and retry states must be explicit.
-6. No clinical decision or custody confirmation may be implied by a purely visual state. Server confirmation remains authoritative.
+## 2. مبادئ التصميم | Design principles
 
-## Semantic tokens
+1. العربية RTL والإنجليزية LTR بتكافؤ كامل. استخدم خصائص CSS المنطقية. / Full Arabic RTL and English LTR parity; prefer logical CSS properties.
+2. الوضوح التشغيلي قبل الزخرفة. اعرض حالة العينة والجهة الحائزة والمزامنة والاستثناء دون الاعتماد على اللون وحده. / Operational clarity before decoration; never rely on colour alone for specimen state, custody, sync or exceptions.
+3. تصميم يبدأ بالهاتف ويدعم الأجهزة اللوحية والحواسيب والشاشات منخفضة الدقة. / Mobile-first responsive design for phones, tablets, workstations and low-resolution displays.
+4. إمكانية الوصول: عناصر دلالية، تركيز لوحة مفاتيح ظاهر، تسميات برمجية، تباين مناسب، تقليل الحركة، وأهداف لمس رئيسية لا تقل عن 44px. / Accessibility: semantic elements, visible keyboard focus, programmatic labels, adequate contrast, reduced motion and primary touch targets of at least 44px.
+5. حالات تحميل وفراغ وخطأ وانقطاع وانتظار مزامنة ومنع صلاحية وإعادة محاولة واضحة. / Explicit loading, empty, error, offline, pending-sync, permission-denied and retry states.
+6. لا توحِ الحالة المرئية وحدها بقرار سريري أو تأكيد حيازة؛ تأكيد الخادم هو المرجع. / Visual state alone must never imply a clinical decision or custody confirmation; server acknowledgement is authoritative.
 
-The canonical tokens live in `frontend/src/styles/main.css`.
+## 3. الرموز الدلالية | Semantic tokens
 
-- Brand: `--bls-brand-950` through `--bls-brand-50`.
-- Status: `--bls-success`, `--bls-warning`, `--bls-danger`, `--bls-info` and their background tokens.
-- Surfaces: `--bls-surface`, `--bls-surface-subtle`, `--bls-border-strong`.
-- Shape and elevation: `--bls-radius-*`, `--bls-shadow-card`, `--bls-shadow-floating`.
-- Focus: `--bls-focus-ring`.
+المصدر المعتمد: `frontend/src/styles/main.css`.
+Canonical source: `frontend/src/styles/main.css`.
 
-Prefer semantic tokens over one-off hex values in new components. Existing Tailwind classes remain supported during gradual migration; do not mass-rewrite stable pages without visual and regression testing.
+- `--bls-brand-950` إلى `--bls-brand-50`: الهوية اللونية / brand palette.
+- `--bls-success`, `--bls-warning`, `--bls-danger`, `--bls-info`: الحالات / status colours.
+- `--bls-surface`, `--bls-surface-subtle`, `--bls-border-strong`: الأسطح والحدود / surfaces and borders.
+- `--bls-radius-*`, `--bls-shadow-card`, `--bls-shadow-floating`: الشكل والظل / shape and elevation.
+- `--bls-focus-ring`: مؤشر التركيز / focus indicator.
 
-## Shared component classes
+استخدم الرموز الدلالية في المكونات الجديدة. لا تنفذ إعادة كتابة جماعية للصفحات المستقرة دون اختبار انحدار ومراجعة بصرية.
+Use semantic tokens in new components. Do not mass-rewrite stable pages without regression tests and visual review.
 
-- `.bls-panel`: neutral surface panel.
-- `.bls-page-header`, `.bls-page-title`, `.bls-page-description`: page hierarchy.
-- `.bls-table-wrap`, `.bls-table`: horizontally resilient data tables with sticky headers.
-- `.bls-status` with `--success`, `--warning`, `--danger`, `--info`, or `--neutral`: textual status indicator.
-- Existing `.gov-card`, `.gov-btn`, `.gov-input`, `.gov-select` remain supported and are progressively aligned to the token system.
+## 4. متطلبات الصفحات | Page requirements
 
-## Page-level requirements
+- **لوحة القيادة / Dashboard:** مؤشرات قابلة للإجراء، فصل أعداد العينات عن الشحنات والاستثناءات، إظهار الفترة وحداثة البيانات، وحالة البيانات الفارغة أو القديمة. / Actionable KPIs, separate specimen/shipment/exception counts, period and freshness, explicit empty/stale states.
+- **العينات والشحنات / Specimens and shipments:** إظهار المعرف والجهة الحائزة والحالة؛ سجل زمني؛ عدم إخفاء حقول حرجة على الهاتف؛ تمييز التسجيل المحلي عن المؤكد مركزياً. / Show identifier, custody organization and state; preserve chronology; keep critical fields available on mobile; distinguish local queued records from server-confirmed records.
+- **النماذج / Form templates:** فصل المسودة والمنشور والموقوف، إظهار الإصدار والموافقة، وعدم الإيحاء باعتماد سريري لمسودة. / Distinguish draft/published/retired, show version and approval, never imply clinical approval for drafts.
+- **المؤسسات والمستخدمون والأمن / Organizations, users and security:** إظهار نطاق المستخدم وصلاحياته الفعلية؛ الإجراءات الحساسة تحتاج تأكيداً وتدقيقاً. لا تعرض MFA أو device trust كأنهما فعالان قبل فرضهما في الخادم. / Show effective scope and permissions; sensitive actions require confirmation and audit. Never show MFA/device trust as active before backend enforcement.
+- **التقارير / Reports:** تسمية الفترة والمنطقة الزمنية والفلاتر وحداثة البيانات، وتوفير بديل جدولي للمخططات. / Label period, timezone, filters and freshness; provide tabular alternatives to charts.
 
-### Dashboard
-- Show only actionable KPIs in the first viewport.
-- Distinguish specimen totals, shipment totals and exception queues.
-- Include date range and last successful refresh time.
-- Empty and stale-data states must be explicit.
+## 5. بوابات الجودة | Quality gates
 
-### Specimens and shipments
-- Keep specimen identity and current custody organization visible.
-- Preserve audit chronology and server-authoritative state.
-- Tables must support small screens without hiding critical fields; use cards or deliberate horizontal scrolling.
-- Offline queue entries must be visually distinct from server-confirmed records.
-
-### Form templates
-- Distinguish draft, published and retired versions.
-- Show template version and approval state.
-- Never imply clinical approval for draft forms.
-- Do not permit unsafe HTML or script-driven fields.
-
-### Organizations, users and security
-- Show the user's current scope and effective permissions.
-- Destructive or security-sensitive actions require explicit confirmation and audit.
-- MFA and device trust indicators must not be represented as active until backend enforcement exists.
-
-### Reports
-- Label date ranges, filters, timezone and data freshness.
-- Provide accessible chart summaries and tabular alternatives.
-- Exports must respect the same server-side authorization scope.
-
-## Quality gates
-
-Every UI pull request must pass:
+كل تغيير واجهة يجب أن يمر بـ:
+Every UI change must pass:
 
 - `npm ci --ignore-scripts`
 - `npm run test:unit`
 - `npm run build`
 - `npm audit --audit-level=high`
-- Manual RTL and LTR review at 320, 375, 768, 1024 and 1440 CSS-pixel viewport widths.
-- Keyboard-only navigation and visible-focus review.
-- Reduced-motion and high-contrast checks.
-- Regression review for offline queue, specimen state display, permissions and error handling.
+- مراجعة RTL/LTR على 320 و375 و768 و1024 و1440 CSS px. / RTL/LTR review at 320, 375, 768, 1024 and 1440 CSS px.
+- اختبار لوحة المفاتيح والتركيز والتباين وتقليل الحركة. / Keyboard, focus, contrast and reduced-motion checks.
+- مراجعة الانحدار للمزامنة والحالة والصلاحيات والأخطاء. / Regression review for sync, state, permissions and error handling.
 
-Targets: Lighthouse Accessibility >= 95 and Performance >= 90 on a documented reference device/network profile. These are targets, not claims of current measured results.
+الأهداف Lighthouse: Accessibility >=95 وPerformance >=90 على جهاز وشبكة مرجعيين موثقين. هذه أهداف وليست قياسات حالية.
+Lighthouse targets: Accessibility >=95 and Performance >=90 on a documented reference device/network. These are targets, not current measurements.
 
-## Rollout sequence
+## 6. التسلسل | Rollout sequence
 
-1. Establish semantic tokens and shared page primitives.
-2. Improve global shell and navigation, including responsive behavior.
-3. Modernize dashboard and specimen/shipment workflows.
-4. Modernize dynamic forms, organization/user administration and reports.
-5. Complete device-specific, offline and accessibility verification.
-6. Promote only after CI and product-owner review; this UI work does not authorize production deployment or clinical form approval.
+1. الرموز والمكونات المشتركة / Tokens and shared primitives.
+2. هيكل التطبيق والتنقل المتجاوب / Responsive shell and navigation.
+3. لوحة القيادة والعينات والشحنات / Dashboard, specimens and shipments.
+4. النماذج والمؤسسات والمستخدمون والتقارير / Forms, organizations, users and reports.
+5. الأجهزة والعمل دون اتصال وإمكانية الوصول / Devices, offline and accessibility.
+6. الترقية بعد CI والمراجعة البصرية وموافقة مالك المنتج / Promote only after CI, visual review and product-owner approval.
+
+لا يجيز هذا المعيار النشر الإنتاجي أو اعتماد النماذج السريرية.
+This standard does not authorize production deployment or clinical form approval.
