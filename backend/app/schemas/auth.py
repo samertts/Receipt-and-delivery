@@ -75,3 +75,32 @@ class MFARecoveryRotateRequest(BaseModel):
     current_password: str = Field(..., min_length=1, max_length=128)
     code: Optional[str] = Field(None, min_length=6, max_length=6)
     recovery_code: Optional[str] = Field(None, min_length=32, max_length=39)
+
+
+class MFAAdminRecoveryCreateRequest(BaseModel):
+    target_user_id: str = Field(..., min_length=36, max_length=36)
+    current_password: str = Field(..., min_length=1, max_length=128)
+    code: Optional[str] = Field(None, min_length=6, max_length=6, pattern=r"^\\d{6}$")
+    recovery_code: Optional[str] = Field(None, min_length=32, max_length=39)
+    reason: str = Field(
+        ...,
+        min_length=10,
+        max_length=500,
+        description="سبب إداري إلزامي؛ يمنع إدخال بيانات المرضى أو تفاصيل سريرية",
+    )
+    ticket_reference: str = Field(default="", max_length=120)
+
+
+class MFAAdminRecoveryDecisionRequest(BaseModel):
+    current_password: str = Field(..., min_length=1, max_length=128)
+    code: Optional[str] = Field(None, min_length=6, max_length=6, pattern=r"^\\d{6}$")
+    recovery_code: Optional[str] = Field(None, min_length=32, max_length=39)
+    decision_reason: str = Field(default="", max_length=500)
+
+
+class MFAAdminRecoveryNotificationOutcomeRequest(BaseModel):
+    current_password: str = Field(..., min_length=1, max_length=128)
+    code: Optional[str] = Field(None, min_length=6, max_length=6, pattern=r"^\\d{6}$")
+    recovery_code: Optional[str] = Field(None, min_length=32, max_length=39)
+    outcome: str = Field(..., pattern="^(delivered|failed)$")
+    note: str = Field(..., min_length=10, max_length=500)
