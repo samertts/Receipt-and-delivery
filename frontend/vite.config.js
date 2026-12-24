@@ -8,18 +8,27 @@ export default defineConfig({
     workbox: {
       globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
       navigateFallbackDenylist: [new RegExp('^/api/')],
-      runtimeCaching: [{
-        urlPattern: ({ url }) =>
-          (url.hostname === 'cdn.jsdelivr.net' &&
-            (url.pathname.startsWith('/npm/tesseract.js@') || url.pathname.startsWith('/npm/tesseract.js-core@'))) ||
-          (url.hostname === 'tessdata.projectnaptha.com' && url.pathname.startsWith('/4.0.0/')),
-        handler: 'CacheFirst',
-        options: {
-          cacheName: 'bls-ocr-assets-v1',
-          expiration: { maxEntries: 16, maxAgeSeconds: 15552000 },
-          cacheableResponse: { statuses: [0, 200] },
+      runtimeCaching: [
+        {
+          urlPattern: ({ url }) => url.origin === self.location.origin && url.pathname.startsWith('/ocr/'),
+          handler: 'CacheFirst',
+          options: {
+            cacheName: 'bls-ocr-runtime-v1',
+            expiration: { maxEntries: 16, maxAgeSeconds: 15552000 },
+          },
         },
-      }],
+        {
+          urlPattern: ({ url }) =>
+            url.hostname === 'cdn.jsdelivr.net' &&
+            url.pathname.includes('/npm/@tesseract.js-data/'),
+          handler: 'CacheFirst',
+          options: {
+            cacheName: 'bls-ocr-language-v1',
+            expiration: { maxEntries: 8, maxAgeSeconds: 15552000 },
+            cacheableResponse: { statuses: [0, 200] },
+          },
+        },
+      ],
       cleanupOutdatedCaches: true,
     },
     manifest: {
