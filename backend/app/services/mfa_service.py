@@ -43,6 +43,18 @@ class MFAService:
 
     def create_login_challenge(self, user: User) -> str:
         now = _utcnow()
+        credential = (
+            self.db.query(UserMFA)
+            .filter(UserMFA.user_id == str(user.id))
+            .with_for_update()
+            .first()
+        )
+        if credential and credential.login_locked_until:
+            if _aware(credential.login_locked_until) > now:
+                raise UnauthorizedError("تم إيقاف محاولات المصادقة لهذا الحساب مؤقتاً؛ حاول لاحقاً")
+            credential.login_locked_until = None
+            credential.login_failed_attempts = 0
+            self.db.commit()
         self.db.query(MFAChallenge).filter(
             MFAChallenge.expires_at < now - timedelta(days=1)
         ).delete(synchronize_session=False)
@@ -91,6 +103,8 @@ class MFAService:
             .first()
         )
         valid = False
+        if credential and credential.login_locked_until and _aware(credential.login_locked_until) > now:
+            raise UnauthorizedError("تم إيقاف محاولات المصادقة لهذا الحساب مؤقتاً؛ حاول لاحقاً")
         if credential and credential.enabled and credential.secret_encrypted:
             if code:
                 try:
@@ -122,11 +136,18 @@ class MFAService:
 
         if not valid:
             challenge.attempts += 1
+            if credential:
+                credential.login_failed_attempts += 1
+                if credential.login_failed_attempts >= self.MAX_CHALLENGE_ATTEMPTS:
+                    credential.login_locked_until = now + timedelta(minutes=15)
             if challenge.attempts >= self.MAX_CHALLENGE_ATTEMPTS:
                 challenge.consumed_at = now
             self.db.commit()
             raise UnauthorizedError("رمز المصادقة غير صحيح")
 
+        if credential:
+            credential.login_failed_attempts = 0
+            credential.login_locked_until = None
         challenge.consumed_at = now
         self.db.commit()
         if user is None:
