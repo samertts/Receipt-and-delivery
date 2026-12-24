@@ -50,6 +50,37 @@ def upgrade() -> None:
     op.create_index("ix_administrative_order_documents_sha256_hash", "administrative_order_documents", ["sha256_hash"])
     op.create_index("ix_administrative_order_documents_uploaded_by_user_id", "administrative_order_documents", ["uploaded_by_user_id"])
 
+    bind = op.get_bind()
+    if bind.dialect.name == "postgresql":
+        op.execute("""
+            CREATE OR REPLACE FUNCTION prevent_admin_order_archive_mutation()
+            RETURNS trigger AS $
+            BEGIN
+                RAISE EXCEPTION 'administrative order archive is append-only';
+            END;
+            $ LANGUAGE plpgsql
+        """)
+        op.execute("""
+            CREATE TRIGGER trg_admin_order_archive_no_update
+            BEFORE UPDATE OR DELETE ON administrative_order_documents
+            FOR EACH ROW EXECUTE FUNCTION prevent_admin_order_archive_mutation()
+        """)
+    elif bind.dialect.name == "sqlite":
+        op.execute("""
+            CREATE TRIGGER trg_admin_order_archive_no_update
+            BEFORE UPDATE ON administrative_order_documents
+            BEGIN
+                SELECT RAISE(ABORT, 'administrative order archive is append-only');
+            END
+        """)
+        op.execute("""
+            CREATE TRIGGER trg_admin_order_archive_no_delete
+            BEFORE DELETE ON administrative_order_documents
+            BEGIN
+                SELECT RAISE(ABORT, 'administrative order archive is append-only');
+            END
+        """)
+
 
 def downgrade() -> None:
     raise RuntimeError(
