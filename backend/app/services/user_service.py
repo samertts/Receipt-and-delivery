@@ -138,6 +138,11 @@ class UserService:
         job_title: str | None = None,
         grade: str | None = None,
         employment_status: str | None = None,
+        administrative_order_number: str | None = None,
+        administrative_order_date: Any = None,
+        administrative_issuing_authority: str | None = None,
+        administrative_effective_date: Any = None,
+        administrative_notes: str | None = None,
     ) -> User:
         user = self.repo.get(user_id)
         if not user:
@@ -239,6 +244,21 @@ class UserService:
             if employment_status in {"retired", "terminated"} and user.status == "active" and status is None:
                 update_kwargs["status"] = "inactive"
                 changes["status"] = {"old": user.status, "new": "inactive"}
+        formal_change_keys = {"organization_id", "job_title", "grade", "employment_status"}
+        if formal_change_keys.intersection(changes):
+            if not (
+                administrative_order_number
+                and administrative_order_date
+                and administrative_issuing_authority
+            ):
+                raise ValidationError("تغيير العنوان أو الدرجة أو المؤسسة أو الحالة الوظيفية يتطلب رقم الأمر الإداري وتاريخه والجهة المصدرة")
+            changes["administrative_order"] = {
+                "number": administrative_order_number.strip(),
+                "date": administrative_order_date.isoformat(),
+                "issuing_authority": administrative_issuing_authority.strip(),
+                "effective_date": administrative_effective_date.isoformat() if administrative_effective_date else "",
+                "notes": (administrative_notes or "").strip(),
+            }
         if password:
             error = validate_password_strength(password)
             if error:
