@@ -74,14 +74,15 @@ def test_redis_rate_limiter_uses_atomic_script_and_hashed_client_key():
 
     assert limiter.is_rate_limited("192.0.2.15") is True
     assert fake.eval_call is not None
-    script, key_count, redis_key, now_ms, window_ms, maximum, member = fake.eval_call
+    script, key_count, redis_key, window_ms, maximum, member = fake.eval_call
     assert key_count == 1
     assert script == RedisRateLimiter._SCRIPT
+    assert "redis.call('TIME')" in script
     assert redis_key.startswith("bls:api-rate-limit:")
     assert "192.0.2.15" not in redis_key
     assert int(window_ms) == 60_000
     assert int(maximum) == 4
-    assert str(now_ms) in member
+    assert len(member) == 32
 
 
 def test_redis_rate_limiter_fails_closed_when_store_is_unavailable():
