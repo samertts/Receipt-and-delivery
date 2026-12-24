@@ -24,9 +24,8 @@ def upgrade() -> None:
         sa.Column("enrollment_locked_until", sa.DateTime(timezone=True), nullable=True),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
         sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False),
-        sa.UniqueConstraint("user_id", name="uq_user_mfa_user_id"),
     )
-    op.create_index("ix_user_mfa_user_id", "user_mfa", ["user_id"])
+    op.create_index("ix_user_mfa_user_id", "user_mfa", ["user_id"], unique=True)
     op.create_table(
         "mfa_challenges",
         sa.Column("id", sa.Uuid(as_uuid=False), primary_key=True),
@@ -37,10 +36,9 @@ def upgrade() -> None:
         sa.Column("attempts", sa.Integer(), nullable=False, server_default="0"),
         sa.Column("consumed_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
-        sa.UniqueConstraint("token_hash", name="uq_mfa_challenges_token_hash"),
     )
     op.create_index("ix_mfa_challenges_user_id", "mfa_challenges", ["user_id"])
-    op.create_index("ix_mfa_challenges_token_hash", "mfa_challenges", ["token_hash"])
+    op.create_index("ix_mfa_challenges_token_hash", "mfa_challenges", ["token_hash"], unique=True)
     op.create_index("ix_mfa_challenges_expires_at", "mfa_challenges", ["expires_at"])
     op.create_table(
         "mfa_recovery_codes",
