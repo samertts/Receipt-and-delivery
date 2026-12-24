@@ -64,3 +64,43 @@ def test_pdf_export_returns_a_readable_pdf(client, transaction_supervisor_token)
     assert response.headers['content-type'] == 'application/pdf'
     reader = PdfReader(BytesIO(response.content))
     assert len(reader.pages) == 1
+
+def test_system_admin_reports_contain_no_transaction_rows(
+    client, admin_token, transaction_supervisor_token
+):
+    payload = {
+        "transaction_type": "Sample Receipt",
+        "sender_organization_id": "00000000-0000-0000-0000-000000000001",
+        "receiver_organization_id": "00000000-0000-0000-0000-000000000002",
+        "sender_name": "Sender",
+        "receiver_name": "Receiver",
+        "transaction_date": "2026-05-27",
+        "status": "draft",
+        "items": [
+            {
+                "sample_type": "Serum",
+                "total_count": 1,
+                "valid_count": 1,
+                "damaged_count": 0,
+                "rejected_count": 0,
+                "nonconforming_count": 0,
+                "transport_condition": "Cooler box",
+            }
+        ],
+    }
+    created = client.post(
+        "/api/transactions",
+        json=payload,
+        headers={"Authorization": f"Bearer {transaction_supervisor_token}"},
+    )
+    assert created.status_code == 201
+
+    report = client.get(
+        "/api/reports/summary",
+        headers={"Authorization": f"Bearer {admin_token}"},
+    )
+    assert report.status_code == 200
+    data = report.json()["data"]
+    assert data["summary"]["total"] == 0
+    assert data["transactions"] == []
+
