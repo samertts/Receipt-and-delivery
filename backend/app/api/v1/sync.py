@@ -74,7 +74,7 @@ def sync_pull(
 @router.get("/status")
 def sync_status(
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_permission("sync_data")),
+    current_user: User = Depends(require_permission("view_sync_status")),
 ):
     svc = get_sync_service(db)
     data = svc.status()
