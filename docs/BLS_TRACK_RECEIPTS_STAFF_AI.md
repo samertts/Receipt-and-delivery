@@ -86,8 +86,6 @@ The import endpoint must be idempotent by batch/file hash and employee key; dupl
 
 Decision record: [ADR-005 — Local deterministic staff spreadsheet analysis](ADR-005-STAFF-SPREADSHEET-ANALYSIS.md).
 
-Decision record: [ADR-005 — Local deterministic staff spreadsheet analysis](ADR-005-STAFF-SPREADSHEET-ANALYSIS.md).
-
 ## 4. Lightweight intelligence inside BLS-Track
 
 The first level is deliberately deterministic:
@@ -131,7 +129,7 @@ A future optional online helper may be enabled only by an administrator and only
 
 Do not merge this branch into the stable branch or deploy it to production until CI, security tests, RTL print checks and operational sign-off pass.
 
-## 4. Staff lifecycle and organization responsibility
+## 7. Staff lifecycle and organization responsibility
 
 The isolated follow-up branch `feature/bls-staff-lifecycle-2026` adds the first implementation slice for continuous staff movement and management turnover.
 
