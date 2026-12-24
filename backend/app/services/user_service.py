@@ -71,6 +71,8 @@ class UserService:
         error = validate_password_strength(password)
         if error:
             raise ValidationError(error)
+        if role != "admin" and organization_id is None:
+            raise ValidationError("يجب ربط حساب الموظف بمؤسسة قبل إنشاء الحساب")
         self._validate_org(organization_id, role)
         user = self.repo.create(
             username=username,
