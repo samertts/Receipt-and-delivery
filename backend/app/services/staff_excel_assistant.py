@@ -41,6 +41,8 @@ FIELD_SYNONYMS: dict[str, tuple[str, ...]] = {
 SENSITIVE_HEADER_TERMS = (
     "الرقم الوطني", "رقم البطاقة الوطنية", "رقم الهوية",
     "رقم الهاتف", "الهاتف الشخصي", "mobile", "phone",
+    "البريد الالكتروني", "email", "e-mail", "العنوان الشخصي",
+    "عنوان السكن", "مكان السكن", "home address", "address",
     "national id", "identity number", "date of birth", "تاريخ الميلاد",
 )
 REQUIRED_FIELDS = ("full_name", "employee_code", "organization_code")
