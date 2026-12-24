@@ -109,11 +109,25 @@ describe('BLS operational pages locale parity', () => {
     await flushPromises()
     expect(wrapper.get('main').attributes('dir')).toBe('rtl')
     expect(wrapper.text()).toContain('تقارير العينات المختبرية')
+    expect(wrapper.text()).toContain('لا يمكن حساب نسبة تغطية غربلة المواليد دون مقام موثوق')
 
     setLocale('en')
     await flushPromises()
     expect(wrapper.get('main').attributes('dir')).toBe('ltr')
     expect(wrapper.text()).toContain('Laboratory specimen reports')
+    expect(wrapper.text()).toContain('Newborn screening coverage cannot be calculated without a reliable denominator')
+    wrapper.unmount()
+  })
+
+  it('does not render a coverage note when the summary has no note', async () => {
+    vi.mocked(blsApi.reportSummary).mockResolvedValueOnce({
+      data: { ...emptySummary.data, summary: { ...emptySummary.data.summary, nbs_coverage_note: null } },
+    })
+    const wrapper = mountPage(SpecimenReports)
+    await flushPromises()
+
+    expect(wrapper.text()).not.toContain('Newborn screening coverage')
+    expect(wrapper.text()).not.toContain('نسبة تغطية غربلة المواليد')
     wrapper.unmount()
   })
 })
