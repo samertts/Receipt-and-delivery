@@ -238,7 +238,7 @@ def test_target_cannot_approve_and_requester_cannot_target_self(client, db):
     target, target_secret, target_token, target_step, _ = _enroll_admin(client, db, "recovery-target-approval")
     requested = client.post(
         "/api/v1/auth/mfa/admin-recovery/requests",
-        json=_request_payload(target, requester_secret, requester_step + 1),
+        json=_request_payload(target, requester_secret, requester_step),
         headers=_bearer(requester_token),
     )
     assert requested.status_code == 201, requested.text
