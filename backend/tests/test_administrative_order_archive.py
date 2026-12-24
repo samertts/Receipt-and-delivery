@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import pytest
-from sqlalchemy import text
+from sqlalchemy import delete, text, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
@@ -154,19 +154,17 @@ def test_archive_metadata_is_append_only(db, admin_token):
     db.add(document)
     db.commit()
 
-    # Execute through the exact DBAPI connection held by this session so
-    # the SQLite trigger assertions cannot silently run on a different bind.
-    connection = db.connection()
-    assert connection.exec_driver_sql(
-        "SELECT COUNT(*) FROM administrative_order_documents WHERE id = ?",
-        (str(document.id),),
-    ).scalar_one() == 1
+    # Use typed SQLAlchemy expressions so UUID values are bound using the
+    # dialect's UUID processor rather than raw DBAPI string formatting.
+    assert db.query(AdministrativeOrderDocument).filter(
+        AdministrativeOrderDocument.id == str(document.id)
+    ).one_or_none() is not None
 
     with pytest.raises(IntegrityError):
-        connection.exec_driver_sql(
-            "UPDATE administrative_order_documents "
-            "SET order_number = 'MUTATED' WHERE id = ?",
-            (str(document.id),),
+        db.execute(
+            update(AdministrativeOrderDocument)
+            .where(AdministrativeOrderDocument.id == str(document.id))
+            .values(order_number="MUTATED")
         )
     db.rollback()
 
@@ -203,10 +201,10 @@ def test_archive_metadata_is_append_only(db, admin_token):
         assert preserved is not None
         assert preserved.order_number == "LOCK/1"
 
-    connection = db.connection()
     with pytest.raises(IntegrityError):
-        connection.exec_driver_sql(
-            "DELETE FROM administrative_order_documents WHERE id = ?",
-            (str(document.id),),
+        db.execute(
+            delete(AdministrativeOrderDocument).where(
+                AdministrativeOrderDocument.id == str(document.id)
+            )
         )
     db.rollback()
