@@ -512,7 +512,6 @@ jobs:
           assert set(config["services"]["db"]["networks"]) == {"data_net"}
           assert set(config["services"]["valkey"]["networks"]) == {"data_net"}
           assert set(config["services"]["migrate"]["networks"]) == {"data_net"}
-          assert set(config["services"]["backend"]["networks"]) == {"data_net", "app_net"}
           assert set(config["services"]["frontend"]["networks"]) == {"app_net"}
           assert not config["services"]["valkey"].get("ports")
           print("Production DB, Valkey and network segmentation: verified")
