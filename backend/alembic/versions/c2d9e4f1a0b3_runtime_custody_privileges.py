@@ -5,7 +5,6 @@ Revises: f6a9c2d8e410
 """
 from __future__ import annotations
 
-import sqlalchemy as sa
 from alembic import op
 
 revision = "c2d9e4f1a0b3"
@@ -15,23 +14,28 @@ depends_on = None
 
 
 def upgrade() -> None:
-    bind = op.get_bind()
-    if bind.dialect.name != "postgresql":
-        return
-
-    runtime_role_exists = bind.execute(
-        sa.text("SELECT 1 FROM pg_roles WHERE rolname = 'bls_runtime'")
-    ).scalar()
-    if not runtime_role_exists:
-        # Legacy/local environments may not have split DB roles yet.
-        # Production Compose provisions the role before applying migrations.
-        return
-
+    # Use a conditional PostgreSQL block so this migration also renders in
+    # Alembic offline SQL mode and remains compatible with local databases
+    # that have not created the production-only runtime role.
     op.execute(
-        "REVOKE ALL PRIVILEGES ON TABLE public.sample_custody_events FROM bls_runtime"
-    )
-    op.execute(
-        "GRANT SELECT, INSERT ON TABLE public.sample_custody_events TO bls_runtime"
+        """
+        DO $$
+        BEGIN
+            IF EXISTS (
+                SELECT 1
+                FROM pg_roles
+                WHERE rolname = 'bls_runtime'
+            ) THEN
+                EXECUTE
+                    'REVOKE ALL PRIVILEGES ON TABLE public.sample_custody_events '
+                    'FROM bls_runtime';
+                EXECUTE
+                    'GRANT SELECT, INSERT ON TABLE public.sample_custody_events '
+                    'TO bls_runtime';
+            END IF;
+        END
+        $$;
+        """
     )
 
 
