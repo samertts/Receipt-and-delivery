@@ -59,8 +59,14 @@ class SpecimenCreate(BaseModel):
         if not re.fullmatch(r"[A-Za-z]{2,10}-[A-Za-z0-9][A-Za-z0-9._:/-]{1,111}", normalized):
             raise ValueError("استخدم معرفاً مرجعياً مشفراً بصيغة رمز-معرف، وليس اسماً أو رقماً مباشراً")
         prefix = normalized.split("-", 1)[0].upper()
-        if prefix in {"NID", "NATIONAL", "PHONE", "MOBILE", "TEL"}:
-            raise ValueError("لا تستخدم الرقم الوطني أو الهاتف كمعرف للعينة")
+        allowed_prefixes = {"LOCAL", "SITE", "FACILITY", "PHC", "NBS", "LAB"}
+        if prefix not in allowed_prefixes:
+            raise ValueError(
+                "يجب أن يبدأ المعرف المرجعي برمز مؤسسة معتمد مثل LOCAL أو SITE أو PHC أو NBS أو LAB"
+            )
+        opaque_suffix = normalized.split("-", 1)[1]
+        if not any(character.isdigit() for character in opaque_suffix):
+            raise ValueError("يجب أن يحتوي المعرف المرجعي على جزء رقمي؛ لا تستخدم اسماً أو وصفاً شخصياً")
         return normalized
 
     @field_validator("collected_at")
