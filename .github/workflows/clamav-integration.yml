@@ -2,6 +2,12 @@ name: ClamAV Integration
 
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - "backend/app/services/malware_scanner.py"
+      - "backend/tests/test_malware_scanner_integration.py"
+      - "docker-compose.prod.yml"
+      - ".github/workflows/clamav-integration.yml"
   schedule:
     - cron: "15 4 * * 2"
 
