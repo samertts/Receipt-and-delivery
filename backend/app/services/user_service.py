@@ -7,7 +7,7 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from app.core.audit import log_audit
-from app.core.exceptions import ConflictError, NotFoundError, ValidationError
+from app.core.exceptions import ConflictError, ForbiddenError, NotFoundError, ValidationError
 from app.core.security import validate_password_strength
 from app.models.organization import Organization
 from app.models.user import User
@@ -73,6 +73,12 @@ class UserService:
             raise ValidationError(error)
         if role != "admin" and organization_id is None:
             raise ValidationError("يجب ربط حساب الموظف بمؤسسة قبل إنشاء الحساب")
+        if current_user is not None and current_user.role == "supervisor":
+            if role not in {"user", "auditor"}:
+                raise ForbiddenError("يمكن للمشرف إنشاء حساب موظف أو مدقق ضمن نطاق مؤسسته فقط")
+            require_organization_access(
+                self.db, current_user, organization_id, active_only=True
+            )
         self._validate_org(organization_id, role)
         user = self.repo.create(
             username=username,
@@ -116,6 +122,20 @@ class UserService:
         user = self.repo.get(user_id)
         if not user:
             raise NotFoundError("المستخدم غير موجود")
+        if current_user is not None and current_user.role == "supervisor":
+            if user.role not in {"user", "auditor"} or not user.organization_id:
+                raise ForbiddenError("لا يملك المشرف إدارة حسابات مديري النظام أو المشرفين")
+            require_organization_access(
+                self.db, current_user, user.organization_id, active_only=False
+            )
+            if role is not None and role not in {"user", "auditor"}:
+                raise ForbiddenError("لا يمكن للمشرف رفع حساب إلى صلاحية إدارية أعلى")
+            if organization_id is not None:
+                require_organization_access(
+                    self.db, current_user, organization_id, active_only=True
+                )
+            if password is not None:
+                raise ForbiddenError("إعادة تعيين كلمات المرور تتطلب مسار تحقق معتمداً")
         is_self = current_user is not None and str(user.id) == str(current_user.id)
         if is_self and role is not None and role != current_user.role:
             raise ValidationError("لا يمكن تغيير صلاحية المستخدم الحالي")
@@ -166,6 +186,12 @@ class UserService:
         user = self.repo.get(user_id)
         if not user:
             raise NotFoundError("المستخدم غير موجود")
+        if current_user is not None and current_user.role == "supervisor":
+            if user.role not in {"user", "auditor"} or not user.organization_id:
+                raise ForbiddenError("لا يملك المشرف تعطيل حسابات مديري النظام أو المشرفين")
+            require_organization_access(
+                self.db, current_user, user.organization_id, active_only=False
+            )
         if current_user and str(user.id) == str(current_user.id):
             raise ValidationError("لا يمكن حذف المستخدم الحالي")
         if user.role == "admin":
