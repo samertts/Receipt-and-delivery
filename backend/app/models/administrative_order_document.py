@@ -1,0 +1,35 @@
+from __future__ import annotations
+
+from sqlalchemy import Date, ForeignKey, String, Text
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.db.session import Base
+from app.models.common import TimestampMixin, UUIDMixin
+
+
+class AdministrativeOrderDocument(UUIDMixin, TimestampMixin, Base):
+    """Immutable private archive record for a scanned administrative order."""
+
+    __tablename__ = "administrative_order_documents"
+
+    target_type: Mapped[str] = mapped_column(String(20), nullable=False, index=True)
+    employee_id: Mapped[str | None] = mapped_column(
+        ForeignKey("users.id", ondelete="RESTRICT"), nullable=True, index=True
+    )
+    organization_id: Mapped[str | None] = mapped_column(
+        ForeignKey("organizations.id", ondelete="RESTRICT"), nullable=True, index=True
+    )
+    order_number: Mapped[str] = mapped_column(String(120), nullable=False)
+    order_date: Mapped[object] = mapped_column(Date, nullable=False)
+    issuing_authority: Mapped[str] = mapped_column(String(180), nullable=False)
+    effective_date: Mapped[object | None] = mapped_column(Date, nullable=True)
+    notes: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    original_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    storage_name: Mapped[str] = mapped_column(String(80), nullable=False, unique=True)
+    content_type: Mapped[str] = mapped_column(String(40), nullable=False)
+    sha256_hash: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    size_bytes: Mapped[int] = mapped_column(nullable=False)
+    path: Mapped[str] = mapped_column(String(500), nullable=False)
+    uploaded_by_user_id: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
