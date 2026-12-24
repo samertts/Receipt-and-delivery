@@ -34,10 +34,10 @@ def test_totp_matches_rfc6238_sha1_six_digit_vector():
 
 
 def test_totp_rejects_malformed_and_wrong_codes():
-    secret = generate_totp_secret()
-    assert matching_totp_step(secret, "12345", now=90) is None
-    assert matching_totp_step(secret, "１２３４５６", now=90) is None
-    assert matching_totp_step(secret, "000000", now=90, window=0) is None
+    secret = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"
+    assert matching_totp_step(secret, "12345", now=59) is None
+    assert matching_totp_step(secret, "１２３４５６", now=59) is None
+    assert matching_totp_step(secret, "000000", now=59, window=0) is None
 
 
 def test_totp_rejects_window_wider_than_one_step():
@@ -88,7 +88,7 @@ def test_recovery_codes_are_unique_and_single_hash_verifiable():
     assert len(set(codes)) == 10
     hashed = hash_recovery_code(codes[0])
     assert verify_recovery_code(codes[0], hashed)
-    assert not verify_recovery_code(codes[0], hashed) is False  # verification itself is deterministic
+    assert verify_recovery_code(codes[0], hashed)
     assert not verify_recovery_code(codes[1], hashed)
     assert not verify_recovery_code("not-a-code", hashed)
 
