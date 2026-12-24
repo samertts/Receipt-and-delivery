@@ -347,14 +347,66 @@ jobs:
         run: |
           set -euo pipefail
           echo "=== Quality Gate: Security Scan ==="
-          python -m bandit -r lab_system/ -f json -o bandit.json
-          HIGH=$(python -c "import json; d=json.load(open('bandit.json')); print(len([i for i in d.get('results',[]) if i['issue_severity']=='HIGH']))")
-          echo "High severity issues: $HIGH"
-          if [ "$HIGH" -gt "0" ]; then
-            echo "FAIL: $HIGH high-severity security issues found"
-            exit 1
+          BANDIT_EXIT=0
+          if python -m bandit -r lab_system/ -f json -o bandit.json; then
+            BANDIT_EXIT=0
+          else
+            BANDIT_EXIT=$?
           fi
-          echo "PASS: No high-severity security issues"
+
+          if [ ! -s bandit.json ]; then
+            echo "Bandit did not produce a readable JSON report." >&2
+            exit 2
+          fi
+          if [ "$BANDIT_EXIT" -gt "1" ]; then
+            echo "Bandit execution failed with exit code $BANDIT_EXIT." >&2
+            exit "$BANDIT_EXIT"
+          fi
+
+          python - <<'PY'
+          import json
+          from collections import Counter
+
+          with open("bandit.json", encoding="utf-8") as report_file:
+              report = json.load(report_file)
+
+          counts = Counter(
+              finding.get("issue_severity", "UNKNOWN")
+              for finding in report.get("results", [])
+          )
+          for severity in ("HIGH", "MEDIUM", "LOW", "UNKNOWN"):
+              print(f"Bandit {severity}: {counts[severity]}")
+
+          high_findings = [
+              finding
+              for finding in report.get("results", [])
+              if finding.get("issue_severity") == "HIGH"
+          ]
+          if high_findings:
+              for finding in high_findings:
+                  print(
+                      "::error file={filename},line={line}::"
+                      "Bandit {test_id}: {issue_text}".format(
+                          filename=finding.get("filename", "unknown"),
+                          line=finding.get("line_number", 1),
+                          test_id=finding.get("test_id", "unknown"),
+                          issue_text=finding.get("issue_text", "High-severity finding"),
+                      )
+                  )
+              raise SystemExit(
+                  f"FAIL: {len(high_findings)} high-severity security finding(s)."
+              )
+
+          print("PASS: No high-severity security findings.")
+          PY
+
+      - name: Upload Desktop Bandit Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-bandit-report
+          path: bandit.json
+          if-no-files-found: ignore
 
       - name: Quality Gate - Lint
         run: |
