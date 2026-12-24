@@ -81,20 +81,31 @@ Set-ExecutionPolicy -Scope Process Bypass
 
 ### واجهة الويب (API)
 
+يتطلب المسار الخلفي Python 3.12 وقاعدة PostgreSQL وخدمة Valkey محليتين. من جذر المشروع:
+
 ```bash
 cd backend
-pip install -r requirements.txt
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
 uvicorn app.main:app --reload --port 8000
 ```
+
+على Windows فعّل البيئة عبر `.venv\\Scripts\\Activate.ps1`. إعداد قواعد البيانات والمتغيرات موضح في [دليل التشغيل](docs/BLS_TRACK_OPERATIONS.md).
 
 الوثائق التفاعلية: http://localhost:8000/api/docs
 
 ### باستخدام Docker
 
+هذا المسار للتطوير المحلي فقط، وليس إعداد نشر إنتاجي:
+
 ```bash
 cp .env.example .env
 docker compose up -d
 ```
+
+لا تستخدم `docker-compose.yml` الافتراضي كنشر إنتاجي. راجع [دليل التشغيل](docs/BLS_TRACK_OPERATIONS.md) و[دليل النشر](DEPLOYMENT_GUIDE.md) قبل إعداد بيئة فعلية.
 
 ### إنشاء مسؤول النظام الأول
 
