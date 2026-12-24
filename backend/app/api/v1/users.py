@@ -53,6 +53,9 @@ def create_user(
         password=payload.password,
         role=payload.role,
         organization_id=payload.organization_id,
+        employee_code=payload.employee_code,
+        job_title=payload.job_title,
+        grade=payload.grade,
         request=request,
         current_user=current_user,
     )
@@ -119,6 +122,10 @@ def update_user(
         status=payload.status,
         password=payload.password,
         organization_id=payload.organization_id,
+        employee_code=payload.employee_code,
+        job_title=payload.job_title,
+        grade=payload.grade,
+        employment_status=payload.employment_status,
         request=request,
         current_user=current_user,
     )
