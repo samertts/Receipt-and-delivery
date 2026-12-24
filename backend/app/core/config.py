@@ -80,6 +80,10 @@ class Settings(BaseSettings):
     database_max_overflow: int = 20
 
     storage_root: str = "storage"
+    archive_encryption_key: str = ""
+    clamav_host: str = ""
+    clamav_port: int = 3310
+    clamav_timeout_seconds: float = 15.0
     log_level: str = "INFO"
 
     allowed_origins: str = "http://localhost:5173,http://localhost:8000"
