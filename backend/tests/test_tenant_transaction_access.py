@@ -1,6 +1,4 @@
 import pytest
-from fastapi.testclient import TestClient
-
 from app.core.exceptions import NotFoundError
 from app.models.attachment import Attachment
 from app.models.organization import Organization
