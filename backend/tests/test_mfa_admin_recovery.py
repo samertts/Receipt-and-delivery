@@ -308,3 +308,25 @@ def test_admin_recovery_requires_mfa_and_reauthentication(client, db):
         headers=_bearer(token),
     )
     assert rejected.status_code == 403
+
+
+def test_admin_recovery_requires_fresh_password_and_preserves_target_factor(client, db):
+    requester, requester_secret, requester_token, requester_step, _ = _enroll_admin(
+        client, db, "recovery-bad-password"
+    )
+    target, _, _, _, _ = _enroll_admin(client, db, "recovery-bad-password-target")
+
+    payload = _request_payload(target, requester_secret, requester_step)
+    payload["current_password"] = "Wrong@123"
+    response = client.post(
+        "/api/v1/auth/mfa/admin-recovery/requests",
+        json=payload,
+        headers=_bearer(requester_token),
+    )
+
+    assert response.status_code == 401
+    credential = db.query(UserMFA).filter(UserMFA.user_id == str(requester.id)).one()
+    target_credential = db.query(UserMFA).filter(UserMFA.user_id == str(target.id)).one()
+    assert credential.login_failed_attempts == 1
+    assert target_credential.enabled is True
+    assert db.query(MFAAdminRecoveryRequest).count() == 0
