@@ -73,6 +73,28 @@ def test_staff_xlsx_analysis_rejects_external_workbook_links(client, admin_token
     assert response.status_code == 422
 
 
+def _workbook_with_malformed_xml():
+    source = BytesIO(_workbook_bytes())
+    target = BytesIO()
+    with zipfile.ZipFile(source, "r") as original, zipfile.ZipFile(target, "w") as modified:
+        for entry in original.infolist():
+            payload = original.read(entry.filename)
+            if entry.filename == "xl/workbook.xml":
+                payload = b"<workbook><sheets><sheet></workbook>"
+            modified.writestr(entry, payload)
+    target.seek(0)
+    return target.getvalue()
+
+
+def test_staff_xlsx_analysis_rejects_malformed_workbook_xml(client, admin_token):
+    response = client.post(
+        "/api/users/import/analysis",
+        files={"file": ("staff.xlsx", _workbook_with_malformed_xml(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")},
+        headers={"Authorization": f"Bearer {admin_token}"},
+    )
+    assert response.status_code == 422
+
+
 def test_staff_xlsx_analysis_rejects_invalid_xlsx_package(client, admin_token):
     response = client.post(
         "/api/users/import/analysis",
