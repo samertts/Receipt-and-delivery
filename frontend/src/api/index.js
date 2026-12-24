@@ -1,6 +1,6 @@
 import client from './client'
 
-const multipartConfig = { headers: { 'Content-Type': 'multipart/form-data' } }
+const multipartConfig = {}
 export const authApi={login:d=>client.post('/auth/login',d),me:()=>client.get('/auth/me'),refresh:d=>client.post('/auth/refresh',d),logout:()=>client.post('/auth/logout'),changePassword:d=>client.post('/auth/change-password',d)}
 export const transactionsApi={list:p=>client.get('/transactions',{params:p}),get:id=>client.get(`/transactions/${id}`),create:d=>client.post('/transactions',d),update:(id,d)=>client.put(`/transactions/${id}`,d),delete:id=>client.delete(`/transactions/${id}`)}
 export const usersApi={list:p=>client.get('/users',{params:p}),get:id=>client.get(`/users/${id}`),create:d=>client.post('/users',d),update:(id,d)=>client.put(`/users/${id}`,d),analyzeImport:file=>{const form=new FormData();form.append('file',file);return client.post('/users/import/analysis',form,multipartConfig)},delete:id=>client.delete(`/users/${id}`)}
