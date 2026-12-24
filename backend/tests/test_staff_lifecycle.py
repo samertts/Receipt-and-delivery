@@ -1,0 +1,103 @@
+import json
+
+from app.models.audit_log import AuditLog
+from app.models.organization import Organization
+from app.models.user import User
+
+
+def test_staff_profile_update_is_audited(client, admin_token, db):
+    organization = Organization(name="Staff Profile Org", code="STAFF-PROFILE-ORG", status="active")
+    db.add(organization)
+    db.flush()
+    staff = User(
+        username="staff-profile-user",
+        full_name="Staff Profile User",
+        password_hash="not-used-in-this-test",
+        role="user",
+        status="active",
+        organization_id=str(organization.id),
+    )
+    db.add(staff)
+    db.commit()
+
+    response = client.put(
+        f"/api/users/{staff.id}",
+        json={
+            "employee_code": "BAB-EMP-001",
+            "job_title": "مسؤول مختبر",
+            "grade": "السابعة / المرحلة 3",
+            "employment_status": "active",
+        },
+        headers={"Authorization": f"Bearer {admin_token}"},
+    )
+    assert response.status_code == 200
+    payload = response.json().get("data", response.json())
+    assert payload["employee_code"] == "BAB-EMP-001"
+    assert payload["job_title"] == "مسؤول مختبر"
+    assert payload["grade"] == "السابعة / المرحلة 3"
+
+    audit = (
+        db.query(AuditLog)
+        .filter(AuditLog.action_type == "user_updated")
+        .order_by(AuditLog.created_at.desc())
+        .first()
+    )
+    assert audit is not None
+    changes = json.loads(audit.changes_json)
+    assert changes["employee_code"]["new"] == "BAB-EMP-001"
+    assert changes["job_title"]["new"] == "مسؤول مختبر"
+    assert changes["grade"]["new"] == "السابعة / المرحلة 3"
+
+
+def test_organization_responsible_can_be_replaced_and_transfer_is_guarded(client, admin_token, db):
+    organization = Organization(name="Responsible Org", code="RESP-ORG", status="active")
+    destination = Organization(name="Destination Org", code="DEST-ORG", status="active")
+    db.add_all([organization, destination])
+    db.flush()
+    first = User(
+        username="responsible-first",
+        full_name="First Responsible",
+        password_hash="not-used-in-this-test",
+        role="user",
+        status="active",
+        organization_id=str(organization.id),
+    )
+    second = User(
+        username="responsible-second",
+        full_name="Second Responsible",
+        password_hash="not-used-in-this-test",
+        role="user",
+        status="active",
+        organization_id=str(organization.id),
+    )
+    db.add_all([first, second])
+    db.commit()
+    headers = {"Authorization": f"Bearer {admin_token}"}
+
+    assigned = client.put(
+        f"/api/organizations/{organization.id}",
+        json={"responsible_user_id": str(first.id)},
+        headers=headers,
+    )
+    assert assigned.status_code == 200
+
+    blocked_transfer = client.put(
+        f"/api/users/{first.id}",
+        json={"organization_id": str(destination.id)},
+        headers=headers,
+    )
+    assert blocked_transfer.status_code == 422
+
+    replaced = client.put(
+        f"/api/organizations/{organization.id}",
+        json={"responsible_user_id": str(second.id)},
+        headers=headers,
+    )
+    assert replaced.status_code == 200
+
+    allowed_transfer = client.put(
+        f"/api/users/{first.id}",
+        json={"organization_id": str(destination.id)},
+        headers=headers,
+    )
+    assert allowed_transfer.status_code == 200
