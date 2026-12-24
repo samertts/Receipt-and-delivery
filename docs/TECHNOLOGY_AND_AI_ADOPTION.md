@@ -71,3 +71,14 @@ Every new dependency, AI provider, Cloudflare binding, or external integration m
 - security tests and dependency audit;
 - rollback and disable switch;
 - explicit confirmation that it does not bypass custody, permissions, or audit rules.
+
+
+## Administrative-order archive security gate
+
+- Uploads are scanned in memory through ClamAV's TCP INSTREAM protocol before any persistent write. Scanner timeout, connection failure, malformed response, or unavailable scanner rejects the upload; a detected signature returns a rejection and no file is persisted.
+- Production/staging archive uploads require both `CLAMAV_HOST` and a dedicated `ARCHIVE_ENCRYPTION_KEY`. The production Compose profile supplies an internal-only ClamAV service on the private data network; port 3310 is not published to the host.
+- Archive blobs use AES-256-GCM authenticated encryption at rest. The key is a URL-safe base64 encoding of exactly 32 random bytes. The ciphertext is authenticated with a storage-name-specific AAD; metadata SHA-256 and size continue to describe the decrypted normalized document.
+- Generate a key offline with `python -c "import base64,secrets; print(base64.urlsafe_b64encode(secrets.token_bytes(32)).decode())"`. Store it in a secret manager/Vault, not in Git, CI logs, the database, or the same backup as the encrypted blobs.
+- Back up the key separately with restricted access and tested recovery. Losing the key makes archived orders permanently unreadable. Rotation requires a controlled decrypt/re-encrypt migration with an audited rollback and verified backups; do not simply replace the key.
+- Existing plaintext development/test files are accepted only outside production. Production download rejects unencrypted legacy blobs. Before production activation, migrate any existing archive through a separately reviewed and tested re-encryption procedure.
+- ClamAV signatures must remain current. The service health check gates backend startup; runtime scanner errors fail closed. ClamAV is a malware screening layer, not a guarantee that a document is safe.
