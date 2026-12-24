@@ -150,10 +150,16 @@ async def upload_organization_logo(
         temporary.unlink(missing_ok=True)
 
     if old_key and old_key != new_key:
-        try:
-            _safe_logo_path(old_key).unlink(missing_ok=True)
-        except NotFoundError:
-            pass
+        other_reference = (
+            db.query(Organization.id)
+            .filter(Organization.logo_path == old_key, Organization.id != org_id)
+            .first()
+        )
+        if other_reference is None:
+            try:
+                _safe_logo_path(old_key).unlink(missing_ok=True)
+            except NotFoundError:
+                pass
     return {"organization_id": org_id, "logo_path": new_key, "content_type": "image/png"}
 
 
