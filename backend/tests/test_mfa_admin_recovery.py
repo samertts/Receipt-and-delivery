@@ -306,7 +306,7 @@ def test_duplicate_pending_request_and_expired_request_are_rejected(client, db, 
 
 def test_admin_recovery_requires_mfa_and_reauthentication(client, db):
     requester = _create_admin(db, "recovery-no-mfa")
-    target = _create_admin(db, "recovery-no-mfa-target")
+    target, _, _, _, _ = _enroll_admin(client, db, "recovery-no-mfa-target")
     login = client.post(
         "/api/v1/auth/login",
         json={"username": requester.username, "password": "Admin@123"},
