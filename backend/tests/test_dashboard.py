@@ -15,7 +15,7 @@ def test_dashboard_summary_returns_chart_contract(client, transaction_supervisor
     body = response.json()
     assert body['success'] is True
     assert body['data']['summary']['total_transactions'] == 0
-    assert body['data']['summary']['total_organizations'] == 0
+    assert body['data']['summary']['total_organizations'] == 1  # supervisor's assigned test facility
     assert body['data']['summary']['by_status']['draft'] == 0
     assert len(body['data']['trend']) == 7
     assert all({'date', 'count'} <= set(point) for point in body['data']['trend'])
