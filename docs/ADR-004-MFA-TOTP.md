@@ -116,6 +116,7 @@ MFA enrollment, factor reset, password reset, account disablement, and recovery 
 - Recovery codes are hashed, single-use, and atomically consumed.
 - Admin/supervisor enforcement covers every protected API route, not only frontend navigation.
 - Administrative recovery requires three distinct identities (requester, target and approver), active admin accounts, recent password plus fresh TOTP/unused recovery-code verification, 30-minute expiry, immutable audit, and target session/challenge revocation.
+- PostgreSQL guards make request identity/justification immutable, constrain legal status and notification transitions, and reject request DELETE/TRUNCATE.
 - Requester self-approval, target approval, duplicate pending requests, expired requests and replayed factors are rejected.
 - Notification remains manual; the system must not report delivery until a separately authenticated administrator records an outcome.
 - Rate limiting works across API replicas and fails closed on Valkey outage.
