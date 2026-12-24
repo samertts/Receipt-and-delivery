@@ -87,3 +87,21 @@ def test_production_rejects_redis_without_password():
     )
     with pytest.raises(ValueError, match="REDIS_URL"):
         settings.validate_runtime_security()
+
+
+
+def test_development_secret_generation_is_stable_under_concurrency(tmp_path, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+
+    import app.core.config as config
+
+    monkeypatch.setattr(config, "_SECRET_KEY_FILE", tmp_path / "generated-secret.json")
+    monkeypatch.setattr(config, "_AUTO_SECRET_KEY", None)
+    instances = [config.Settings(environment="test", secret_key="") for _ in range(32)]
+
+    with ThreadPoolExecutor(max_workers=16) as pool:
+        keys = list(pool.map(lambda settings: settings.effective_secret_key, instances))
+
+    assert len(set(keys)) == 1
+    assert (tmp_path / "generated-secret.json").exists()
+    assert (tmp_path / "generated-secret.json").stat().st_mode & 0o777 == 0o600
