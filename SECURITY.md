@@ -41,8 +41,13 @@
 
 ## Reporting Vulnerabilities
 
-For security issues, contact the system administrator immediately.
-Do not disclose vulnerabilities publicly until they are resolved.
+Do not publish exploit details, patient data, specimen identifiers, national IDs, clinical results, signed administrative orders, credentials, tokens, or production logs in public GitHub issues.
+
+Use GitHub's **Report a vulnerability** flow under the repository's Security tab when private vulnerability reporting is available. If that option is unavailable, contact the repository maintainer privately through the maintainer's GitHub profile and request a private disclosure channel before sharing technical details.
+
+Include the affected commit/release, component and deployment mode, reproduction steps using synthetic/de-identified data only, expected and observed impact, and any suggested mitigation. Do not test against production health facilities or real patient data without explicit institutional authorization.
+
+Security fixes are developed on isolated branches and reviewed before merge. Production release requires passing CI, dependency/security scans, and manual review. Open draft branches and draft pull requests are not production-supported releases.
 
 ## Production Deployment Checklist
 
