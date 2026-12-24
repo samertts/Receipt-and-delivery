@@ -132,7 +132,7 @@ async function handleMfaVerify() {
   error.value = null
   loading.value = true
   try {
-    const payload = recoveryMode
+    const payload = recoveryMode.value
       ? { recovery_code: mfaCode.value.trim() }
       : { code: mfaCode.value.trim() }
     await auth.verifyMfaLogin(mfaChallenge.value, payload)
