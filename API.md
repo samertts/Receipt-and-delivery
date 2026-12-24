@@ -12,25 +12,24 @@ Interactive docs: `/api/docs` (Swagger) | `/api/redoc` (ReDoc)
 
 يعيد بيانات المستخدم الحالي، الدور، الصلاحيات الفعلية، وجميع الأدوار المدعومة. يتطلب access token صالحًا.
 
-### POST /api/auth/refresh
+### POST /api/auth/login
 
-Authenticate user and receive JWT token.
+Authenticate using an individually provisioned account. There is no shared default username or password.
 
 **Request:**
 ```json
 {
-  "username": "admin",
-  "password": "Admin@123"
+  "username": "<configured-username>",
+  "password": "<securely-provisioned-password>"
 }
 ```
 
 **Response:**
-```json
-{
-  "access_token": "eyJhbGciOiJIUzI1NiIs...",
-  "token_type": "bearer"
-}
-```
+
+- Browser clients receive Secure, HttpOnly session cookies; JavaScript does not receive or store JWT values.
+- Non-browser API clients receive a token response and must protect tokens in the client credential store.
+
+The initial administrator is created once through `backend/scripts/bootstrap_admin.py` using protected environment variables. Never place actual credentials in documentation, source control, screenshots, or issue comments.
 
 ---
 
