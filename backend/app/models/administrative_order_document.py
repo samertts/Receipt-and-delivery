@@ -49,6 +49,17 @@ event.listen(
     AdministrativeOrderDocument.__table__,
     "after_create",
     DDL(
+        "CREATE TRIGGER trg_admin_order_archive_no_replace "
+        "BEFORE INSERT ON administrative_order_documents "
+        "WHEN EXISTS (SELECT 1 FROM administrative_order_documents "
+        "WHERE id = NEW.id OR storage_name = NEW.storage_name) "
+        "BEGIN SELECT RAISE(ABORT, 'administrative order archive is append-only'); END"
+    ).execute_if(dialect="sqlite"),
+)
+event.listen(
+    AdministrativeOrderDocument.__table__,
+    "after_create",
+    DDL(
         "CREATE TRIGGER trg_admin_order_archive_no_update "
         "BEFORE UPDATE ON administrative_order_documents "
         "BEGIN SELECT RAISE(ABORT, 'administrative order archive is append-only'); END"
