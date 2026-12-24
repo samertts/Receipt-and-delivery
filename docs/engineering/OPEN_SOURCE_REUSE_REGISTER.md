@@ -51,6 +51,7 @@ The project should use available GitHub free capabilities wherever the repositor
 - Dependabot version updates for backend Python, desktop Python, frontend npm, Docker, and GitHub Actions.
 - Dependabot security alerts and security update PRs where enabled by repository settings.
 - CodeQL scans for Python, JavaScript/TypeScript, and GitHub Actions.
+- OpenSSF Scorecard on the default branch for supply-chain and repository security posture checks.
 - GitHub Actions for CI, security checks, build validation, and release evidence, with least-privilege permissions and pinned action SHAs.
 - Secret scanning and push protection where available for this public repository.
 - Issues, pull requests, labels, milestones, and Projects for traceable engineering work.
@@ -60,4 +61,4 @@ Some security features are controlled by repository or organization settings and
 
 ## Adoption record
 
-No upstream clinical application code was copied as part of this initial review. The CodeQL workflow pins the verified upstream action commit SHAs rather than mutable version tags. Dependabot configuration enables automated update proposals; updates remain subject to CI, compatibility review, and human approval before merge.
+No upstream clinical application code was copied as part of this initial review. The CodeQL workflow pins verified upstream action commit SHAs rather than mutable version tags. The CI workflow also pins checkout, setup-python, setup-node, and upload-artifact to verified release commit SHAs; artifact upload was moved to v7 to avoid the deprecated Node 20 runtime. OpenSSF Scorecard is pinned to its verified v2.6.0 commit. Dependabot configuration enables automated update proposals; updates remain subject to CI, compatibility review, and human approval before merge.

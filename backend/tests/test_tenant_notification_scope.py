@@ -55,7 +55,7 @@ def test_transaction_notifications_are_limited_to_relevant_facility_scope(db):
     facility_user = _user(db, "notify_facility", "user", str(facility.id))
     receiver_user = _user(db, "notify_receiver", "user", str(receiver.id))
     unrelated_user = _user(db, "notify_unrelated", "user", str(unrelated.id))
-    admin = _user(db, "notify_admin", "admin")
+    _user(db, "notify_admin", "admin")
     auditor = _user(db, "notify_auditor", "auditor", str(directorate.id))
     db.commit()
 
