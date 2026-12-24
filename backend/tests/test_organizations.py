@@ -181,6 +181,21 @@ def test_admin_can_upload_and_retrieve_organization_logo(client, admin_token, db
     assert downloaded.status_code == 200
     assert downloaded.headers["content-type"].startswith("image/png")
     assert downloaded.content.startswith(b"\x89PNG\r\n\x1a\n")
+    assert downloaded.headers["cache-control"] == "private, no-store"
+
+    from app.models.audit_log import AuditLog
+
+    audit = (
+        db.query(AuditLog)
+        .filter(
+            AuditLog.action_type == "organization_logo_downloaded",
+            AuditLog.user_id == "admin",
+        )
+        .order_by(AuditLog.created_at.desc(), AuditLog.id.desc())
+        .first()
+    )
+    assert audit is not None
+    assert f"organization_id={org_id}" in audit.details
 
     stored_file = Path(settings.storage_root) / organization.logo_path
     stored_file.unlink(missing_ok=True)
