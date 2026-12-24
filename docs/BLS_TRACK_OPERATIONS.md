@@ -210,15 +210,21 @@ The Compose database port binds to loopback by default. If a separate standby si
 
 ## 18. Rate-limiting deployment gate
 
-Login attempts now use an atomic PostgreSQL-backed fixed-window counter shared by application workers and the replicated database. Client addresses are HMAC-hashed before storage; raw IP addresses are not persisted. If the shared counter store is unavailable, login requests fail closed with HTTP 503 rather than falling back to per-process memory.
+The current development branch implements two distinct shared controls:
 
-The general API limiter remains process-local unless Redis is explicitly configured and healthy; the current Redis adapter falls back to process-local memory if Redis is unavailable. It is a secondary per-process control, not a guaranteed distributed limit across workers or sites. Therefore:
-- Keep one Uvicorn worker per application container (`WEB_CONCURRENCY=1`) until gateway limits are verified.
-- Enforce shared API request limits at the approved central reverse proxy/API gateway, consistently across all backend replicas.
-- Do not treat the in-process API limiter as the sole defense against request floods.
-- Verify gateway limits, forwarded-client-IP trust, and failover behavior during security acceptance testing.
+- **Login attempts:** an atomic PostgreSQL-backed fixed-window counter shared by API workers. Client addresses are HMAC-hashed before storage; raw IP addresses are not persisted. If the database-backed counter cannot be checked, login fails closed with HTTP 503.
+- **General API requests (including MFA endpoints):** an atomic Redis-protocol sliding-window limiter backed by the private Valkey service in production Compose. A Lua script uses the Valkey server clock and an atomic sorted-set operation. Client keys are HMAC-SHA-256 pseudonymized using the shared application secret. Production requires an authenticated REDIS_URL, checks the shared store at startup, and returns HTTP 503 if the limiter becomes unavailable; it does not fall back to per-process memory.
 
-Login counters use fixed windows (default 5 attempts per 60 seconds) and stale hashed keys are periodically cleaned. The shared database is required for login rate-limit decisions; loss of that database already prevents normal authentication and is surfaced explicitly as a 503.
+The Valkey Compose service uses AOF persistence and is isolated on the internal data network. It is currently a single node, not a highly available multi-site service. The login limiter is database-backed and separate from the general API limiter.
+
+Remaining acceptance work:
+- Test Valkey persistence across restart and recovery from corrupted/unavailable state.
+- Provision and test redundant Valkey service for site failover before multi-site production.
+- Validate forwarded client IP handling at the real ingress. Do not trust client-supplied X-Forwarded-For or X-Real-IP headers; sanitize/overwrite them at the trusted proxy and narrow Uvicorn's forwarded-allowlist to the actual proxy identity.
+- Test limits across multiple API replicas and during a Valkey outage.
+- Retain one Uvicorn worker per container until ingress and distributed behavior are accepted.
+
+Login counters use fixed windows (default 5 attempts per 60 seconds) and stale hashed keys are periodically cleaned. A successful CI integration test is necessary but does not replace production network, persistence, failover or security acceptance.
 
 
 ## 19. Automated backup status
