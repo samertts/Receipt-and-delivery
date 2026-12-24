@@ -502,6 +502,7 @@ jobs:
           assert backend["CLAMAV_HOST"] == "clamav"
           assert migrate["MALWARE_SCAN_REQUIRED"] == "true"
           assert migrate["CLAMAV_HOST"] == "clamav"
+          assert migrate["REDIS_URL"].startswith("redis://default:")
           clamav = config["services"]["clamav"]
           assert clamav["image"] == "clamav/clamav:1.5"
           assert "malware-scan" in clamav["profiles"]
