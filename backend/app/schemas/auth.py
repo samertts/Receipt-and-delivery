@@ -1,4 +1,5 @@
 from datetime import datetime
+from uuid import UUID
 from typing import Optional
 
 from pydantic import BaseModel, Field
@@ -78,7 +79,7 @@ class MFARecoveryRotateRequest(BaseModel):
 
 
 class MFAAdminRecoveryCreateRequest(BaseModel):
-    target_user_id: str = Field(..., min_length=36, max_length=36)
+    target_user_id: UUID
     current_password: str = Field(..., min_length=1, max_length=128)
     code: Optional[str] = Field(None, min_length=6, max_length=6, pattern="^[0-9]{6}$")
     recovery_code: Optional[str] = Field(None, min_length=32, max_length=39)
