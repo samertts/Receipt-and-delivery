@@ -38,6 +38,7 @@ def test_production_accepts_explicit_https_origin_and_database():
     settings = Settings(
         environment="production",
         secret_key=STRONG_SECRET,
+        mfa_encryption_key=MFA_KEY,
         database_url="postgresql+psycopg://user:strong-pass@db:5432/lab_txn",
         allowed_origins="https://lab.example",
         redis_url="redis://default:strong-pass@valkey:6379/0",
@@ -86,6 +87,7 @@ def test_production_rejects_missing_redis_rate_limit_store():
     settings = Settings(
         environment="production",
         secret_key=STRONG_SECRET,
+        mfa_encryption_key=MFA_KEY,
         database_url="postgresql+psycopg://user:strong-pass@db:5432/lab_txn",
         allowed_origins="https://lab.example",
     )
@@ -97,6 +99,7 @@ def test_production_rejects_redis_without_password():
     settings = Settings(
         environment="production",
         secret_key=STRONG_SECRET,
+        mfa_encryption_key=MFA_KEY,
         database_url="postgresql+psycopg://user:strong-pass@db:5432/lab_txn",
         allowed_origins="https://lab.example",
         redis_url="redis://valkey:6379/0",
