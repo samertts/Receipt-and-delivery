@@ -63,7 +63,7 @@ class TestLoginAPI:
         )
         assert response.status_code == 200
         data = _unwrap(response.json())
-        assert data == {"authenticated": True}
+        assert data == {"authenticated": True, "mfa_enrollment_required": True}
         assert _cookie_from_response(response, "lab_access_token")
         assert _cookie_from_response(response, "lab_refresh_token")
         assert _cookie_from_response(response, "lab_csrf_token")
