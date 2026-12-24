@@ -278,15 +278,20 @@ def test_duplicate_pending_request_and_expired_request_are_rejected(client, db, 
     assert duplicate.status_code == 409
 
     row = db.query(MFAAdminRecoveryRequest).filter_by(id=request_id).one()
-    from datetime import timedelta
+    from datetime import timedelta, timezone
     from app.services import mfa_admin_recovery_service
 
     row.expires_at = row.created_at + timedelta(seconds=1)
     db.commit()
+    simulated_now = (
+        row.created_at.replace(tzinfo=timezone.utc)
+        if row.created_at.tzinfo is None
+        else row.created_at
+    ) + timedelta(seconds=2)
     monkeypatch.setattr(
         mfa_admin_recovery_service,
         "_utcnow",
-        lambda: row.created_at + timedelta(seconds=2),
+        lambda: simulated_now,
     )
 
     expired = client.post(
