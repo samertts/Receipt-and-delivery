@@ -180,6 +180,56 @@ class TestChangePassword:
         )
         assert login_resp2.status_code == 200
 
+    def test_first_login_password_rotation_blocks_operations_until_changed(self, client, db):
+        from app.models.user import User
+
+        user = User(
+            username="rotate-first-login",
+            full_name="Rotate First Login",
+            password_hash=hash_password("Temp@12345"),
+            role="admin",
+            status="active",
+            must_change_password=True,
+        )
+        db.add(user)
+        db.commit()
+
+        login = client.post(
+            "/api/v1/auth/login",
+            json={"username": "rotate-first-login", "password": "Temp@12345"},
+        )
+        assert login.status_code == 200
+        token = _unwrap(login.json())["access_token"]
+        headers = {"Authorization": f"Bearer {token}"}
+
+        profile = client.get("/api/v1/auth/me", headers=headers)
+        assert profile.status_code == 200
+        assert profile.json()["data"]["must_change_password"] is True
+
+        blocked = client.get("/api/users", headers=headers)
+        assert blocked.status_code == 403
+        assert "تغيير كلمة المرور المؤقتة" in blocked.json()["message"]
+
+        changed = client.post(
+            "/api/v1/auth/change-password",
+            json={"current_password": "Temp@12345", "new_password": "Personal@6789"},
+            headers=headers,
+        )
+        assert changed.status_code == 200
+        assert user.must_change_password is False
+
+        relogin = client.post(
+            "/api/v1/auth/login",
+            json={"username": "rotate-first-login", "password": "Personal@6789"},
+        )
+        assert relogin.status_code == 200
+        new_token = _unwrap(relogin.json())["access_token"]
+        allowed = client.get(
+            "/api/users",
+            headers={"Authorization": f"Bearer {new_token}"},
+        )
+        assert allowed.status_code == 200
+
     def test_change_password_wrong_current(self, client, admin_token):
         response = client.post(
             "/api/v1/auth/change-password",
