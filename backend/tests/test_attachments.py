@@ -69,3 +69,34 @@ def test_upload_rejects_oversized_content_without_leaving_file(client, transacti
 
     assert response.status_code == 400
     assert not list((tmp_path / "attachments").glob("*"))
+
+def test_system_admin_cannot_upload_or_download_transaction_attachments(
+    client, admin_token, transaction_supervisor_token, tmp_path, monkeypatch
+):
+    monkeypatch.setattr(attachments, "UPLOAD_DIR", tmp_path / "attachments")
+    transaction_id = _create_transaction(client, transaction_supervisor_token)
+    headers = {"Authorization": f"Bearer {transaction_supervisor_token}"}
+    uploaded = client.post(
+        "/api/attachments/upload",
+        params={"transaction_id": transaction_id},
+        files={"file": ("report.pdf", b"%PDF-1.7\nprivate", "application/pdf")},
+        headers=headers,
+    )
+    assert uploaded.status_code == 200
+    attachment_id = _unwrap(uploaded.json())["id"]
+
+    admin_headers = {"Authorization": f"Bearer {admin_token}"}
+    download = client.get(
+        f"/api/attachments/{attachment_id}/download",
+        headers=admin_headers,
+    )
+    assert download.status_code == 404
+
+    upload = client.post(
+        "/api/attachments/upload",
+        params={"transaction_id": transaction_id},
+        files={"file": ("other.pdf", b"%PDF-1.7\nprivate", "application/pdf")},
+        headers=admin_headers,
+    )
+    assert upload.status_code == 404
+
