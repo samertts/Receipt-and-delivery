@@ -113,7 +113,7 @@ The initialization script in `deploy/postgres/init` runs **only when PostgreSQL 
 Production requires the ClamAV malware-scanning profile for administrative-order uploads. Do not let every backend replica run Alembic at startup. Apply migrations exactly once from the designated deployment operator after a verified backup:
 
 ```bash
-docker compose --profile malware-scan -f docker-compose.prod.yml build
+docker compose --profile migration --profile malware-scan -f docker-compose.prod.yml build
 docker compose --profile malware-scan -f docker-compose.prod.yml up -d db valkey
 docker compose --profile migration --profile malware-scan -f docker-compose.prod.yml run --rm migrate
 docker compose --profile malware-scan -f docker-compose.prod.yml up -d
