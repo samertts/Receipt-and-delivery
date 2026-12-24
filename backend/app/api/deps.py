@@ -65,6 +65,8 @@ def get_current_user(
 
 def require_permission(permission: str):
     def permission_checker(current_user: User = Depends(get_current_user)) -> User:
+        if current_user.must_change_password:
+            raise ForbiddenError("يجب تغيير كلمة المرور المؤقتة قبل استخدام وظائف النظام")
         allowed_roles = PERMISSION_ROLES.get(permission, ())
         if current_user.role not in allowed_roles:
             raise ForbiddenError()
