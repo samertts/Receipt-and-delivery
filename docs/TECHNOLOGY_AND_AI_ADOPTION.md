@@ -91,3 +91,4 @@ Every new dependency, AI provider, Cloudflare binding, or external integration m
 - Large OCR worker/core files are excluded from the initial Workbox precache manifest; they are fetched and cached on first OCR use so users who never use OCR do not pay the initial download cost.
 - The production build now verifies the required Tesseract core variants exist before emitting assets. Third-party license notices are copied alongside OCR assets.
 - OCR image-header, file-size and pre-decode megapixel guard tests live under `frontend/tests/` so the existing Vitest discovery pattern executes them in CI.
+- SQLite archive tests assert the model-installed append-only triggers and exercise typed UUID updates/deletes plus a conflicting replace with recursive triggers disabled; they do not install test-only guards.
