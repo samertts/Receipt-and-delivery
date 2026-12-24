@@ -1,7 +1,7 @@
-"""Lightweight, offline-first staff spreadsheet column assistant.
+"""Deterministic, privacy-preserving staff spreadsheet column assistant.
 
 This module suggests column mappings only. It never creates accounts, changes
-permissions, or approves staff identities.
+permissions, approves identities, or returns staff row values.
 """
 from __future__ import annotations
 
@@ -11,6 +11,7 @@ from difflib import SequenceMatcher
 from typing import Any, BinaryIO
 
 from openpyxl import load_workbook
+from openpyxl.utils.cell import range_boundaries
 
 FIELD_SYNONYMS: dict[str, tuple[str, ...]] = {
     "full_name": (
@@ -47,12 +48,15 @@ SENSITIVE_HEADER_TERMS = (
 )
 REQUIRED_FIELDS = ("full_name", "employee_code", "organization_code")
 MAX_WORKBOOK_ROWS = 20_000
+MAX_WORKBOOK_COLUMNS = 200
+MAX_WORKBOOK_SHEETS = 20
+MAX_WORKBOOK_CELLS = 2_000_000
 HEADER_SCAN_ROWS = 10
 HIGH_CONFIDENCE = 0.94
 
 
 def normalize_header(value: Any) -> str:
-    """Normalize Arabic/English headings without changing the source workbook."""
+    """Normalize Arabic/English headings without changing source workbook."""
     raw = str(value or "").strip().casefold()
     raw = raw.replace("ـ", "")
     raw = raw.translate(str.maketrans({
@@ -140,7 +144,7 @@ def suggest_column_mapping(headers: list[Any]) -> dict[str, Any]:
         field = item.get("suggested_field")
         if field and item["status"] in {"matched", "needs_review"}:
             field_columns.setdefault(field, []).append(item["column_index"])
-    for field, indexes in field_columns.items():
+    for indexes in field_columns.values():
         if len(indexes) > 1:
             for item in candidates:
                 if item["column_index"] in indexes:
@@ -159,8 +163,29 @@ def suggest_column_mapping(headers: list[Any]) -> dict[str, Any]:
             field for field in REQUIRED_FIELDS if field not in confident_fields
         ],
         "requires_human_confirmation": True,
-        "engine": "offline-rules-and-fuzzy-header-match",
+        "engine": "local-rules-and-fuzzy-header-match",
     }
+
+
+def _validate_workbook_dimensions(worksheet: Any, max_rows: int) -> tuple[int, int]:
+    """Reject forged/oversized worksheet dimensions before iterating cells."""
+    try:
+        dimension = worksheet.calculate_dimension()
+        min_col, min_row, max_col, max_row = range_boundaries(dimension)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("تعذر التحقق من أبعاد ورقة Excel") from exc
+
+    if not max_col or not max_row or min_col < 1 or min_row < 1:
+        raise ValueError("أبعاد ورقة Excel غير صالحة")
+    if max_col > MAX_WORKBOOK_COLUMNS:
+        raise ValueError(
+            f"عدد أعمدة Excel يتجاوز الحد المسموح ({MAX_WORKBOOK_COLUMNS})"
+        )
+    if max_row > max_rows + HEADER_SCAN_ROWS:
+        raise ValueError(f"عدد الصفوف يتجاوز الحد المسموح ({max_rows})")
+    if max_col * max_row > MAX_WORKBOOK_CELLS:
+        raise ValueError("عدد خلايا Excel يتجاوز الحد الآمن للتحليل")
+    return max_col, max_row
 
 
 def analyze_staff_workbook(
@@ -169,15 +194,46 @@ def analyze_staff_workbook(
     sheet_name: str | None = None,
     max_rows: int = MAX_WORKBOOK_ROWS,
 ) -> dict[str, Any]:
-    """Analyze workbook shape and suggest mapping without returning staff row data."""
+    """Analyze workbook shape and suggest mapping without returning staff rows."""
+    if not isinstance(max_rows, int) or isinstance(max_rows, bool):
+        raise ValueError("حد الصفوف غير صالح")
+    if max_rows < 1 or max_rows > MAX_WORKBOOK_ROWS:
+        raise ValueError(f"حد الصفوف يجب أن يكون بين 1 و{MAX_WORKBOOK_ROWS}")
+
     workbook = load_workbook(source, read_only=True, data_only=True, keep_links=False)
     try:
         if not workbook.sheetnames:
             raise ValueError("ملف Excel لا يحتوي على أوراق عمل")
-        worksheet = workbook[sheet_name] if sheet_name in workbook.sheetnames else workbook.active
+        if len(workbook.sheetnames) > MAX_WORKBOOK_SHEETS:
+            raise ValueError(
+                f"عدد أوراق Excel يتجاوز الحد المسموح ({MAX_WORKBOOK_SHEETS})"
+            )
+
+        visible_sheets = [
+            sheet for sheet in workbook.worksheets if sheet.sheet_state == "visible"
+        ]
+        if not visible_sheets:
+            raise ValueError("لا توجد ورقة عمل ظاهرة قابلة للتحليل")
+        if sheet_name is not None:
+            worksheet = workbook[sheet_name] if sheet_name in workbook.sheetnames else None
+            if worksheet is None or worksheet.sheet_state != "visible":
+                raise ValueError("ورقة العمل المحددة غير موجودة أو مخفية")
+        else:
+            active = workbook.active
+            worksheet = (
+                active if active is not None and active.sheet_state == "visible"
+                else visible_sheets[0]
+            )
+
+        max_column, physical_last_row = _validate_workbook_dimensions(
+            worksheet, max_rows
+        )
         best: tuple[int, int, list[Any]] | None = None
         for row_number, row in enumerate(
-            worksheet.iter_rows(min_row=1, max_row=HEADER_SCAN_ROWS, values_only=True),
+            worksheet.iter_rows(
+                min_row=1, max_row=min(HEADER_SCAN_ROWS, physical_last_row),
+                min_col=1, max_col=max_column, values_only=True,
+            ),
             start=1,
         ):
             headers = list(row)
@@ -188,22 +244,26 @@ def analyze_staff_workbook(
             )
             if best is None or matched > best[0]:
                 best = (matched, row_number, headers)
+
         if best is None or best[0] < 2:
             raise ValueError("لم يتم التعرف على صف عناوين واضح؛ حدد عناوين الأعمدة أولاً")
 
-        matched_count, header_row, headers = best
+        _, header_row, headers = best
         mapping = suggest_column_mapping(headers)
-        non_empty_rows = 0
-        physical_last_row = worksheet.max_row or header_row
         if physical_last_row - header_row > max_rows:
             raise ValueError(f"عدد الصفوف يتجاوز الحد المسموح ({max_rows})")
+
+        non_empty_rows = 0
         for row in worksheet.iter_rows(
             min_row=header_row + 1,
-            max_row=min(physical_last_row, header_row + max_rows),
+            max_row=physical_last_row,
+            min_col=1,
+            max_col=max_column,
             values_only=True,
         ):
             if any(value not in (None, "") for value in row):
                 non_empty_rows += 1
+
         return {
             "sheet_name": worksheet.title,
             "header_row": header_row,
