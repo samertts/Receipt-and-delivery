@@ -38,7 +38,7 @@ The service health check uses the same clamdscan --ping mechanism. Wait for the 
 
 BLS-Track rejects scan results when the signature database timestamp is older than 72 hours. This is deliberate: an offline scanner with stale definitions must not silently certify new official documents as clean.
 
-For facilities with restricted internet access, deploy an approved internal FreshClam mirror or centrally distribute verified signature updates. That mirror workflow is not implemented in this PR. Until it exists, prolonged disconnection will block new administrative-order uploads; existing archived documents remain readable.
+For facilities with restricted internet access, deploy an approved internal FreshClam mirror or centrally distribute verified signature updates. That mirror workflow is not implemented yet; track it in [issue #47](https://github.com/samertts/Receipt-and-delivery/issues/47). Until it exists, prolonged disconnection will block new administrative-order uploads; existing archived documents remain readable.
 
 ## Encryption key requirement
 
