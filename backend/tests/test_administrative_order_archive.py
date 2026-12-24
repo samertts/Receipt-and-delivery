@@ -8,6 +8,7 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
 from app.core.config import settings
 from app.models.administrative_order_document import AdministrativeOrderDocument
+from app.models.audit_log import AuditLog
 from app.models.user import User
 
 
@@ -63,6 +64,10 @@ def test_archive_employee_order_upload_list_download_and_hash(
     assert downloaded.status_code == 200
     assert downloaded.content == VALID_PDF
     assert downloaded.headers["cache-control"] == "private, no-store"
+    assert downloaded.headers["content-disposition"].startswith("attachment;")
+    assert db.query(AuditLog).filter(
+        AuditLog.action_type == "administrative_order_downloaded"
+    ).count() == 1
 
     document = db.query(AdministrativeOrderDocument).filter(
         AdministrativeOrderDocument.id == record["id"]
@@ -73,6 +78,10 @@ def test_archive_employee_order_upload_list_download_and_hash(
         headers={"Authorization": f"Bearer {admin_token}"},
     )
     assert tampered.status_code == 409
+    # Integrity failures are not recorded as successful downloads.
+    assert db.query(AuditLog).filter(
+        AuditLog.action_type == "administrative_order_downloaded"
+    ).count() == 1
 
 
 def test_archive_rejects_pdf_with_wrong_mime_or_truncated_content():
