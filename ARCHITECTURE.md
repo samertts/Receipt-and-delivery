@@ -1,14 +1,15 @@
-# BLS-Track — Architecture Overview
+# العمارة التقنية | Architecture — BLS-Track
 
-## 1. Product boundary
+## 1. حدود المنتج | Product boundary
 
-BLS-Track is a specimen receipt, handover and custody-tracking system for the movement of laboratory specimens and their associated forms between health centres, sectors and receiving laboratories.
+**العربية:** BLS-Track نظام تتبع لاستلام وتسليم العينات المختبرية الفردية والشحنات وسلسلة حيازتها والنماذج المصاحبة لها بين المراكز الصحية والقطاعات والمختبرات المستلمة. ليس LIMS ولا ينفذ التحاليل أو يعتمد النتائج أو يصدر تشخيصات.
 
-It is **not a LIMS**. It does not perform laboratory analysis, validate clinical results, issue diagnoses or replace a laboratory information system.
+**English:** BLS-Track tracks individual laboratory specimen receipt, shipment movement, chain of custody and associated forms between health centres, sectors and receiving laboratories. It is not a LIMS and does not perform tests, approve results or issue diagnoses.
 
-The individual specimen is the primary traceable object. Shipments group specimens for transport; a shipment count is not a substitute for individual specimen identity.
+العينة الفردية هي وحدة التتبع الأساسية. الشحنة مجموعة نقل ولا يحل عددها محل هوية كل عينة.
+The individual specimen is the primary traceable object. A shipment is a transport grouping; its count never replaces individual specimen identity.
 
-## 2. Logical architecture
+## 2. البنية المنطقية | Logical architecture
 
 ```text
 Vue 3 PWA
@@ -18,76 +19,80 @@ FastAPI application
    ├── Authentication and authorization
    ├── Organization-scoped access
    ├── Specimen and shipment workflows
-   ├── Custody event recording
+   ├── Append-only custody events
    ├── Form/catalog versioning
    ├── Audit and operational reporting
    ▼
 PostgreSQL
-   └── specimen, shipment, custody, organization,
-       user, form/catalog and audit records
 ```
 
-The PWA is the active client for the BLS individual-specimen workflow in this development branch. The repository also contains a legacy PySide6/SQLite receipt application; it has not been demonstrated to provide equivalent specimen lifecycle workflows and must not be treated as a production BLS client.
+**العربية:** واجهة PWA هي العميل النشط لمسار العينة الفردية في فرع التطوير. تطبيق PySide6/SQLite القديم لا يملك إثبات تكافؤ دورة حياة العينة، ولا يعد عميلاً إنتاجياً لـBLS.
 
-## 3. Core domain objects
+**English:** The PWA is the active client for individual-specimen workflows in this development branch. The legacy PySide6/SQLite application has not demonstrated specimen-lifecycle parity and is not an approved production BLS client.
 
-- **Organization:** health centre, sector, laboratory or higher-level authority, arranged in an approved hierarchy.
-- **User and role:** an authenticated person assigned to an organization and permitted actions within an authorized organizational scope.
-- **Specimen:** one physical laboratory sample with a unique system identifier and controlled metadata.
-- **Shipment:** a transport grouping with origin, destination, included specimens and dispatch/receipt state.
-- **Custody event:** an append-only record of a handover, receipt, exception, loss or recovery.
-- **Form definition/version:** a controlled form schema and its publication status. Clinical or operational forms require approval by the responsible authority before use.
-- **Audit record:** evidence of sensitive actions and administrative changes.
+## 3. الكيانات الأساسية | Core domain objects
 
-## 4. Custody integrity
+| العربية | English |
+|---|---|
+| المؤسسة: مركز صحي أو قطاع أو مختبر أو جهة أعلى ضمن هيكل معتمد. | Organization: health centre, sector, laboratory or higher authority in an approved hierarchy. |
+| المستخدم والدور: حساب فردي وصلاحيات ضمن نطاق المؤسسة. | User and role: an individual account authorized within an organization scope. |
+| العينة: مادة مختبرية فعلية ذات معرف فريد وبيانات مضبوطة. | Specimen: a physical laboratory sample with a unique identifier and controlled metadata. |
+| الشحنة: مجموعة نقل ذات مرسل ومستلم وعينات وحالة إرسال/استلام. | Shipment: a transport group with sender, receiver, specimens and dispatch/receipt state. |
+| حدث الحيازة: تسليم أو استلام أو استثناء أو فقد أو استرداد. | Custody event: handover, receipt, exception, loss or recovery. |
+| تعريف/إصدار النموذج: مخطط مضبوط وحالة نشر وموافقة. | Form definition/version: a controlled schema with publication and approval status. |
+| سجل التدقيق: أثر موثق للإجراءات الحساسة والتغييرات الإدارية. | Audit record: evidence of sensitive actions and administrative changes. |
 
-Custody history is append-only. A correction is represented by a new, attributable event with a reason; historical events are not edited or deleted through ordinary application workflows.
+## 4. سلامة الحيازة | Custody integrity
 
-The server is authoritative for shipment dispatch and receipt. A locally queued specimen registration is not a centrally accepted specimen until the server validates and acknowledges synchronization.
+**العربية:** سجل الحيازة append-only. التصحيح حدث جديد منسوب إلى منفذه ويتضمن السبب؛ لا تعدل الأحداث التاريخية أو تحذف عبر المسارات الاعتيادية. الخادم هو المرجع النهائي لتأكيد إرسال الشحنة واستلامها.
 
-## 5. Offline boundary
+**English:** Custody history is append-only. A correction is a new attributable event with a reason; ordinary workflows must not edit or delete historical events. The server is authoritative for shipment dispatch and receipt.
 
-The current PWA supports a constrained offline workflow for specimen registration using encrypted browser storage and later synchronization. It does not currently support offline confirmation of shipment dispatch, shipment receipt or form submission.
+التسجيل المحلي المعلق ليس عينة مقبولة مركزياً حتى يتحقق الخادم منه ويقر بالمزامنة.
+A locally queued registration is not centrally accepted until the server validates and acknowledges synchronization.
 
-The offline queue is device/browser-profile local and is subject to browser storage, device and account constraints. Server-side authorization and current organization/catalog rules must be revalidated when queued work is synchronized.
+## 5. حدود العمل دون اتصال | Offline boundary
 
-Do not describe the system as fully offline-first or claim that every workflow works without a network connection.
+المتاح حالياً هو قائمة محلية مشفرة لتسجيل العينات ومزامنتها لاحقاً. لا يدعم الإصدار الحالي تأكيد إرسال الشحنة أو استلامها أو إرسال النماذج دون اتصال. تعتمد القائمة على الجهاز وملف المتصفح وقد تفقد عند حذف البيانات أو فقد الجهاز.
+The current implementation provides an encrypted local queue for specimen registration and later synchronization. It does not support offline shipment dispatch, receipt confirmation or form submission. The queue is device/browser-profile local and may be lost if browser data is cleared or the device is lost.
 
-## 6. Deployment topology
+عند المزامنة يجب إعادة التحقق من الصلاحيات والجهة ونوع العينة وقواعد الإصدار. يجب أن تكون إعادة المحاولة idempotent.
+Synchronization must revalidate permissions, organization, specimen type and current rules. Retries must be idempotent.
 
-The approved target is a centrally hosted application and PostgreSQL database in an authorized Iraqi public-sector environment, with a recovery server at a geographically separate site. Facility connectivity may use approved government/private networks; public Internet access is not a prerequisite for facilities connected to the private network.
+## 6. الاستضافة | Deployment topology
 
-This topology is a target architecture, not a statement that replication, backup automation, failover or a secondary site is currently deployed. PostgreSQL must remain on a private network and must never be exposed directly to the public Internet.
+الهدف خادم تطبيق وقاعدة PostgreSQL مركزيان داخل بيئة عراقية صحية/حكومية معتمدة، مع موقع استعادة منفصل جغرافياً. يمكن للمؤسسات المتصلة بالشبكة الخاصة الوصول للخادم حتى عند انقطاع الإنترنت العام.
+The target is a central application and PostgreSQL service in an approved Iraqi public-sector/health environment, with a geographically separate recovery site. Facilities connected to the private network may continue to reach the central service during public-Internet outages.
 
-Final RPO/RTO values require owner approval and measured recovery exercises.
+هذا هدف وليس إثباتاً على تشغيل النسخ الاحتياطي أو التكرار أو failover. يجب إبقاء PostgreSQL على شبكة خاصة وعدم كشفه للإنترنت.
+This is a target, not evidence that backup automation, replication or failover is operational. PostgreSQL must remain on a private network and must never be exposed to the Internet.
 
-## 7. Security boundaries
+## 7. الأمن والخصوصية | Security and privacy
 
-- Enforce authentication, role permissions and organization scope on the server for every protected operation.
-- Fail closed when identity, permission or organizational scope cannot be established.
-- Keep patient-identifying information out of QR and barcode payloads.
-- Keep secrets out of source control, logs, sample data and CI output.
-- Use separate least-privilege database identities for runtime and migrations.
-- Preserve custody and audit evidence.
-- Require MFA for privileged accounts before production approval.
-- Encrypt backups and validate recovery through isolated restore exercises.
+- فرض المصادقة والدور ونطاق المؤسسة في الخادم لكل عملية محمية. / Enforce authentication, role and organization scope on the server for every protected operation.
+- الإغلاق الآمن عند تعذر تحديد الهوية أو الصلاحية. / Fail closed when identity or authorization is uncertain.
+- منع بيانات تعريف المريض من QR/Barcode والسجلات. / Keep patient identifiers out of QR/barcodes and logs.
+- فصل هويات الترحيل والتشغيل بأقل صلاحية. / Separate migration and runtime database identities with least privilege.
+- MFA للحسابات الحساسة شرط إنتاجي غير مكتمل حالياً. / Privileged-account MFA is a production requirement and is currently incomplete.
+- تشفير النسخ واختبار الاستعادة شرط إنتاجي. / Encrypted backups and verified restore are production requirements.
 
-See [SECURITY.md](SECURITY.md) and [docs/BLS_TRACK_OPERATIONS.md](docs/BLS_TRACK_OPERATIONS.md) for implementation details and release blockers.
+## 8. التكامل | Integration boundary
 
-## 8. Integration boundary
+يبقى BLS-Track تطبيقاً مستقلاً. أي تكامل مستقبلي يجب أن يستخدم API أو event contract بإصدار موثق، مع تفويض وتقليل بيانات وسجل تدقيق، ولا يشارك قاعدة بيانات منتج آخر.
+BLS-Track remains a distinct application. Future integrations must use documented versioned APIs or event contracts with authorization, data minimization and auditability; they must not share another product's database.
 
-BLS-Track remains a distinct application. Any future integration with another laboratory or health platform must use explicit, versioned APIs or event contracts, documented authorization, data minimization and auditability. It must not share another application's database or bypass BLS custody rules.
+## 9. بوابات الإنتاج | Production readiness
 
-## 9. Production readiness
+لا تكفي عملية build ناجحة أو اختبارات وحدات وحدها. يلزم:
+A successful build or unit tests alone are insufficient. Required evidence includes:
 
-A successful build or passing unit tests do not establish production readiness. Production approval requires, at minimum:
+1. نجاح CI والأمن على commit الإصدار نفسه. / CI and security checks pass on the exact release commit.
+2. MFA وعزل المؤسسات واختبارات IDOR. / MFA, organization isolation and IDOR tests.
+3. اعتماد أنواع العينات والنماذج ومسارات النقل. / Approval of specimen types, forms and transport routes.
+4. نسخ مشفرة واستعادة معزولة ناجحة. / Encrypted backups and successful isolated restore.
+5. اختبار موقع الاستعادة والتحويل ومنع split-brain. / Recovery-site failover and split-brain prevention tests.
+6. اختبار ميداني للملصقات والماسحات والطابعات. / Field validation of labels, scanners and printers.
+7. تجربة مضبوطة وموافقة خطية قبل استخدام بيانات حقيقية. / Controlled pilot and written authorization before real data use.
 
-1. CI and security tests passing on the exact release commit.
-2. MFA and organization-scope authorization tests.
-3. Approved specimen catalog and form versions.
-4. Verified encrypted backups and a successful isolated restore.
-5. A tested secondary-site recovery/failover procedure.
-6. Field validation of labels, scanners, printers and actual handover workflows.
-7. A controlled pilot with synthetic/test data followed by written authorization to use real data.
-
-Until these gates are evidenced and approved, this branch remains development/pre-production.
+حتى اكتمال هذه الأدلة، يظل الفرع في مرحلة التطوير وما قبل الإنتاج.
+Until this evidence is complete, the branch remains in development/pre-production.
