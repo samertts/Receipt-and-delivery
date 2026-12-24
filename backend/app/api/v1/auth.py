@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from uuid import UUID
+
 from fastapi import APIRouter, Depends, Request, Response
 from sqlalchemy.orm import Session
 
@@ -348,7 +350,7 @@ def create_admin_mfa_recovery_request(
 
     row = MFAAdminRecoveryService(db).create_request(
         requester_id=str(current_user.id),
-        target_user_id=payload.target_user_id,
+        target_user_id=str(payload.target_user_id),
         current_password=payload.current_password,
         code=payload.code,
         recovery_code=payload.recovery_code,
@@ -384,7 +386,7 @@ def list_admin_mfa_recovery_requests(
 
 @router.post("/mfa/admin-recovery/requests/{request_id}/approve")
 def approve_admin_mfa_recovery_request(
-    request_id: str,
+    request_id: UUID,
     payload: MFAAdminRecoveryDecisionRequest,
     request: Request,
     response: Response,
@@ -397,7 +399,7 @@ def approve_admin_mfa_recovery_request(
     from app.services.mfa_admin_recovery_service import MFAAdminRecoveryService
 
     row = MFAAdminRecoveryService(db).approve(
-        request_id=request_id,
+        request_id=str(request_id),
         approver_id=str(current_user.id),
         current_password=payload.current_password,
         code=payload.code,
@@ -447,7 +449,7 @@ def reject_admin_mfa_recovery_request(
 
 @router.post("/mfa/admin-recovery/requests/{request_id}/notification-outcome")
 def record_admin_mfa_recovery_notification_outcome(
-    request_id: str,
+    request_id: UUID,
     payload: MFAAdminRecoveryNotificationOutcomeRequest,
     request: Request,
     response: Response,
