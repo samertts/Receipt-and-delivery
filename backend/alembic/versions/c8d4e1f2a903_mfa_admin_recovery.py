@@ -180,6 +180,22 @@ def upgrade() -> None:
                     USING ERRCODE = 'P0001';
             END IF;
 
+            IF OLD.status <> 'pending'
+               AND NEW.decision_reason IS DISTINCT FROM OLD.decision_reason THEN
+                RAISE EXCEPTION 'MFA recovery decision reason is immutable'
+                    USING ERRCODE = 'P0001';
+            END IF;
+
+            IF NEW.status = 'pending'
+               AND (
+                    NEW.approver_user_id IS NOT NULL
+                    OR NEW.decided_at IS NOT NULL
+                    OR NEW.notification_status <> 'pending'
+               ) THEN
+                RAISE EXCEPTION 'Pending MFA recovery request has decision metadata'
+                    USING ERRCODE = 'P0001';
+            END IF;
+
             IF NEW.status IN ('approved', 'rejected')
                AND (
                     NEW.approver_user_id IS NULL
@@ -209,6 +225,21 @@ def upgrade() -> None:
                     USING ERRCODE = 'P0001';
             END IF;
 
+            IF NEW.notification_status IS DISTINCT FROM OLD.notification_status
+               AND NOT (
+                    (OLD.status = 'pending' AND NEW.status = 'approved'
+                     AND NEW.notification_status = 'manual_required')
+                    OR
+                    (OLD.status = 'pending' AND NEW.status IN ('rejected', 'expired')
+                     AND NEW.notification_status = 'not_required')
+                    OR
+                    (OLD.status = 'approved' AND NEW.status = 'approved'
+                     AND NEW.notification_status IN ('delivered', 'failed'))
+               ) THEN
+                RAISE EXCEPTION 'Invalid MFA recovery notification state transition'
+                    USING ERRCODE = 'P0001';
+            END IF;
+
             IF NEW.notification_status = 'manual_required'
                AND NEW.status <> 'approved' THEN
                 RAISE EXCEPTION 'Manual notification is only valid after approval'
@@ -220,12 +251,18 @@ def upgrade() -> None:
                    OR NEW.notification_attempts <> OLD.notification_attempts + 1
                    OR NEW.notification_outcome_at IS NULL
                    OR NEW.notification_outcome_by_user_id IS NULL
+                   OR NEW.notification_outcome_by_user_id = NEW.target_user_id
                    OR NEW.notification_outcome_note IS NULL THEN
                     RAISE EXCEPTION 'Notification outcome requires an approved request and complete attestation'
                         USING ERRCODE = 'P0001';
                 END IF;
             ELSIF NEW.notification_attempts <> OLD.notification_attempts THEN
                 RAISE EXCEPTION 'Notification attempt count can change only with an outcome'
+                    USING ERRCODE = 'P0001';
+            ELSIF NEW.notification_outcome_at IS DISTINCT FROM OLD.notification_outcome_at
+               OR NEW.notification_outcome_by_user_id IS DISTINCT FROM OLD.notification_outcome_by_user_id
+               OR NEW.notification_outcome_note IS DISTINCT FROM OLD.notification_outcome_note THEN
+                RAISE EXCEPTION 'Notification outcome fields require an incremented attempt'
                     USING ERRCODE = 'P0001';
             END IF;
 
