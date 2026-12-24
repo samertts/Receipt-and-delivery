@@ -134,11 +134,16 @@ class UserService:
         user = self.repo.get(user_id)
         if not user:
             raise NotFoundError("المستخدم غير موجود")
-        if current_user is not None and current_user.role == "admin" and user.role != "admin":
-            if any(value is not None for value in (role, status, password, organization_id)):
+        if current_user is not None and current_user.role == "admin":
+            requested_role = role or user.role
+            if requested_role != "admin" or organization_id is not None or password is not None:
                 raise ForbiddenError(
-                    "لا يجوز لمسؤول النظام تغيير صلاحيات أو حالة أو كلمة مرور حساب تشغيلي؛ "
-                    "تُدار هذه العمليات من خلال مشرف المؤسسة"
+                    "لا يجوز لمسؤول النظام تحويل حساب إداري إلى حساب تشغيلي أو ربطه بمؤسسة "
+                    "أو تعيين كلمة مرور لحساب تشغيلي"
+                )
+            if user.role != "admin" and status is not None:
+                raise ForbiddenError(
+                    "تعطيل الحسابات التشغيلية من اختصاص مشرف المؤسسة ضمن نطاقه"
                 )
         if current_user is not None and current_user.role == "supervisor":
             if user.role not in {"user", "auditor"} or not user.organization_id:
