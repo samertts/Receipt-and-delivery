@@ -128,8 +128,10 @@ class OrganizationService:
             if org.responsible_user_id != new_responsible_id:
                 if not (
                     administrative_order_number
+                    and administrative_order_number.strip()
                     and administrative_order_date
                     and administrative_issuing_authority
+                    and administrative_issuing_authority.strip()
                 ):
                     raise ValidationError("تغيير مسؤول المؤسسة يتطلب رقم الأمر الإداري وتاريخه والجهة المصدرة")
                 old_responsible = self.db.get(User, org.responsible_user_id) if org.responsible_user_id else None
