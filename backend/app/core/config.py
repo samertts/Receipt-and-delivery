@@ -1,3 +1,4 @@
+import base64
 import json
 import os
 import secrets
@@ -137,6 +138,12 @@ class Settings(BaseSettings):
             raise ValueError("Production JWT algorithm must be HS256; asymmetric and mixed algorithms are not supported")
         if len(self.secret_key.encode("utf-8")) < 32:
             raise ValueError("Production SECRET_KEY must contain at least 32 UTF-8 bytes")
+        try:
+            mfa_key = base64.b64decode(self.mfa_encryption_key, validate=True)
+        except (ValueError, base64.binascii.Error) as exc:
+            raise ValueError("Production MFA_ENCRYPTION_KEY must be Base64-encoded 32-byte key material") from exc
+        if len(mfa_key) != 32:
+            raise ValueError("Production MFA_ENCRYPTION_KEY must decode to exactly 32 bytes")
         origins = self.origin_list
         if "*" in origins or any(origin.startswith("http://") for origin in origins):
             raise ValueError("Production CORS origins must be explicit HTTPS origins")
