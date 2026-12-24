@@ -1,7 +1,5 @@
 import logging
 import os
-import secrets
-import string
 from datetime import datetime, timedelta
 
 from lab_system.app.auth.permissions import with_permission
@@ -13,19 +11,20 @@ from lab_system.app.utils.validators import validate_password
 logger = logging.getLogger(__name__)
 
 
-_ADMIN_PASSWORD_CHARS = string.ascii_letters + string.digits + "!@#$%^&*"
-
-
 def _generate_admin_password() -> str:
-    env_pw = os.environ.get("LAB_ADMIN_PASSWORD")
-    if env_pw:
-        return env_pw
-    return "".join(secrets.choice(_ADMIN_PASSWORD_CHARS) for _ in range(16))
+    env_pw = os.environ.get("LAB_ADMIN_PASSWORD", "")
+    if not env_pw:
+        raise ValidationError(
+            "LAB_ADMIN_PASSWORD must be configured before first startup; default admin credentials are disabled."
+        )
+    password_error = validate_password(env_pw)
+    if password_error:
+        raise ValidationError(f"LAB_ADMIN_PASSWORD is invalid: {password_error}")
+    return env_pw
 
 
 def seed_default_users():
     created = False
-    admin_password = ""
     with _db.get_conn() as conn:
         if conn.execute("SELECT COUNT(*) c FROM users").fetchone()["c"] == 0:
             now = datetime.now().isoformat(timespec="microseconds")
@@ -48,7 +47,7 @@ def seed_default_users():
         log_action(
             None, "admin_seeded", "Default admin account created on first startup"
         )
-        logger.debug(f"Admin password generated: {admin_password}")
+        logger.info("Initial administrator account created; password material was not logged.")
     return created
 
 
