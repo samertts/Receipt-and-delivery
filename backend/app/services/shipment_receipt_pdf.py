@@ -275,9 +275,10 @@ def generate_shipment_receipt_pdf(
     ]))
     story.extend([meta, Spacer(1, 3 * mm), _paragraph("تفاصيل العينات ضمن الشحنة", styles["body_bold"]), Spacer(1, 1 * mm)])
 
-    columns = [doc.width * 0.13, doc.width * 0.26, doc.width * 0.37, doc.width * 0.24]
+    columns = [doc.width * 0.28, doc.width * 0.18, doc.width * 0.19, doc.width * 0.27, doc.width * 0.08]
     table_rows = [[
-        _paragraph("الحالة", styles["table_bold"]),
+        _paragraph("حالة وبيانات الاستلام", styles["table_bold"]),
+        _paragraph("المستلم", styles["table_bold"]),
         _paragraph("نوع العينة", styles["table_bold"]),
         _paragraph("رقم العينة", styles["table_bold"]),
         _paragraph("ت", styles["table_bold"]),
@@ -293,14 +294,22 @@ def generate_shipment_receipt_pdf(
     for index, item in enumerate(items, start=1):
         state = item.get("receipt_status", "pending")
         counts[state] = counts.get(state, 0) + 1
+        details = [outcome_names.get(state, state)]
+        temperature = item.get("receipt_temperature_c")
+        if temperature is not None:
+            details.append(f"الحرارة: {temperature} °C")
+        note = item.get("exception_reason") or item.get("condition_note")
+        if note:
+            details.append(str(note))
         table_rows.append([
-            _paragraph(outcome_names.get(state, state), styles["table"]),
+            _paragraph(" | ".join(details), styles["table"]),
+            _paragraph(item.get("received_by") or "—", styles["table"]),
             _paragraph(item.get("specimen_type", "غير محدد"), styles["table"]),
             _paragraph(item.get("specimen_no", ""), styles["table"]),
             _paragraph(index, styles["table"]),
         ])
     if len(table_rows) == 1:
-        table_rows.append([_paragraph("لا توجد تفاصيل", styles["table"])] * 4)
+        table_rows.append([_paragraph("لا توجد تفاصيل", styles["table"])] * 5)
     specimen_table = Table(table_rows, colWidths=columns, repeatRows=1, hAlign="RIGHT")
     specimen_table.setStyle(TableStyle([
         ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#E2E8F0")),
