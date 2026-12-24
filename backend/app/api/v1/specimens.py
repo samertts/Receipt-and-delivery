@@ -941,6 +941,7 @@ def shipment_receipt_pdf(
             "receipt_status": item.receipt_status,
             "received_by": item_receivers.get(str(item.received_by), "") if item.received_by else "",
             "receipt_temperature_c": item.receipt_temperature_c,
+            "received_at": item.received_at,
             "condition_note": item.condition_note,
             "exception_reason": item.exception_reason,
         })
