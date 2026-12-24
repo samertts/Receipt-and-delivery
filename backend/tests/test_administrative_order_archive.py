@@ -9,6 +9,7 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from app.core.config import settings
 from app.models.administrative_order_document import AdministrativeOrderDocument
 from app.models.audit_log import AuditLog
+from app.models.organization import Organization
 from app.models.user import User
 
 
@@ -87,6 +88,32 @@ def test_archive_employee_order_upload_list_download_and_hash(
     assert db.query(AuditLog).filter(
         AuditLog.action_type == "administrative_order_downloaded"
     ).count() == 1
+
+
+def test_organization_archive_list_read_is_audited(client, db, admin_token):
+    organization = Organization(
+        name="Archive Test Organization",
+        code="ARCHIVE-TEST-ORG",
+        org_type="health_center",
+        status="active",
+    )
+    db.add(organization)
+    db.commit()
+
+    response = client.get(
+        f"/api/v1/administrative-orders/organizations/{organization.id}",
+        headers={"Authorization": f"Bearer {admin_token}"},
+    )
+    assert response.status_code == 200
+    assert response.json()["data"] == []
+
+    admin = db.query(User).filter(User.username == "admin").one()
+    audit = db.query(AuditLog).filter(
+        AuditLog.action_type == "administrative_order_organization_archive_listed"
+    ).one()
+    assert audit.user_id == str(admin.id)
+    assert str(organization.id) in audit.changes_json
+    assert '"document_count": 0' in audit.changes_json
 
 
 def test_archive_rejects_pdf_with_wrong_mime_or_truncated_content():
