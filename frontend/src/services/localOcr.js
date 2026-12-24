@@ -1,6 +1,25 @@
 let workerPromise = null;
 let recognitionInProgress = false;
 
+export function createProgressDispatcher() {
+  let activeCallback = null;
+  return {
+    setCallback(callback) {
+      activeCallback = typeof callback === 'function' ? callback : null;
+    },
+    publish(message) {
+      if (activeCallback) {
+        activeCallback({
+          status: String(message.status || 'processing'),
+          progress: Number.isFinite(message.progress) ? message.progress : 0,
+        });
+      }
+    },
+  };
+}
+
+const workerProgress = createProgressDispatcher();
+
 function deviceImageLimit() {
   const memory = Number(navigator.deviceMemory || 4);
   const cores = Number(navigator.hardwareConcurrency || 4);
@@ -120,7 +139,7 @@ async function toOptimizedCanvas(file) {
   }
 }
 
-async function getWorker(onProgress) {
+async function getWorker() {
   if (!workerPromise) {
     workerPromise = import('tesseract.js').then(({ createWorker }) =>
       createWorker('ara+eng', 1, {
@@ -128,14 +147,10 @@ async function getWorker(onProgress) {
         corePath: '/ocr/tesseract-core/',
         workerBlobURL: false,
         cacheMethod: 'write',
-        logger: (message) => {
-          if (typeof onProgress === 'function') {
-            onProgress({
-              status: String(message.status || 'processing'),
-              progress: Number.isFinite(message.progress) ? message.progress : 0,
-            });
-          }
-        },
+        // Resolve the current operation's callback at event time. The worker
+        // persists across component mounts, so capturing a component callback
+        // here would keep sending progress to an unmounted panel.
+        logger: (message) => workerProgress.publish(message),
       })
     ).catch((error) => {
       workerPromise = null;
@@ -158,12 +173,13 @@ export async function recognizeLocalImage(file, onProgress = () => {}) {
   }
 
   recognitionInProgress = true;
+  workerProgress.setCallback(onProgress);
   let canvas;
   try {
     onProgress({ status: 'فحص أبعاد الصورة قبل فك الترميز', progress: 0.02 });
     canvas = await toOptimizedCanvas(file);
     onProgress({ status: 'تحميل محرك OCR المحلي ونماذج العربية والإنجليزية', progress: 0.05 });
-    const worker = await getWorker(onProgress);
+    const worker = await getWorker();
     const result = await worker.recognize(canvas);
     const text = String(result.data?.text || '').trim();
     if (!text) throw new Error('لم يتم استخراج نص واضح؛ جرّب صورة أوضح وإضاءة أفضل');
@@ -179,6 +195,7 @@ export async function recognizeLocalImage(file, onProgress = () => {}) {
       canvas.width = 1;
       canvas.height = 1;
     }
+    workerProgress.setCallback(null);
     recognitionInProgress = false;
   }
 }
