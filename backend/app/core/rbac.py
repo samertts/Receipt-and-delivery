@@ -5,7 +5,9 @@ PERMISSION_ROLES: dict[str, tuple[str, ...]] = {
     "view_transactions": ("admin", "supervisor", "user", "auditor"),
     "create_transaction": ("admin", "supervisor", "user"),
     "edit_transaction": ("admin", "supervisor"),
-    "delete_transaction": ("admin",),
+    # Destructive record actions are limited to scoped operational supervisors;
+    # infrastructure administrators have no patient/specimen data scope.
+    "delete_transaction": ("supervisor",),
     # Supervisors administer accounts only inside their assigned organization subtree.
     "manage_users": ("admin", "supervisor"),
     "view_users": ("admin", "supervisor"),
