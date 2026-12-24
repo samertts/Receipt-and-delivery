@@ -154,6 +154,65 @@ class MFAService:
             raise UnauthorizedError("المستخدم غير موجود")
         return user
 
+    def rotate_recovery_codes(
+        self, user: User, code: str | None = None, recovery_code: str | None = None
+    ) -> list[str]:
+        if bool(code) == bool(recovery_code):
+            raise ValidationError("أدخل رمز المصادقة أو رمز استرداد واحداً فقط")
+        credential = (
+            self.db.query(UserMFA)
+            .filter(UserMFA.user_id == str(user.id))
+            .with_for_update()
+            .first()
+        )
+        if credential is None or not credential.enabled or not credential.secret_encrypted:
+            raise ConflictError("المصادقة الثنائية غير مفعّلة لهذا الحساب")
+        now = _utcnow()
+        if code:
+            try:
+                secret = decrypt_totp_secret(credential.secret_encrypted)
+            except (ValueError, RuntimeError) as exc:
+                raise UnauthorizedError("تعذر التحقق من سر المصادقة") from exc
+            matched_step = matching_totp_step(secret, code)
+            if matched_step is None or (
+                credential.last_totp_step is not None
+                and matched_step <= credential.last_totp_step
+            ):
+                raise UnauthorizedError("رمز المصادقة غير صحيح أو سبق استخدامه")
+            credential.last_totp_step = matched_step
+        else:
+            recovery_rows = (
+                self.db.query(MFARecoveryCode)
+                .filter(
+                    MFARecoveryCode.user_id == str(user.id),
+                    MFARecoveryCode.used_at.is_(None),
+                )
+                .with_for_update()
+                .all()
+            )
+            matched = next(
+                (row for row in recovery_rows if verify_recovery_code(recovery_code or "", row.code_hash)),
+                None,
+            )
+            if matched is None:
+                raise UnauthorizedError("رمز الاسترداد غير صحيح أو سبق استخدامه")
+            matched.used_at = now
+
+        codes = generate_recovery_codes()
+        self.db.query(MFARecoveryCode).filter(
+            MFARecoveryCode.user_id == str(user.id)
+        ).delete(synchronize_session=False)
+        for recovery in codes:
+            self.db.add(
+                MFARecoveryCode(
+                    user_id=str(user.id),
+                    code_hash=hash_recovery_code(recovery),
+                )
+            )
+        user.token_version += 1
+        self.db.commit()
+        return codes
+
     def start_enrollment(self, user: User) -> dict[str, str]:
         credential = (
             self.db.query(UserMFA)

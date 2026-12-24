@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import hashlib
 from typing import Any, Optional
 
 from app.core.jwt_compat import ExpiredSignatureError, JWTError, jwt
@@ -14,7 +15,7 @@ from app.core.exceptions import UnauthorizedError, ValidationError
 from app.core.security import validate_password_strength
 from app.models.blacklisted_token import BlacklistedToken
 from app.models.user import User
-from app.models.user_mfa import UserMFA
+from app.models.user_mfa import MFAChallenge, UserMFA
 from app.services.mfa_service import MFAService
 from app.repositories import UserRepository
 from app.services.security import (
@@ -101,8 +102,14 @@ class AuthService:
                 challenge_token, code=code, recovery_code=recovery_code
             )
         except UnauthorizedError:
+            challenge_hash = hashlib.sha256(challenge_token.encode("utf-8")).hexdigest()
+            failed_challenge = (
+                self.db.query(MFAChallenge)
+                .filter(MFAChallenge.token_hash == challenge_hash)
+                .first()
+            )
             log_audit(
-                user_id="unknown",
+                user_id=failed_challenge.user_id if failed_challenge else "unknown",
                 action_type="mfa_login_failed",
                 request=request,
                 details="فشل التحقق من تحدي المصادقة الثنائية",

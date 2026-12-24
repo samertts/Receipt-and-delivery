@@ -125,13 +125,14 @@ Implemented:
 - Persistent MFA credential, login-challenge, and recovery-code tables with a forward-only Alembic migration.
 - Five-minute hashed login challenges, five-attempt limit, token_version binding, single-use TOTP step enforcement, and one-time hashed recovery codes.
 - Authenticated enrollment API requiring current-password re-authentication, locally generated QR code, bilingual login challenge UI, and profile enrollment workflow.
+- Recovery-code rotation requires current password plus an unused TOTP step or recovery code; prior codes are replaced atomically, sessions are revoked, and fresh session tokens are issued.
 - Pending enrollment secrets expire after 10 minutes and are cleared when expired or successfully activated.
 - Persistent per-account MFA login cooldown after repeated failed factors, plus audit events for failed MFA verification and enrollment initiation.
 - MFA enforcement for administrator/supervisor protected operations in production/staging.
 
 Not yet implemented / not accepted:
 - MFA-specific distributed Valkey rate limits, challenge cleanup/retention, and operational monitoring; current per-account cooldown is persistent but not a substitute for distributed edge limits.
-- Recovery-code regeneration and controlled administrative reset workflow.
+- Controlled administrative MFA reset workflow with independent approval and recovery ownership.
 - Dedicated bootstrap process for the first administrator.
 - Full security review, multi-worker concurrency tests on PostgreSQL, backup/restore validation, and field acceptance.
 - User-facing UI and deployment verification on the separately maintained UI modernization branch.

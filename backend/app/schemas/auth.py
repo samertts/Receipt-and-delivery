@@ -69,3 +69,9 @@ class MFAEnrollmentStartRequest(BaseModel):
 
 class MFAEnrollmentVerifyRequest(BaseModel):
     code: str = Field(..., min_length=6, max_length=6)
+
+
+class MFARecoveryRotateRequest(BaseModel):
+    current_password: str = Field(..., min_length=1, max_length=128)
+    code: Optional[str] = Field(None, min_length=6, max_length=6)
+    recovery_code: Optional[str] = Field(None, min_length=32, max_length=39)

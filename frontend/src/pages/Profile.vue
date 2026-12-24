@@ -58,6 +58,22 @@
     <button type="button" @click="verifyEnrollment" :disabled="mfaLoading || mfaCode.length!==6" class="rounded-lg bg-blue-700 px-4 py-2 text-white disabled:opacity-50">{{ locale==='ar'?'تأكيد وتفعيل':'Verify and enable' }}</button>
    </div>
   </div>
+  <div v-if="mfaEnabled && !enrollment" class="grid max-w-md gap-2 border-t pt-4">
+   <h3 class="font-semibold">{{ locale==='ar'?'تدوير رموز الاسترداد':'Rotate recovery codes' }}</h3>
+   <p class="text-xs text-slate-500">{{ locale==='ar'?'يتطلب كلمة المرور الحالية ورمز مصادقة جديداً أو رمز استرداد غير مستخدم. سيؤدي ذلك إلى إبطال كل الرموز القديمة والجلسات السابقة.':'Requires your current password and a fresh authenticator code or unused recovery code. All previous recovery codes and sessions will be invalidated.' }}</p>
+   <label class="text-sm">{{ locale==='ar'?'كلمة المرور الحالية':'Current password' }}
+    <input v-model="rotatePassword" type="password" autocomplete="current-password" maxlength="128" class="mt-1 w-full rounded border p-2"/>
+   </label>
+   <label class="text-sm">{{ locale==='ar'?'رمز المصادقة (6 أرقام)':'Authenticator code (6 digits)' }}
+    <input v-model="rotateCode" inputmode="numeric" maxlength="6" class="mt-1 w-full rounded border p-2 font-mono" placeholder="000000"/>
+   </label>
+   <label class="text-sm">{{ locale==='ar'?'أو رمز استرداد غير مستخدم':'Or an unused recovery code' }}
+    <input v-model="rotateRecoveryCode" maxlength="39" class="mt-1 w-full rounded border p-2 font-mono" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX"/>
+   </label>
+   <button type="button" @click="rotateRecoveryCodes" :disabled="mfaLoading || !rotatePassword || (!!rotateCode === !!rotateRecoveryCode)" class="w-fit rounded-lg border border-blue-700 px-4 py-2 text-sm text-blue-800 disabled:opacity-50">
+    {{ locale==='ar'?'التحقق وإصدار رموز جديدة':'Verify and issue new codes' }}
+   </button>
+  </div>
   <div v-if="recoveryCodes.length" class="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950 space-y-2">
    <strong>{{ locale==='ar'?'رموز الاسترداد — تظهر مرة واحدة فقط':'Recovery codes — shown only once' }}</strong>
    <p>{{ locale==='ar'?'احفظها في مكان آمن خارج هذا الجهاز. كل رمز يستخدم مرة واحدة عند فقدان تطبيق المصادقة.':'Store these securely outside this device. Each code can be used once if you lose access to your authenticator.' }}</p>
@@ -77,12 +93,25 @@ import {useLocale} from '../composables/useLocale'
 const auth=useAuthStore(),router=useRouter()
 const {locale,direction}=useLocale()
 const current=ref(''),next=ref(''),confirm=ref(''),saving=ref(false),error=ref(''),notice=ref('')
-const mfaEnabled=ref(false),mfaLoading=ref(false),mfaError=ref(''),enrollment=ref(null),mfaCode=ref(''),mfaCurrentPassword=ref(''),recoveryCodes=ref([])
+const mfaEnabled=ref(false),mfaLoading=ref(false),mfaError=ref(''),enrollment=ref(null),mfaCode=ref(''),mfaCurrentPassword=ref(''),recoveryCodes=ref([]),rotatePassword=ref(''),rotateCode=ref(''),rotateRecoveryCode=ref('')
 function roleLabel(r){return ({admin:locale.value==='ar'?'مدير النظام':'Administrator',supervisor:locale.value==='ar'?'مشرف':'Supervisor',user:locale.value==='ar'?'موظف تشغيل':'Operator',auditor:locale.value==='ar'?'مدقق':'Auditor'})[r]||'—'}
 async function change(){error.value='';notice.value='';if(next.value!==confirm.value){error.value=locale.value==='ar'?'كلمتا المرور الجديدتان غير متطابقتين.':'New passwords do not match.';return}if(current.value===next.value){error.value=locale.value==='ar'?'يجب اختيار كلمة مرور مختلفة عن الحالية.':'Choose a password different from the current one.';return}saving.value=true;try{await auth.changePassword(current.value,next.value);current.value='';next.value='';confirm.value='';notice.value=locale.value==='ar'?'تم تغيير كلمة المرور. سجّل الدخول مجدداً.':'Password changed. Please sign in again.';await router.replace('/')}catch(e){error.value=e.apiMessage|| (locale.value==='ar'?'تعذر تغيير كلمة المرور.':'Could not change password.')}finally{saving.value=false}}
 async function loadMfaStatus(){try{const response=await authApi.mfaStatus();mfaEnabled.value=!!response.data?.enabled}catch(e){mfaError.value=e.apiMessage||'Unable to load MFA status'}}
 async function startEnrollment(){mfaLoading.value=true;mfaError.value='';try{const response=await authApi.mfaEnrollStart({current_password:mfaCurrentPassword.value});enrollment.value=response.data;mfaCode.value='';mfaCurrentPassword.value=''}catch(e){mfaError.value=e.apiMessage||'Could not start MFA enrollment'}finally{mfaLoading.value=false}}
 async function verifyEnrollment(){mfaLoading.value=true;mfaError.value='';try{const response=await authApi.mfaEnrollVerify({code:mfaCode.value});mfaEnabled.value=true;recoveryCodes.value=response.data?.recovery_codes||[];enrollment.value=null;mfaCode.value='';await auth.loadProfile(true)}catch(e){mfaError.value=e.apiMessage||'MFA verification failed'}finally{mfaLoading.value=false}}
+async function rotateRecoveryCodes(){
+ mfaLoading.value=true;mfaError.value='';
+ try{
+  const payload={current_password:rotatePassword.value};
+  if(rotateCode.value)payload.code=rotateCode.value;
+  if(rotateRecoveryCode.value)payload.recovery_code=rotateRecoveryCode.value;
+  const response=await authApi.mfaRotateRecoveryCodes(payload);
+  recoveryCodes.value=response.data?.recovery_codes||[];
+  rotatePassword.value='';rotateCode.value='';rotateRecoveryCode.value='';
+  await auth.loadProfile(true);
+ }catch(e){mfaError.value=e.apiMessage||(locale.value==='ar'?'تعذر تدوير رموز الاسترداد.':'Could not rotate recovery codes.')}
+ finally{mfaLoading.value=false}
+}
 async function copyRecoveryCodes(){try{await navigator.clipboard.writeText(recoveryCodes.value.join('\n'))}catch{mfaError.value=locale.value==='ar'?'تعذر النسخ؛ انسخ الرموز يدوياً.':'Copy failed; copy the codes manually.'}}
 onMounted(loadMfaStatus)
 </script>

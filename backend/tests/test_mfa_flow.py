@@ -293,3 +293,73 @@ def test_mfa_pending_enrollment_expires_after_ten_minutes(client, db):
     db.refresh(credential)
     assert credential.secret_encrypted is None
     assert credential.pending_enrollment_expires_at is None
+
+
+def test_recovery_code_rotation_invalidates_previous_codes_and_sessions(client, db):
+    _create_admin(db, "mfa-rotate-codes")
+    first = client.post(
+        "/api/v1/auth/login",
+        json={"username": "mfa-rotate-codes", "password": "Admin@123"},
+    )
+    token = _data(first)["access_token"]
+    secret, enrolled_step, old_codes, _ = _enroll(client, "mfa-rotate-codes", token)
+
+    rotated = client.post(
+        "/api/v1/auth/mfa/recovery-codes/rotate",
+        json={
+            "current_password": "Admin@123",
+            "code": _totp_at(secret, enrolled_step + 1),
+        },
+        headers=_bearer(token),
+    )
+    assert rotated.status_code == 200, rotated.text
+    new_codes = _data(rotated)["recovery_codes"]
+    assert len(new_codes) == 10
+    assert len(set(new_codes)) == 10
+
+    stale = client.get("/api/v1/auth/me", headers=_bearer(token))
+    assert stale.status_code == 401
+
+    login = client.post(
+        "/api/v1/auth/login",
+        json={"username": "mfa-rotate-codes", "password": "Admin@123"},
+    )
+    old_code = client.post(
+        "/api/v1/auth/mfa/verify-login",
+        json={"challenge_token": _data(login)["challenge_token"], "recovery_code": old_codes[0]},
+    )
+    assert old_code.status_code == 401
+
+    fresh_login = client.post(
+        "/api/v1/auth/login",
+        json={"username": "mfa-rotate-codes", "password": "Admin@123"},
+    )
+    new_code = client.post(
+        "/api/v1/auth/mfa/verify-login",
+        json={"challenge_token": _data(fresh_login)["challenge_token"], "recovery_code": new_codes[0]},
+    )
+    assert new_code.status_code == 200, new_code.text
+
+
+def test_recovery_code_rotation_requires_current_password_and_factor(client, db):
+    _create_admin(db, "mfa-rotate-reauth")
+    first = client.post(
+        "/api/v1/auth/login",
+        json={"username": "mfa-rotate-reauth", "password": "Admin@123"},
+    )
+    token = _data(first)["access_token"]
+    secret, enrolled_step, _, _ = _enroll(client, "mfa-rotate-reauth", token)
+
+    wrong_password = client.post(
+        "/api/v1/auth/mfa/recovery-codes/rotate",
+        json={"current_password": "Wrong@123", "code": _totp_at(secret, enrolled_step + 1)},
+        headers=_bearer(token),
+    )
+    assert wrong_password.status_code == 401
+
+    no_factor = client.post(
+        "/api/v1/auth/mfa/recovery-codes/rotate",
+        json={"current_password": "Admin@123"},
+        headers=_bearer(token),
+    )
+    assert no_factor.status_code == 422
