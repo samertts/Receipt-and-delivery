@@ -27,6 +27,10 @@ def test_staff_profile_update_is_audited(client, admin_token, db):
             "job_title": "مسؤول مختبر",
             "grade": "السابعة / المرحلة 3",
             "employment_status": "active",
+            "administrative_order_number": "BLS-2026-001",
+            "administrative_order_date": "2026-12-24",
+            "administrative_issuing_authority": "دائرة صحة بابل",
+            "administrative_effective_date": "2026-12-25",
         },
         headers={"Authorization": f"Bearer {admin_token}"},
     )
@@ -97,7 +101,10 @@ def test_organization_responsible_can_be_replaced_and_transfer_is_guarded(client
 
     allowed_transfer = client.put(
         f"/api/users/{first.id}",
-        json={"organization_id": str(destination.id)},
+        json={"organization_id": str(destination.id), "administrative_order_number": "BLS-2026-001",
+            "administrative_order_date": "2026-12-24",
+            "administrative_issuing_authority": "دائرة صحة بابل",
+            "administrative_effective_date": "2026-12-25",},
         headers=headers,
     )
     assert allowed_transfer.status_code == 200
@@ -144,10 +151,39 @@ def test_retirement_disables_login(client, admin_token, db):
 
     response = client.put(
         f"/api/users/{staff.id}",
-        json={"employment_status": "retired"},
+        json={"employment_status": "retired", "administrative_order_number": "BLS-2026-001",
+            "administrative_order_date": "2026-12-24",
+            "administrative_issuing_authority": "دائرة صحة بابل",
+            "administrative_effective_date": "2026-12-25",},
         headers={"Authorization": f"Bearer {admin_token}"},
     )
     assert response.status_code == 200
     db.refresh(staff)
     assert staff.employment_status == "retired"
     assert staff.status == "inactive"
+
+
+
+def test_staff_change_requires_official_order_metadata(client, admin_token, db):
+    organization = Organization(name="Order Required Org", code="ORDER-REQUIRED-ORG", status="active")
+    db.add(organization)
+    db.flush()
+    staff = User(
+        username="order-required-user",
+        full_name="Order Required User",
+        password_hash="not-used-in-this-test",
+        role="user",
+        status="active",
+        organization_id=str(organization.id),
+    )
+    db.add(staff)
+    db.commit()
+
+    response = client.put(
+        f"/api/users/{staff.id}",
+        json={"job_title": "مسؤول مختبر"},
+        headers={"Authorization": f"Bearer {admin_token}"},
+    )
+    assert response.status_code == 422
+    db.refresh(staff)
+    assert staff.job_title == ""
