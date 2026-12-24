@@ -237,3 +237,19 @@ The current Compose stack does not install or schedule a PostgreSQL backup agent
 The legacy receipt/transaction tables and their records are retained. The BLS-Track specimen module does not automatically convert old aggregate `TransactionItem` quantities into individual `Specimen` records: aggregate counts do not prove the identity, collection time, custody chain, or handling history of each physical sample. Converting them into synthetic specimens would create false traceability.
 
 The pilot begins with individually registered specimens. Historical backfill is permitted only when source records provide a verifiable per-specimen identity and custody evidence, and after a reviewed, reversible import plan has been tested on a sanitized copy. Until then, legacy records remain historical records and are not mixed into live specimen counts or chain-of-custody metrics.
+
+
+## 21. MFA encryption-key rotation procedure
+
+The application supports a bounded temporary key ring: one active MFA_ENCRYPTION_KEY plus up to two comma-separated previous keys in MFA_ENCRYPTION_KEY_PREVIOUS. New enrollment always uses the active key. Previous keys are decryption-only.
+
+Use the exact staged procedure in BACKUP_AND_RECOVERY_GUIDE.md. The operator must:
+
+- Verify a restorable database backup and independent key escrow before rotation.
+- Upgrade all application instances to key-ring-capable code before changing active key material.
+- Configure the new active key and old previous key consistently on all nodes.
+- Run the read-only verification command before the explicit --apply operation.
+- Re-run read-only verification after re-encryption, remove the old key from runtime configuration, and verify TOTP login on controlled accounts.
+- Record the maintenance window, operator, approval, backup ID, before/after key fingerprints (never key values), number of re-encrypted credentials, and verification result in the controlled operations log.
+
+Do not run multiple rotation jobs concurrently. This procedure is implemented in the development branch but has not yet been rehearsed on a sanitized production-like PostgreSQL copy; production acceptance remains blocked.

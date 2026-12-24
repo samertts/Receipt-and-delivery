@@ -66,6 +66,7 @@ services:
       ENVIRONMENT: production
       SECRET_KEY: ${SECRET_KEY:?Must set a strong SECRET_KEY}
       MFA_ENCRYPTION_KEY: ${MFA_ENCRYPTION_KEY:?Must set dedicated MFA_ENCRYPTION_KEY}
+      MFA_ENCRYPTION_KEY_PREVIOUS: ${MFA_ENCRYPTION_KEY_PREVIOUS:-}
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:?Must set explicit HTTPS ALLOWED_ORIGINS}
       DATABASE_URL: "postgresql+psycopg://bls_migrator:${POSTGRES_MIGRATOR_PASSWORD:?Must set POSTGRES_MIGRATOR_PASSWORD}@db:5432/lab_txn"
     depends_on:

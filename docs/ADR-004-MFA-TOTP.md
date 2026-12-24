@@ -121,6 +121,7 @@ MFA enrollment, factor reset, password reset, account disablement, and recovery 
 
 Implemented:
 - AES-256-GCM secret encryption with a dedicated Base64 32-byte MFA_ENCRYPTION_KEY; production/staging configuration rejects a missing or malformed key.
+- Bounded decryption-only key ring (active key plus up to two previous keys), with new encryptions always using the active key and an explicit dry-run/apply re-encryption utility.
 - RFC 6238 TOTP verification, 160-bit secret generation, and RFC test-vector coverage.
 - Persistent MFA credential, login-challenge, and recovery-code tables with a forward-only Alembic migration.
 - Five-minute hashed login challenges, five-attempt limit, token_version binding, single-use TOTP step enforcement, and one-time hashed recovery codes.
@@ -134,7 +135,7 @@ Not yet implemented / not accepted:
 - MFA-specific distributed Valkey rate limits, challenge cleanup/retention, and operational monitoring; current per-account cooldown is persistent but not a substitute for distributed edge limits.
 - Controlled administrative MFA reset workflow with independent approval and recovery ownership.
 - Dedicated bootstrap process for the first administrator.
-- Full security review, multi-worker concurrency tests on PostgreSQL, backup/restore validation, and field acceptance.
+- Execute and rehearse the key-rotation procedure against a sanitized PostgreSQL copy; full security review, multi-worker concurrency tests on PostgreSQL, backup/restore validation, and field acceptance.
 - UI modernization branch parity and deployment verification remain to be completed.
 
 The above implementation is not a production authorization. Keep PR #23 in Draft until all required gates pass.

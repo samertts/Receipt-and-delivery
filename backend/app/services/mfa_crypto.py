@@ -37,17 +37,40 @@ def _decode_secret(secret: str) -> bytes:
     return base64.b32decode(normalized + "=" * ((8 - len(normalized) % 8) % 8))
 
 
+def _decode_encryption_key(encoded: str, *, label: str) -> bytes:
+    try:
+        key = base64.b64decode(encoded, validate=True)
+    except (ValueError, base64.binascii.Error) as exc:
+        raise RuntimeError(f"{label} must be Base64-encoded 32-byte key material") from exc
+    if len(key) != 32:
+        raise RuntimeError(f"{label} must decode to exactly 32 bytes")
+    return key
+
+
 def _encryption_key() -> bytes:
     encoded = settings.mfa_encryption_key.strip()
     if not encoded:
         raise RuntimeError("MFA_ENCRYPTION_KEY is required to use TOTP MFA")
-    try:
-        key = base64.b64decode(encoded, validate=True)
-    except (ValueError, base64.binascii.Error) as exc:
-        raise RuntimeError("MFA_ENCRYPTION_KEY must be Base64-encoded 32-byte key material") from exc
-    if len(key) != 32:
-        raise RuntimeError("MFA_ENCRYPTION_KEY must decode to exactly 32 bytes")
-    return key
+    return _decode_encryption_key(encoded, label="MFA_ENCRYPTION_KEY")
+
+
+def _encryption_keys() -> list[bytes]:
+    """Return active key first, followed by a small bounded decryption-only key ring."""
+    active = _encryption_key()
+    previous_values = [
+        value.strip()
+        for value in settings.mfa_encryption_key_previous.split(",")
+        if value.strip()
+    ]
+    if len(previous_values) > 2:
+        raise RuntimeError("At most two previous MFA encryption keys may be configured")
+    keys = [active]
+    for value in previous_values:
+        previous = _decode_encryption_key(value, label="MFA_ENCRYPTION_KEY_PREVIOUS")
+        if previous in keys:
+            raise RuntimeError("MFA encryption keys must be unique")
+        keys.append(previous)
+    return keys
 
 
 def encrypt_totp_secret(secret: str) -> str:
@@ -61,18 +84,22 @@ def encrypt_totp_secret(secret: str) -> str:
 
 def decrypt_totp_secret(encrypted: str) -> str:
     """Decrypt a versioned TOTP secret and fail closed on tampering/key mismatch."""
-    key = _encryption_key()
     try:
         packed = base64.urlsafe_b64decode(encrypted.encode("ascii"))
         if len(packed) < 2 + _AEAD_NONCE_BYTES + 16 or packed[:2] != b"v1":
             raise ValueError("Unsupported encrypted TOTP secret format")
         nonce = packed[2 : 2 + _AEAD_NONCE_BYTES]
         ciphertext = packed[2 + _AEAD_NONCE_BYTES :]
-        plaintext = AESGCM(key).decrypt(nonce, ciphertext, _AEAD_CONTEXT)
-        secret = plaintext.decode("ascii")
-        _decode_secret(secret)
-        return secret
-    except (ValueError, UnicodeError, InvalidTag) as exc:
+        for key in _encryption_keys():
+            try:
+                plaintext = AESGCM(key).decrypt(nonce, ciphertext, _AEAD_CONTEXT)
+            except InvalidTag:
+                continue
+            secret = plaintext.decode("ascii")
+            _decode_secret(secret)
+            return secret
+        raise ValueError("No configured MFA encryption key can decrypt this secret")
+    except (ValueError, UnicodeError) as exc:
         raise ValueError("Encrypted TOTP secret is invalid or cannot be decrypted") from exc
 
 

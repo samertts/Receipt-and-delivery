@@ -4,6 +4,7 @@ import os
 os.environ["TESTING"] = "1"
 os.environ["SECRET_KEY"] = "test-secret-key-for-testing-only"
 os.environ["MFA_ENCRYPTION_KEY"] = base64.b64encode(b"mfa-test-key-material-32-bytes!!").decode("ascii")
+os.environ["MFA_ENCRYPTION_KEY_PREVIOUS"] = ""
 os.environ["ALLOWED_ORIGINS"] = "http://testserver"
 os.environ["LOG_LEVEL"] = "CRITICAL"
 

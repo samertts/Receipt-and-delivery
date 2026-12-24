@@ -39,6 +39,7 @@ def test_production_accepts_explicit_https_origin_and_database():
         environment="production",
         secret_key=STRONG_SECRET,
         mfa_encryption_key=MFA_KEY,
+        mfa_encryption_key_previous=base64.b64encode(b"mfa-old-key-material-32-bytes!!!").decode("ascii"),
         database_url="postgresql+psycopg://user:strong-pass@db:5432/lab_txn",
         allowed_origins="https://lab.example",
         redis_url="redis://default:strong-pass@valkey:6379/0",
@@ -125,3 +126,49 @@ def test_development_secret_generation_is_stable_under_concurrency(tmp_path, mon
     assert len(set(keys)) == 1
     assert (tmp_path / "generated-secret.json").exists()
     assert (tmp_path / "generated-secret.json").stat().st_mode & 0o777 == 0o600
+
+
+def test_production_rejects_invalid_previous_mfa_encryption_key():
+    settings = Settings(
+        environment="production",
+        secret_key=STRONG_SECRET,
+        mfa_encryption_key=MFA_KEY,
+        mfa_encryption_key_previous="not-base64",
+        database_url="postgresql+psycopg://user:strong-pass@db:5432/lab_txn",
+        allowed_origins="https://lab.example",
+        redis_url="redis://default:strong-pass@valkey:6379/0",
+    )
+    with pytest.raises(ValueError, match="MFA_ENCRYPTION_KEY_PREVIOUS"):
+        settings.validate_runtime_security()
+
+
+def test_production_rejects_duplicate_active_and_previous_mfa_keys():
+    settings = Settings(
+        environment="production",
+        secret_key=STRONG_SECRET,
+        mfa_encryption_key=MFA_KEY,
+        mfa_encryption_key_previous=MFA_KEY,
+        database_url="postgresql+psycopg://user:strong-pass@db:5432/lab_txn",
+        allowed_origins="https://lab.example",
+        redis_url="redis://default:strong-pass@valkey:6379/0",
+    )
+    with pytest.raises(ValueError, match="unique"):
+        settings.validate_runtime_security()
+
+
+def test_production_limits_previous_mfa_key_ring_size():
+    previous = ",".join(
+        base64.b64encode(bytes([index]) * 32).decode("ascii")
+        for index in (1, 2, 3)
+    )
+    settings = Settings(
+        environment="production",
+        secret_key=STRONG_SECRET,
+        mfa_encryption_key=MFA_KEY,
+        mfa_encryption_key_previous=previous,
+        database_url="postgresql+psycopg://user:strong-pass@db:5432/lab_txn",
+        allowed_origins="https://lab.example",
+        redis_url="redis://default:strong-pass@valkey:6379/0",
+    )
+    with pytest.raises(ValueError, match="At most two previous"):
+        settings.validate_runtime_security()

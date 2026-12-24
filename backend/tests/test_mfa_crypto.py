@@ -20,6 +20,7 @@ def _set_test_key(monkeypatch):
         "mfa_encryption_key",
         base64.b64encode(b"mfa-test-key-material-32-bytes!!").decode("ascii"),
     )
+    monkeypatch.setattr(settings, "mfa_encryption_key_previous", "")
 
 
 def test_totp_secret_has_at_least_160_bits():
@@ -99,3 +100,30 @@ def test_recovery_code_count_is_bounded():
         generate_recovery_codes(0)
     with pytest.raises(ValueError):
         generate_recovery_codes(21)
+
+
+def test_totp_secret_decrypts_with_previous_key_and_encrypts_with_active_key(monkeypatch):
+    old_key = base64.b64encode(b"mfa-old-key-material-32-bytes!!!").decode("ascii")
+    new_key = base64.b64encode(b"mfa-new-key-material-32-bytes!!!").decode("ascii")
+    secret = generate_totp_secret()
+
+    monkeypatch.setattr(settings, "mfa_encryption_key", old_key)
+    monkeypatch.setattr(settings, "mfa_encryption_key_previous", "")
+    encrypted_with_old_key = encrypt_totp_secret(secret)
+
+    monkeypatch.setattr(settings, "mfa_encryption_key", new_key)
+    monkeypatch.setattr(settings, "mfa_encryption_key_previous", old_key)
+    assert decrypt_totp_secret(encrypted_with_old_key) == secret
+
+    encrypted_with_new_key = encrypt_totp_secret(secret)
+    monkeypatch.setattr(settings, "mfa_encryption_key_previous", "")
+    assert decrypt_totp_secret(encrypted_with_new_key) == secret
+    with pytest.raises(ValueError):
+        decrypt_totp_secret(encrypted_with_old_key)
+
+
+def test_totp_secret_decryption_rejects_invalid_previous_key(monkeypatch):
+    _set_test_key(monkeypatch)
+    monkeypatch.setattr(settings, "mfa_encryption_key_previous", "not-base64")
+    with pytest.raises(RuntimeError, match="MFA_ENCRYPTION_KEY_PREVIOUS"):
+        decrypt_totp_secret(encrypt_totp_secret(generate_totp_secret()))
