@@ -92,6 +92,7 @@ class UserService:
             password_hash=hash_password(password),
             role=role,
             organization_id=organization_id,
+            must_change_password=True,
         )
         log_audit(
             user_id=str(current_user.id) if current_user else "system",
@@ -175,6 +176,7 @@ class UserService:
             if error:
                 raise ValidationError(error)
             update_kwargs["password_hash"] = hash_password(password)
+            update_kwargs["must_change_password"] = True
         if update_kwargs:
             user = self.repo.update(user_id, **update_kwargs)
         log_audit(
