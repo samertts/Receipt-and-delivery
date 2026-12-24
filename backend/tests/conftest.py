@@ -66,6 +66,23 @@ def setup_db():
     reset_container()
     connection = _get_connection()
     Base.metadata.create_all(bind=connection)
+    if connection.dialect.name == "sqlite":
+        # The unit-test database uses metadata.create_all rather than Alembic.
+        # Install the same append-only guards as the administrative-order migration.
+        connection.exec_driver_sql("""
+            CREATE TRIGGER IF NOT EXISTS trg_admin_order_archive_no_update
+            BEFORE UPDATE ON administrative_order_documents
+            BEGIN
+                SELECT RAISE(ABORT, 'administrative order archive is append-only');
+            END
+        """)
+        connection.exec_driver_sql("""
+            CREATE TRIGGER IF NOT EXISTS trg_admin_order_archive_no_delete
+            BEFORE DELETE ON administrative_order_documents
+            BEGIN
+                SELECT RAISE(ABORT, 'administrative order archive is append-only');
+            END
+        """)
     try:
         yield
     finally:
