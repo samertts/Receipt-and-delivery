@@ -14,7 +14,7 @@ import Sidebar from '../src/components/Sidebar.vue'
 import { useAuthStore } from '../src/stores/auth'
 import { setLocale } from '../src/composables/useLocale'
 
-function mountSidebar() {
+function mountSidebar({ mobileOpen = false } = {}) {
   const pinia = createPinia()
   setActivePinia(pinia)
   const auth = useAuthStore()
@@ -29,7 +29,7 @@ function mountSidebar() {
   ]
 
   return mount(Sidebar, {
-    props: { collapsed: false },
+    props: { collapsed: false, mobileOpen },
     global: {
       plugins: [pinia],
       stubs: {
@@ -56,6 +56,15 @@ describe('BLS navigation UI', () => {
 
     expect(wrapper.get('nav[aria-label="التنقل الرئيسي"]').exists()).toBe(true)
     expect(wrapper.get('a[href="/dashboard"]').attributes('aria-current')).toBe('page')
+  })
+
+  it('renders the mobile drawer and emits close after navigation', async () => {
+    setLocale('ar')
+    const wrapper = mountSidebar({ mobileOpen: true })
+
+    expect(wrapper.classes()).toContain('fixed')
+    await wrapper.get('a[href="/specimens"]').trigger('click')
+    expect(wrapper.emitted('close')).toHaveLength(1)
   })
 
   it('uses English navigation labels when English is selected', () => {
