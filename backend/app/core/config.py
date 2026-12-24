@@ -1,5 +1,7 @@
+import base64
 import json
 import os
+import re
 import secrets
 from pathlib import Path
 from threading import Lock
@@ -94,6 +96,15 @@ class Settings(BaseSettings):
 
     redis_url: str = ""
 
+    # Production archive security: scanner plus versioned AES-256-GCM keyring.
+    clamav_host: str = ""
+    clamav_port: int = 3310
+    malware_scan_required: bool = False
+    malware_scan_timeout_seconds: float = 10.0
+    malware_scan_max_signature_age_hours: int = 72
+    admin_order_encryption_keys: str = ""
+    admin_order_encryption_active_key_id: str = ""
+
     gula_base_url: str = ""
     gula_access_token: str = ""
     gula_tenant_id: str = ""
@@ -143,6 +154,38 @@ class Settings(BaseSettings):
             raise ValueError(
                 "Production REDIS_URL must use an authenticated redis:// or rediss:// connection"
             )
+        if not self.malware_scan_required:
+            raise ValueError("Production requires MALWARE_SCAN_REQUIRED=true")
+        if not self.clamav_host.strip() or not 1 <= self.clamav_port <= 65535:
+            raise ValueError("Production requires a valid CLAMAV_HOST and CLAMAV_PORT")
+        if self.malware_scan_timeout_seconds <= 0:
+            raise ValueError("MALWARE_SCAN_TIMEOUT_SECONDS must be positive")
+        if self.malware_scan_max_signature_age_hours <= 0:
+            raise ValueError("MALWARE_SCAN_MAX_SIGNATURE_AGE_HOURS must be positive")
+
+        try:
+            keyring = json.loads(self.admin_order_encryption_keys)
+        except (TypeError, json.JSONDecodeError) as exc:
+            raise ValueError("ADMIN_ORDER_ENCRYPTION_KEYS must be a JSON keyring") from exc
+        if (
+            not isinstance(keyring, dict)
+            or not self.admin_order_encryption_active_key_id
+            or self.admin_order_encryption_active_key_id not in keyring
+        ):
+            raise ValueError("Production requires an active ADMIN_ORDER_ENCRYPTION_ACTIVE_KEY_ID in the keyring")
+        for key_id, encoded_key in keyring.items():
+            if (
+                not isinstance(key_id, str)
+                or not re.fullmatch(r"[A-Za-z0-9_-]{1,32}", key_id)
+                or not isinstance(encoded_key, str)
+            ):
+                raise ValueError("ADMIN_ORDER_ENCRYPTION_KEYS contains an invalid key ID or value")
+            try:
+                decoded_key = base64.b64decode(encoded_key, validate=True)
+            except (ValueError, TypeError) as exc:
+                raise ValueError(f"Encryption key {key_id} must be valid base64") from exc
+            if len(decoded_key) != 32:
+                raise ValueError(f"Encryption key {key_id} must decode to exactly 32 bytes")
 
 
 settings = Settings()

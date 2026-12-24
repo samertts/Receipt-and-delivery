@@ -1,5 +1,7 @@
 # Admin Guide - نظام إدارة الاستلام المختبري
 
+> **Production note:** This guide contains legacy desktop and administration steps. For production deployment, database roles, encryption-key handling, and malware-scanner requirements, follow [DEPLOYMENT.md](DEPLOYMENT.md), [archive encryption](docs/ADMIN_ORDER_ENCRYPTION.md), and [ClamAV operations](docs/CLAMAV_OPERATIONS.md). Do not use shared/default credentials.
+
 ## Installation
 
 ### Desktop Application
@@ -37,7 +39,7 @@ uvicorn app.main:app --host 0.0.0.0 --port 8000
 docker-compose up -d
 
 # Production
-docker-compose -f docker-compose.prod.yml up -d
+docker compose --profile malware-scan -f docker-compose.prod.yml up -d
 ```
 
 ## Configuration

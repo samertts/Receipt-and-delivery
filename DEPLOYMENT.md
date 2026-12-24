@@ -110,16 +110,17 @@ The initialization script in `deploy/postgres/init` runs **only when PostgreSQL 
 
 ### 2.4 Build, migrate once, and start
 
-Do not let every backend replica run Alembic at startup. Apply migrations exactly once from the designated deployment operator after a verified backup:
+Production administrative-order uploads require both the ClamAV malware-scanning profile and an AES-256-GCM encryption keyring. Do not let every backend replica run Alembic at startup. Apply migrations exactly once from the designated deployment operator after a verified backup:
 
 ```bash
-docker compose -f docker-compose.prod.yml build
-docker compose -f docker-compose.prod.yml up -d db
-docker compose -f docker-compose.prod.yml ps db
-docker compose -f docker-compose.prod.yml --profile migration run --rm migrate
-docker compose -f docker-compose.prod.yml up -d backend frontend
-docker compose -f docker-compose.prod.yml ps
+docker compose --profile migration --profile malware-scan -f docker-compose.prod.yml build
+docker compose --profile migration --profile malware-scan -f docker-compose.prod.yml up -d db valkey
+docker compose --profile migration --profile malware-scan -f docker-compose.prod.yml run --rm migrate
+docker compose --profile malware-scan -f docker-compose.prod.yml up -d
+docker compose --profile malware-scan -f docker-compose.prod.yml ps
 ```
+
+Set ADMIN_ORDER_ENCRYPTION_KEYS and ADMIN_ORDER_ENCRYPTION_ACTIVE_KEY_ID in the protected environment before running Compose. The scanner must become healthy and its signatures must be no older than 72 hours before administrative-order uploads are accepted. If scanning or encryption is unavailable, the upload is rejected. See [ClamAV operations](docs/CLAMAV_OPERATIONS.md) and [archive encryption/key management](docs/ADMIN_ORDER_ENCRYPTION.md).
 
 Keep `RUN_MIGRATIONS=false` on all application nodes. The migration profile is a one-shot job; do not run it concurrently on primary and standby sites.
 
@@ -241,7 +242,13 @@ source venv/bin/activate
 DATABASE_URL='postgresql+psycopg://bls_migrator:<migrator-secret>@localhost:5432/lab_txn' alembic -c alembic.ini upgrade head
 ```
 
-### 3.5 Create Storage Directory
+### 3.5 Archive Scanning and Encryption (Bare Metal)
+
+Before enabling administrative-order uploads, provide a private ClamAV 1.5.5-or-newer daemon reachable only over localhost or a trusted internal interface. Configure the backend with CLAMAV_HOST, CLAMAV_PORT, MALWARE_SCAN_REQUIRED=true, MALWARE_SCAN_TIMEOUT_SECONDS=10 and MALWARE_SCAN_MAX_SIGNATURE_AGE_HOURS=72. Keep the signature database fresh; stale signatures block uploads.
+
+Configure ADMIN_ORDER_ENCRYPTION_KEYS as a JSON keyring containing base64-encoded 32-byte keys and ADMIN_ORDER_ENCRYPTION_ACTIVE_KEY_ID as the active key ID. Inject these values from Vault or an approved secret manager into the backend service environment; do not put key material in Git or the database. Production startup rejects missing scanner or encryption configuration. See [ClamAV operations](docs/CLAMAV_OPERATIONS.md) and [archive encryption](docs/ADMIN_ORDER_ENCRYPTION.md).
+
+### 3.6 Create Storage Directory
 
 ```bash
 mkdir -p /opt/lab-receipt-system/backend/storage
@@ -400,6 +407,12 @@ The FastAPI service environment must contain only the runtime database URL and a
 | `SECRET_KEY` | JWT signing key (generate with `secrets.token_hex(32)`) | protected 64-hex value |
 | `DATABASE_URL` | Limited application connection | `postgresql+psycopg://bls_runtime:…@localhost:5432/lab_txn` |
 | `REDIS_URL` | Authenticated private Valkey connection (required in production) | `redis://default:…@valkey:6379/0` |
+| `CLAMAV_HOST` / `CLAMAV_PORT` | Internal ClamAV scanner endpoint | `clamav` / `3310` |
+| `MALWARE_SCAN_REQUIRED` | Must be `true` in production | `true` |
+| `MALWARE_SCAN_TIMEOUT_SECONDS` | Scanner request timeout | `10` |
+| `MALWARE_SCAN_MAX_SIGNATURE_AGE_HOURS` | Maximum signature database age | `72` |
+| `ADMIN_ORDER_ENCRYPTION_KEYS` | JSON keyring of key IDs to base64 32-byte AES keys | Vault-injected JSON object |
+| `ADMIN_ORDER_ENCRYPTION_ACTIVE_KEY_ID` | Key ID used for new uploads; old keys remain for decryption | `v1` |
 | `ALLOWED_ORIGINS` | Comma-separated allowed CORS origins | `https://lab.yourdomain.com` |
 | `DEBUG` | Must be `false` in production | `false` |
 | `LOG_LEVEL` | `INFO` or `WARNING` | `INFO` |

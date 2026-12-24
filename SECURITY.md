@@ -41,8 +41,11 @@
 
 ## Reporting Vulnerabilities
 
-For security issues, contact the system administrator immediately.
-Do not disclose vulnerabilities publicly until they are resolved.
+Do not publish exploit details, patient data, specimen identifiers, national IDs, clinical results, signed administrative orders, credentials, tokens, or production logs in public GitHub issues.
+
+Use GitHub's **Report a vulnerability** flow under the repository's Security tab when private vulnerability reporting is available. If that option is unavailable, contact the repository maintainer privately through the maintainer's GitHub profile and request a private disclosure channel before sharing technical details.
+
+Include the affected commit/release, component and deployment mode, reproduction steps using synthetic/de-identified data only, expected and observed impact, and any suggested mitigation. Do not test against production health facilities or real patient data without explicit institutional authorization.
 
 ## Production Deployment Checklist
 
@@ -57,4 +60,8 @@ Do not disclose vulnerabilities publicly until they are resolved.
 - [ ] Complete an isolated restore drill and prove approved RPO/RTO before enabling production writes.
 - [ ] Do not set `AUTO_BACKUP_ENABLED=true` until a real backup agent is deployed and restore-verified.
 - [ ] Set log level to `WARNING` in production and verify that credentials/tokens/health data never enter logs.
+- [ ] Start production with the `malware-scan` profile; verify ClamAV engine >=1.5.5 and signature database age <=72 hours.
+- [ ] Inject a valid AES-256-GCM keyring from Vault/secret storage; never commit key material.
+- [ ] Back up the keyring separately from encrypted files/database and perform a decryption restore drill.
+- [ ] Retain old key IDs during rotation; do not remove a key until every file encrypted under it has been re-encrypted and verified.
 - [ ] Regular security audits
