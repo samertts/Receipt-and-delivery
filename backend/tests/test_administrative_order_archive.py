@@ -1,8 +1,6 @@
 from __future__ import annotations
 
 import hashlib
-from pathlib import Path
-
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
