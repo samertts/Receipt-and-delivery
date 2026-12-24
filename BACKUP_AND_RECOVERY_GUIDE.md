@@ -226,8 +226,8 @@ Perform rotation only in a planned maintenance window with a verified database b
 
 1. Deploy the key-ring-capable application to every API instance while retaining the current key as active and leaving the previous-key setting empty. Confirm all instances run the same compatible release.
 2. Provision a new independent 32-byte Base64 key as MFA_ENCRYPTION_KEY; move the old active key into MFA_ENCRYPTION_KEY_PREVIOUS on every API and migration container. Restart/roll all instances and verify readiness before proceeding.
-3. Run a read-only verification first: python -m scripts.rotate_mfa_encryption_key. It must decrypt every enabled TOTP secret successfully. Do not proceed if it exits non-zero.
-4. Apply re-encryption once: python -m scripts.rotate_mfa_encryption_key --apply. The operation locks the selected credential rows, commits all re-encryption in one database transaction, and writes an audit event. A failure rolls back the re-encryption transaction.
+3. Run a read-only verification first: python -m scripts.rotate_mfa_encryption_key. It must decrypt every stored TOTP secret successfully, including incomplete pending enrollments. Do not proceed if it exits non-zero.
+4. Apply re-encryption once: python -m scripts.rotate_mfa_encryption_key --apply. The operation locks the selected credential rows only during apply, commits all re-encryption in one database transaction, and writes an audit event. A failure rolls back the re-encryption transaction.
 5. Run the command again without --apply to verify all records remain decryptable. Then remove the old key from MFA_ENCRYPTION_KEY_PREVIOUS, restart every instance, and verify TOTP login for controlled test accounts.
 6. Retain the old key only in the approved encrypted recovery escrow for the organization's recovery-retention period; do not leave it in runtime environment after successful verification. Destroy it only after the data owner approves and the recovery backup retention window has elapsed.
 

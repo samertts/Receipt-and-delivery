@@ -248,7 +248,7 @@ Use the exact staged procedure in BACKUP_AND_RECOVERY_GUIDE.md. The operator mus
 - Verify a restorable database backup and independent key escrow before rotation.
 - Upgrade all application instances to key-ring-capable code before changing active key material.
 - Configure the new active key and old previous key consistently on all nodes.
-- Run the read-only verification command before the explicit --apply operation.
+- Run the read-only verification command for all stored TOTP secrets, including pending enrollments, before the explicit --apply operation.
 - Re-run read-only verification after re-encryption, remove the old key from runtime configuration, and verify TOTP login on controlled accounts.
 - Record the maintenance window, operator, approval, backup ID, before/after key fingerprints (never key values), number of re-encrypted credentials, and verification result in the controlled operations log.
 

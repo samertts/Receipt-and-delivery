@@ -28,10 +28,12 @@ def rotate_mfa_encryption_key(*, apply: bool = False) -> int:
     try:
         credentials = db.execute(
             select(UserMFA)
-            .where(UserMFA.enabled.is_(True), UserMFA.secret_encrypted.is_not(None))
+            .where(UserMFA.secret_encrypted.is_not(None))
             .order_by(UserMFA.user_id)
-            .with_for_update()
-        ).scalars().all()
+        )
+        if apply:
+            statement = statement.with_for_update()
+        credentials = db.execute(statement).scalars().all()
 
         for credential in credentials:
             plaintext = decrypt_totp_secret(credential.secret_encrypted or "")
@@ -45,7 +47,7 @@ def rotate_mfa_encryption_key(*, apply: bool = False) -> int:
                 log_audit(
                     user_id="system",
                     action_type="mfa_encryption_key_rotation",
-                    details=f"Re-encrypted {count} enabled MFA secrets under the active key.",
+                    details=f"Re-encrypted {count} stored MFA secrets under the active key.",
                 )
             except Exception:
                 print(
@@ -78,7 +80,7 @@ def main() -> int:
         return 1
 
     mode = "Re-encrypted" if args.apply else "Verified"
-    print(f"{mode} {count} enabled MFA secret record(s).")
+    print(f"{mode} {count} stored MFA secret record(s).")
     if not args.apply:
         print("Read-only verification only. Add --apply to commit re-encryption.")
     return 0
