@@ -71,6 +71,20 @@ def upgrade() -> None:
             FOR EACH STATEMENT EXECUTE FUNCTION prevent_admin_order_archive_mutation()
         """)
     elif bind.dialect.name == "sqlite":
+        # SQLite REPLACE may delete a conflicting row without firing DELETE
+        # triggers unless recursive_triggers is enabled on every connection.
+        # Reject the conflict before SQLite can perform the replacement.
+        op.execute("""
+            CREATE TRIGGER trg_admin_order_archive_no_replace
+            BEFORE INSERT ON administrative_order_documents
+            WHEN EXISTS (
+                SELECT 1 FROM administrative_order_documents
+                WHERE id = NEW.id OR storage_name = NEW.storage_name
+            )
+            BEGIN
+                SELECT RAISE(ABORT, 'administrative order archive is append-only');
+            END
+        """)
         op.execute("""
             CREATE TRIGGER trg_admin_order_archive_no_update
             BEFORE UPDATE ON administrative_order_documents
