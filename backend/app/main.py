@@ -23,7 +23,7 @@ from app.core.config import settings
 from app.core.exceptions import AppException
 from app.core.logging import logger, setup_logging
 from app.core.response_envelope import wrap_response, error_response
-from app.core.security import rate_limit_middleware
+from app.core.security import RedisRateLimiter, api_rate_limiter, rate_limit_middleware
 
 
 ENVELOPE_EXCLUDE_PATHS = {
@@ -39,6 +39,9 @@ ENVELOPE_EXCLUDE_PATHS = {
 async def lifespan(_app: FastAPI):
     setup_logging(level=settings.log_level)
     logger.info(f"Starting {settings.app_name} v{settings.app_version}")
+    if isinstance(api_rate_limiter, RedisRateLimiter):
+        api_rate_limiter.ping()
+        logger.info("Shared API rate-limit store is healthy")
     if "lab_user:lab_pass" in settings.database_url:
         logger.warning(
             "Default database credentials detected in database_url. "
