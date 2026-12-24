@@ -12,15 +12,15 @@
 <script setup>
 import {computed,onMounted,onBeforeUnmount,reactive,ref} from 'vue'
 import {useAuthStore} from '../stores/auth'
-import {organizationsApi,usersApi} from '../api'
-const auth=useAuthStore(),items=ref([]),staff=ref([]),staffOptions=reactive({}),show=ref(false),error=ref(''),notice=ref(''),saving=ref(false),pendingDeactivate=ref(null),logoUrls=reactive({})
+import {organizationsApi} from '../api'
+const auth=useAuthStore(),items=ref([]),staffOptions=reactive({}),show=ref(false),error=ref(''),notice=ref(''),saving=ref(false),pendingDeactivate=ref(null),logoUrls=reactive({})
 const search=ref(''),currentPage=ref(1),totalItems=ref(0),pageSize=50
 const pageCount=computed(()=>Math.max(1,Math.ceil(totalItems.value/pageSize)))
 const canManage=computed(()=>auth.isAdmin||auth.userRole==='supervisor')
 const form=reactive({name:'',code:'',org_type:'health_center',facility_level:'primary',parent_organization_id:'',governorate:'بابل',address:'',phone:'',email:''})
 const map=computed(()=>new Map(items.value.map(x=>[x.id,x])))
 function nameOf(id){return id?(map.value.get(id)?.name||'—'):'جذر الهيكل'}
-function responsibleName(id){return staff.value.find(u=>u.id===id)?.full_name||(id?'مسؤول مسجل':'غير محدد')}
+function responsibleName(id){return id?'مسؤول مسجل':'غير محدد'}
 async function loadResponsibleOptions(org){if(staffOptions[org.id])return;try{const response=await organizationsApi.staffOptions(org.id);staffOptions[org.id]=Array.isArray(response.data)?response.data:(response.data?.items||[])}catch(e){error.value=e.apiMessage||'تعذر تحميل ملاكات المؤسسة'}}
 async function setResponsible(org,userId){saving.value=true;error.value='';try{await organizationsApi.update(org.id,{responsible_user_id:userId});notice.value='تم تحديث مسؤول '+org.name;await load(currentPage.value)}catch(e){error.value=e.apiMessage||'تعذر تغيير مسؤول المؤسسة'}finally{saving.value=false}}
 async function load(page=1){const response=await organizationsApi.list({page,limit:pageSize,q:search.value.trim()});const rows=Array.isArray(response.data)?response.data:(response.data?.items||[]);items.value=rows;totalItems.value=Number(response.meta?.total??response.data?.total??rows.length);currentPage.value=page;await Promise.all(rows.filter(o=>o.logo_path).map(async o=>{try{const image=await organizationsApi.logo(o.id);if(logoUrls[o.id])URL.revokeObjectURL(logoUrls[o.id]);logoUrls[o.id]=URL.createObjectURL(image.data)}catch{delete logoUrls[o.id]}}))}
