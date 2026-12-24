@@ -29,13 +29,6 @@ function labeledValue(text, labels) {
         if (value) return value;
       }
     }
-    const normalizedLine = normalize(line);
-    for (const label of wanted) {
-      if (normalizedLine.startsWith(label + ' ')) {
-        const value = line.slice(label.length).trim();
-        if (value) return value;
-      }
-    }
   }
   return '';
 }
@@ -72,8 +65,9 @@ export function extractSpecimenSuggestions(text, { specimenTypes = [], organizat
   const localRef = labeledValue(text, [
     'المعرف المرجعي المحلي', 'المرجع المحلي', 'local reference', 'local ref',
   ]);
-  if (/^[A-Za-z]{2,10}-[A-Za-z0-9][A-Za-z0-9._:/-]{1,111}$/.test(localRef)) {
-    add('patient_ref', 'المعرف المرجعي المحلي', localRef, 0.96);
+  const opaqueLocalRef = westernDigits(localRef).toUpperCase();
+  if (/^LOCAL-REF-[0-9A-F]{8}-[0-9A-F]{4}-4[0-9A-F]{3}-[89AB][0-9A-F]{3}-[0-9A-F]{12}$/.test(opaqueLocalRef)) {
+    add('patient_ref', 'المعرف المرجعي المحلي', opaqueLocalRef, 0.96);
   }
 
   const orderRef = labeledValue(text, [

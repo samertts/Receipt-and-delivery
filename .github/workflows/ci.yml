@@ -35,9 +35,9 @@ jobs:
         run: python -m bandit -r lab_system/ -f json -o bandit-results.json || true
 
       - name: pip-audit Vulnerability Scan
-        run: # GHSA-rr9w-vmjp-9cg9 / CVE-2026-137940: no patched PyPI release as of 2026-12-24.
-          # Reachability rationale, affected intake paths and removal criteria: docs/SECURITY_EXCEPTIONS.md.
-          # Suppress only this advisory; all other pip-audit findings remain blocking.
+        run: # Pillow 13.0.0 / GHSA-rr9w-vmjp-9cg9 / CVE-2026-137940: no patched release as of 2026-12-24.
+          # Reachability rationale and mandatory removal criteria: docs/SECURITY_EXCEPTIONS.md.
+          # Suppress this one advisory only; all other pip-audit findings remain blocking.
           python -m pip_audit -r requirements.txt --desc --ignore-vuln GHSA-rr9w-vmjp-9cg9
 
       - name: Python Syntax Check
@@ -168,9 +168,9 @@ jobs:
           if counts["HIGH"]:
               raise SystemExit("High-severity backend security findings must be fixed.")
           PY
-          # Pillow 13.0.0 is temporarily exempt only for CVE-2026-137940; see docs/SECURITY_EXCEPTIONS.md.
-          # TIFF/ImageMath reachability is excluded by current image intake allowlists.
-          # PyJWT is pinned at 2.15.0; obsolete PYSEC-2026-4140 suppression was removed.
+          # Pillow 13.0.0 is temporarily exempt only for CVE-2026-137940:
+          # the current advisory has no fixed PyPI release; ImageMath/TIFF paths are not used.
+          # PyJWT is pinned at 2.15.0, so the obsolete PYSEC-2026-4140 exception is removed.
           python -m pip_audit -r backend/requirements.txt --desc --ignore-vuln CVE-2026-137940
       - name: Upload Backend Security Report
         if: always()
@@ -476,6 +476,7 @@ jobs:
           sed -i 's/^POSTGRES_RUNTIME_PASSWORD=.*/POSTGRES_RUNTIME_PASSWORD=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/' .env
           sed -i 's/^VALKEY_PASSWORD=.*/VALKEY_PASSWORD=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc/' .env
           sed -i 's/^SECRET_KEY=.*/SECRET_KEY=ci-test-secret-key-0123456789abcdef0123456789abcdef/' .env
+          sed -i 's/^ARCHIVE_ENCRYPTION_KEY=.*/ARCHIVE_ENCRYPTION_KEY=YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWE=/' .env
           sed -i 's#^ALLOWED_ORIGINS=.*#ALLOWED_ORIGINS=https://bls.example.invalid#' .env
           docker compose -f docker-compose.prod.yml config --quiet
           docker compose --profile migration -f docker-compose.prod.yml config --format json > compose-config.json
@@ -497,6 +498,11 @@ jobs:
           assert config["services"]["valkey"]["image"] == "valkey/valkey:9.2.2-alpine"
           assert backend["REDIS_URL"].startswith("redis://default:")
           assert "valkey" in config["services"]["backend"]["depends_on"]
+          assert "clamav" in config["services"]["backend"]["depends_on"]
+          assert backend["ARCHIVE_ENCRYPTION_KEY"] == "YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWE="
+          assert config["services"]["clamav"]["image"] == "clamav/clamav:1.5.5-debian-unprivileged"
+          assert set(config["services"]["clamav"]["networks"]) == {"data_net"}
+          assert not config["services"]["clamav"].get("ports")
           assert "VALKEY_PASSWORD" not in backend
           networks = config["networks"]
           assert networks["data_net"]["internal"] is True
