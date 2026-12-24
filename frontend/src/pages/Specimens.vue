@@ -98,6 +98,7 @@
  </section>
 </main></template>
 <script setup>
+import { createOpaqueSpecimenReference } from '../utils/opaqueSpecimenReference'
 import {computed,onMounted,onBeforeUnmount,reactive,ref} from 'vue'
 import {blsApi,organizationsApi} from '../api'
 import {useAuthStore} from '../stores/auth'
@@ -105,16 +106,7 @@ import {createIdempotencyKey,enqueueSpecimen,acknowledgeSpecimen,flushSpecimenQu
 const auth=useAuthStore(),canManageRoutes=computed(()=>auth.hasPermission('manage_specimen_routes')),canManageCatalog=computed(()=>auth.hasPermission('manage_specimen_catalog')),canRecover=computed(()=>auth.hasPermission('receive_shipments')),canReview=computed(()=>canRecover.value&&orgs.value.some(o=>isLaboratoryOrg(o)))
 const tabs=computed(()=>[{id:'list',label:'العينات'},{id:'new',label:'تسجيل عينة'},{id:'ship',label:'الشحنات والاستلام'},{id:'routes',label:'مسارات الإرسال'},...(canReview.value||canRecover.value?[{id:'review',label:'مراجعة المختبر والاستعادة'}]:[]),...(canManageCatalog.value?[{id:'catalog',label:'أنواع العينات'}]:[])])
 const tab=ref('list'),samples=ref([]),reviewSpecimens=ref([]),missingSpecimens=ref([]),reviewReason=reactive({}),recoveryOrganization=reactive({}),recoveryReason=reactive({}),pendingDecision=reactive({}),pendingRecovery=reactive({}),samplePage=ref(1),samplePageSize=ref(50),sampleTotal=ref(0),types=ref([]),orgs=ref([]),shipments=ref([]),routes=ref([]),selected=ref([]),barcode=ref(''),search=ref(''),pending=ref(0),pendingRegistration=ref(null),pendingDispatch=ref(null),online=ref(navigator.onLine),saving=ref(false),syncing=ref(false),error=ref(''),notice=ref('')
-function createOpaqueReference(){
- if(!globalThis.crypto?.getRandomValues)return '';
- const bytes=new Uint8Array(16);
- globalThis.crypto.getRandomValues(bytes);
- bytes[6]=(bytes[6]&0x0f)|0x40;
- bytes[8]=(bytes[8]&0x3f)|0x80;
- const hex=Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('').toUpperCase();
- return 'LOCAL-REF-'+hex.slice(0,8)+'-'+hex.slice(8,12)+'-'+hex.slice(12,16)+'-'+hex.slice(16,20)+'-'+hex.slice(20);
-}
-const sample=reactive({specimen_type_id:'',origin_organization_id:'',patient_ref:createOpaqueReference(),order_ref:'',program_code:'',collected_at:new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,16),collected_by:'',priority:'routine'})
+const sample=reactive({specimen_type_id:'',origin_organization_id:'',patient_ref:createOpaqueSpecimenReference(),order_ref:'',program_code:'',collected_at:new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,16),collected_by:'',priority:'routine'})
 const shipment=reactive({sender_organization_id:'',receiver_organization_id:'',courier_name:'',temperature_at_dispatch_c:null,seal_code:'',notes:''})
 const route=reactive({sender_organization_id:'',receiver_organization_id:'',specimen_type_id:'',program_code:''})
 const typeForm=reactive({code:'',name:'',category:'blood',matrix:'',container_type:'',transport_temp_min_c:null,transport_temp_max_c:null,max_transport_minutes:null,requires_temperature_record:false,handling_instructions:'',acceptance_rules_json:'{}'})
@@ -218,7 +210,7 @@ async function createSample(){
   catch(storageError){storageWarning=true;if(!online.value)throw storageError}
   if(!online.value){
    if(!queued)throw Error('لا يمكن التسجيل دون اتصال لأن التخزين المحلي الآمن غير متاح');
-   pendingRegistration.value=null;sample.patient_ref=createOpaqueReference();sample.order_ref='';
+   pendingRegistration.value=null;sample.patient_ref=createOpaqueSpecimenReference();sample.order_ref='';
    notice.value='حُفظت العينة محلياً بصورة مشفرة؛ ستتم مزامنتها عند عودة الاتصال بالحساب نفسه.';
   }else{
    let created;
@@ -230,7 +222,7 @@ async function createSample(){
      throw e;
     }
     if(queued){
-     pendingRegistration.value=null;sample.patient_ref=createOpaqueReference();sample.order_ref='';
+     pendingRegistration.value=null;sample.patient_ref=createOpaqueSpecimenReference();sample.order_ref='';
      if(e.response?.status===409)error.value=e.apiMessage||'يوجد تعارض في مفتاح العملية؛ احتفظنا بالطلب محلياً ولم نحذفه.';
      else notice.value='حُفظت العملية محلياً بصورة مشفرة؛ ستُعاد بنفس مفتاح منع التكرار بعد استقرار الاتصال.';
     }else{
@@ -240,7 +232,7 @@ async function createSample(){
    if(created){
     let acknowledged=!queued;
     if(queued){try{await acknowledgeSpecimen(p.idempotency_key)}catch{acknowledged=false}}
-    pendingRegistration.value=null;sample.patient_ref=createOpaqueReference();sample.order_ref='';samplePage.value=1;
+    pendingRegistration.value=null;sample.patient_ref=createOpaqueSpecimenReference();sample.order_ref='';samplePage.value=1;
     notice.value=(acknowledged?'تم تسجيل '+created.data.specimen_no:'سُجلت العينة في الخادم؛ بقيت نسخة المزامنة المحلية وسيُعالج تكرارها بأمان.')+(storageWarning?' (التخزين المحلي غير متاح على هذا الجهاز)':'');
     try{await loadSamples()}catch(e){error.value=e.apiMessage||'تم التسجيل، لكن تعذر تحديث قائمة العينات.'}
    }
