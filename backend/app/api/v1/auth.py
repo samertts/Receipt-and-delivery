@@ -207,6 +207,8 @@ def start_mfa_enrollment(
 @router.post("/mfa/enroll/verify")
 def verify_mfa_enrollment(
     payload: MFAEnrollmentVerifyRequest,
+    request: Request,
+    response: Response,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -214,6 +216,19 @@ def verify_mfa_enrollment(
         from app.core.exceptions import ForbiddenError
         raise ForbiddenError("يجب تغيير كلمة المرور قبل إعداد المصادقة الثنائية")
     codes = MFAService(db).verify_enrollment(current_user, payload.code)
+    from app.services.security import create_access_token, create_refresh_token
+    session_data = {
+        "access_token": create_access_token(
+            sub=current_user.username,
+            role=current_user.role,
+            token_version=current_user.token_version,
+        ),
+        "refresh_token": create_refresh_token(
+            sub=current_user.username,
+            token_version=current_user.token_version,
+        ),
+    }
+    session_result = _auth_response(session_data, request, response)
     from app.core.audit import log_audit
     log_audit(
         user_id=str(current_user.id),
@@ -222,6 +237,6 @@ def verify_mfa_enrollment(
         db=db,
     )
     return wrap_response(
-        data={"enabled": True, "recovery_codes": codes},
+        data={"enabled": True, "recovery_codes": codes, "session": session_result},
         message="تم تفعيل المصادقة الثنائية. احفظ رموز الاسترداد؛ لن تُعرض مرة أخرى",
     )
