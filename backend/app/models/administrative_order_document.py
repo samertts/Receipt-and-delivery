@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import date
 
-from sqlalchemy import CheckConstraint, Date, ForeignKey, String, Text
+from sqlalchemy import CheckConstraint, Date, DDL, ForeignKey, String, Text, event
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.session import Base
@@ -42,3 +42,24 @@ class AdministrativeOrderDocument(UUIDMixin, TimestampMixin, Base):
     uploaded_by_user_id: Mapped[str] = mapped_column(
         ForeignKey("users.id", ondelete="RESTRICT"), nullable=False, index=True
     )
+
+# SQLite's create_all-based test/development schema receives the same
+# append-only protection as the production Alembic migration.
+event.listen(
+    AdministrativeOrderDocument.__table__,
+    "after_create",
+    DDL(
+        "CREATE TRIGGER trg_admin_order_archive_no_update "
+        "BEFORE UPDATE ON administrative_order_documents "
+        "BEGIN SELECT RAISE(ABORT, 'administrative order archive is append-only'); END"
+    ).execute_if(dialect="sqlite"),
+)
+event.listen(
+    AdministrativeOrderDocument.__table__,
+    "after_create",
+    DDL(
+        "CREATE TRIGGER trg_admin_order_archive_no_delete "
+        "BEFORE DELETE ON administrative_order_documents "
+        "BEGIN SELECT RAISE(ABORT, 'administrative order archive is append-only'); END"
+    ).execute_if(dialect="sqlite"),
+)
