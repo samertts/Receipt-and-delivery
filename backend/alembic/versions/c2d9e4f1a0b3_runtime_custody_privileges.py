@@ -14,6 +14,11 @@ depends_on = None
 
 
 def upgrade() -> None:
+    # The runtime database-role separation is PostgreSQL-specific. SQLite is
+    # retained for local tests and legacy development; it has no PostgreSQL roles.
+    if op.get_bind().dialect.name != "postgresql":
+        return
+
     # Use a conditional PostgreSQL block so this migration also renders in
     # Alembic offline SQL mode and remains compatible with local databases
     # that have not created the production-only runtime role.
