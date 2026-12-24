@@ -51,6 +51,9 @@ def test_staff_profile_update_is_audited(client, admin_token, db):
     assert changes["employee_code"]["new"] == "BAB-EMP-001"
     assert changes["job_title"]["new"] == "مسؤول مختبر"
     assert changes["grade"]["new"] == "السابعة / المرحلة 3"
+    assert changes["administrative_order"]["number"] == "BLS-2026-001"
+    assert changes["administrative_order"]["issuing_authority"] == "دائرة صحة بابل"
+    assert "BLS-2026-001" in audit.details
 
 
 def test_organization_responsible_can_be_replaced_and_transfer_is_guarded(client, admin_token, db):
