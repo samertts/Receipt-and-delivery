@@ -126,7 +126,11 @@ The target is a central service in an approved Iraqi public-sector/health enviro
 
 Do not use real patient/specimen data or claim production readiness until every blocker is closed with documented evidence.
 
-### License\n\nThe repository uses the MIT License; see [LICENSE](LICENSE) for the canonical terms.\n\n### Repository documentation
+### License
+
+The repository uses the MIT License; see [LICENSE](LICENSE) for the canonical terms.
+
+### Repository documentation
 
 - [Documentation index | فهرس الوثائق المرجعية](DOCUMENTATION_INDEX.md)
 
