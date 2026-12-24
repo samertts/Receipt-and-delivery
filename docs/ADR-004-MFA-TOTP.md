@@ -74,7 +74,7 @@ Use foreign keys, indexes on lookup/expiry columns, bounded retention/cleanup, a
 
 ## Proposed API contract
 
-- POST /api/v1/auth/mfa/enroll/start — authenticated; returns one-time provisioning URI, QR image, and manual secret.
+- POST /api/v1/auth/mfa/enroll/start — authenticated and requires current_password reauthentication; returns one-time provisioning URI, QR image, and manual secret.
 - POST /api/v1/auth/mfa/enroll/verify — confirm TOTP and issue one-time recovery codes.
 - POST /api/v1/auth/mfa/verify-login — complete login MFA challenge and issue session.
 - GET /api/v1/auth/mfa/status — return enabled/required state only.
