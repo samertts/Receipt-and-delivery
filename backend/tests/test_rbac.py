@@ -37,7 +37,7 @@ class TestRBAC:
         assert "view_reports" in data["permissions"]
         assert set(data["roles"]) == {"admin", "supervisor", "user", "auditor"}
 
-    def test_admin_can_filter_and_update_user_status(self, client, admin_token, db):
+    def test_admin_can_filter_but_cannot_change_operational_user_status(self, client, admin_token, db):
         organization = Organization(
             name="RBAC Test Facility",
             code="RBAC-TEST-01",
@@ -63,12 +63,13 @@ class TestRBAC:
             json={"status": "inactive"},
             headers=headers,
         )
-        assert response.status_code == 200
-        assert response.json()["data"]["status"] == "inactive"
+        assert response.status_code == 403
+        db.refresh(target)
+        assert target.status == "active"
 
         filtered = client.get("/api/users?status=inactive", headers=headers)
         assert filtered.status_code == 200
-        assert any(item["username"] == "inactive-target" for item in filtered.json()["data"])
+        assert all(item["username"] != "inactive-target" for item in filtered.json()["data"])
 
     def test_admin_cannot_deactivate_themselves(self, client, admin_token, db):
         admin = db.query(User).filter(User.username == "admin").one()
