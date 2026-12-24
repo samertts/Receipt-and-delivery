@@ -14,7 +14,7 @@
       <button v-if="mobileOpen" type="button" @click="$emit('close')" class="lg:hidden rounded-lg p-2 text-slate-300 hover:bg-slate-800" :aria-label="locale === 'ar' ? 'إغلاق القائمة' : 'Close navigation'">×</button>
     </div>
 
-    <nav aria-label="التنقل الرئيسي" class="flex-1 overflow-y-auto py-4 px-2 space-y-1 scrollbar-thin">
+    <nav  :aria-label="locale === 'ar' ? 'التنقل الرئيسي' : 'Primary navigation'" class="flex-1 overflow-y-auto py-4 px-2 space-y-1 scrollbar-thin">
       <template v-for="group in navGroups" :key="group.title">
         <div v-if="!collapsed" class="text-[10px] text-slate-500 px-3 pb-1 pt-3 font-bold tracking-wide">
           {{ group.title }}
@@ -24,7 +24,7 @@
           :key="item.path"
           :to="item.path"
           :aria-current="isActive(item.path) ? 'page' : undefined"
-          class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-all duration-150"
+          class="flex min-h-11 items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-all duration-150"
           :class="isActive(item.path)
             ? 'bg-blue-600/20 text-blue-300 border-r-2 border-blue-400'
             : 'text-slate-300 hover:bg-slate-800/50 hover:text-white'"
@@ -51,7 +51,7 @@
       </div>
       <button
         @click="toggleLocale"
-        class="mt-2 w-full flex items-center justify-center gap-2 text-xs text-slate-300 hover:text-white hover:bg-slate-800 py-1.5 rounded-lg transition-colors"
+        class="mt-2 min-h-11 w-full flex items-center justify-center gap-2 text-xs text-slate-300 hover:text-white hover:bg-slate-800 py-1.5 rounded-lg transition-colors"
         :title="locale === 'ar' ? L.switchToEnglish : L.switchToArabic"
         :aria-label="locale === 'ar' ? L.switchToEnglish : L.switchToArabic"
       >
@@ -60,7 +60,7 @@
       </button>
       <button
         @click="logout"
-        class="mt-2 w-full flex items-center justify-center gap-2 text-xs text-red-400 hover:text-red-300 hover:bg-red-900/20 py-1.5 rounded-lg transition-colors"
+        class="mt-2 min-h-11 w-full flex items-center justify-center gap-2 text-xs text-red-400 hover:text-red-300 hover:bg-red-900/20 py-1.5 rounded-lg transition-colors"
         :class="{ 'text-center': collapsed }"
         :title="collapsed ? L.actions.logout : ''"
       >
@@ -70,6 +70,7 @@
     </div>
 
     <button
+      v-if="!mobileOpen"
       @click="$emit('toggle')"
       class="h-9 text-slate-400 hover:text-white hover:bg-slate-800 text-sm transition-colors shrink-0 flex items-center justify-center"
       :title="collapsed ? L.actions.expand : L.actions.collapse"
