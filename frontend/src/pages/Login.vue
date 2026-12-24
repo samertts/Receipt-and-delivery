@@ -119,7 +119,7 @@ async function handleLogin() {
       password.value = ''
       return
     }
-    router.push('/dashboard')
+    router.push(result?.mfaEnrollmentRequired ? '/profile' : '/dashboard')
   } catch (e) {
     error.value = e.apiMessage || e.response?.data?.message || e.response?.data?.detail || L.auth.loginFailed
   } finally {
