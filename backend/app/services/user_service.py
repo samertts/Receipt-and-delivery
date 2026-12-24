@@ -298,6 +298,11 @@ class UserService:
             )
         if current_user and str(user.id) == str(current_user.id):
             raise ValidationError("لا يمكن حذف المستخدم الحالي")
+        assigned_org = self.db.query(Organization.id).filter(
+            Organization.responsible_user_id == user.id
+        ).first()
+        if assigned_org:
+            raise ValidationError("عيّن مسؤولاً بديلاً للمؤسسة أولاً قبل تعطيل هذا الحساب")
         if user.role == "admin":
             admin_count = self.db.query(User).filter(
                 User.role == "admin", User.status == "active"
