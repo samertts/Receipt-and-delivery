@@ -86,6 +86,8 @@ The import endpoint must be idempotent by batch/file hash and employee key; dupl
 
 Decision record: [ADR-005 — Local deterministic staff spreadsheet analysis](ADR-005-STAFF-SPREADSHEET-ANALYSIS.md).
 
+Decision record: [ADR-005 — Local deterministic staff spreadsheet analysis](ADR-005-STAFF-SPREADSHEET-ANALYSIS.md).
+
 ## 4. Lightweight intelligence inside BLS-Track
 
 The first level is deliberately deterministic:
