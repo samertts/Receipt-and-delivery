@@ -138,3 +138,71 @@ def test_attachment_upload_and_download_reject_cross_facility_transaction(
     )
     assert download.status_code == 404
     assert b"secret" not in download.content
+
+def test_transaction_notifications_exclude_system_admin_and_include_scoped_users(db):
+    from app.services.notification_service import transaction_notification_recipients
+
+    root = _org(db, "NOTIFY-ROOT")
+    sender = Organization(
+        name="Notification sender",
+        code="NOTIFY-SENDER",
+        org_type="health_center",
+        facility_level="primary",
+        status="active",
+        parent_organization_id=str(root.id),
+    )
+    receiver = Organization(
+        name="Notification receiver",
+        code="NOTIFY-RECEIVER",
+        org_type="public_health_laboratory",
+        facility_level="laboratory",
+        status="active",
+        parent_organization_id=str(root.id),
+    )
+    db.add_all([sender, receiver])
+    db.flush()
+
+    system_admin = User(
+        username="notify-system-admin",
+        full_name="System Admin",
+        password_hash="not-used",
+        role="admin",
+        status="active",
+    )
+    facility_user = User(
+        username="notify-facility-user",
+        full_name="Facility User",
+        password_hash="not-used",
+        role="user",
+        status="active",
+        organization_id=str(sender.id),
+    )
+    supervisor = User(
+        username="notify-supervisor",
+        full_name="Supervisor",
+        password_hash="not-used",
+        role="supervisor",
+        status="active",
+        organization_id=str(root.id),
+    )
+    db.add_all([system_admin, facility_user, supervisor])
+    db.flush()
+
+    transaction = Transaction(
+        transaction_no="TXN-NOTIFY-001",
+        transaction_type="Sample Receipt",
+        sender_organization_id=str(sender.id),
+        receiver_organization_id=str(receiver.id),
+        sender_name="Sender",
+        receiver_name="Receiver",
+        transaction_date="2026-06-01",
+        status="draft",
+    )
+    db.add(transaction)
+    db.flush()
+
+    recipients = transaction_notification_recipients(db, transaction)
+    assert str(system_admin.id) not in recipients
+    assert str(facility_user.id) in recipients
+    assert str(supervisor.id) in recipients
+
