@@ -501,7 +501,8 @@ jobs:
           assert "clamav" in config["services"]["backend"]["depends_on"]
           assert backend["ARCHIVE_ENCRYPTION_KEY"] == "YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWE="
           assert config["services"]["clamav"]["image"] == "clamav/clamav:1.5.5-debian-unprivileged"
-          assert set(config["services"]["clamav"]["networks"]) == {"data_net", "scanner_egress"}
+          assert set(config["services"]["clamav"]["networks"]) == {"scanner_egress"}
+          assert set(config["services"]["backend"]["networks"]) == {"data_net", "app_net", "scanner_egress"}
           assert not config["services"]["clamav"].get("ports")
           assert networks["scanner_egress"].get("internal") is not True
           assert set(config["services"]["frontend"]["networks"]) == {"app_net"}
