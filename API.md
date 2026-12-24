@@ -1,4 +1,4 @@
-# API Documentation - نظام إدارة الاستلام المختبري
+# BLS-Track API Reference and Legacy Compatibility - نظام تتبع العينات المختبرية
 
 Base URL: `/api`
 
@@ -30,6 +30,62 @@ Authenticate using an individually provisioned account. There is no shared defau
 - Non-browser API clients receive a token response and must protect tokens in the client credential store.
 
 The initial administrator is created once through `backend/scripts/bootstrap_admin.py` using protected environment variables. Never place actual credentials in documentation, source control, screenshots, or issue comments.
+
+### POST /api/auth/refresh
+
+Refresh the browser session using the Secure, HttpOnly refresh cookie and the CSRF protection required by the endpoint. Browser JavaScript must not read, store, or send the refresh token value.
+
+### POST /api/auth/logout
+
+Revoke the current session and clear browser session cookies. Requires an authenticated session.
+
+### POST /api/auth/change-password
+
+Change the authenticated user's password. The request body is defined by the OpenAPI schema; never include real passwords in logs or example payloads.
+
+---
+
+## BLS-Track specimen workflow API
+
+All endpoints in this section are mounted under `/api/bls`. They operate on individually registered laboratory specimens and their chain of custody, not on aggregate counts in legacy receipts.
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/specimen-types` | List active specimen types |
+| POST | `/specimen-types` | Create a specimen type |
+| PATCH | `/specimen-types/{type_id}/status` | Change specimen-type status |
+| POST | `/specimens` | Register an individual specimen |
+| GET | `/specimens` | Search/list specimens within the user's authorized organization scope |
+| GET | `/specimens/by-barcode/{barcode_value}` | Resolve a specimen by barcode |
+| GET | `/specimens/{specimen_id}` | Read specimen details and custody history |
+| GET | `/specimens/{specimen_id}/label.pdf` | Generate specimen label PDF |
+| GET | `/routes` | List configured specimen routes |
+| POST | `/routes` | Create a specimen route |
+| POST | `/routes/{route_id}/deactivate` | Deactivate a route |
+| POST | `/shipments` | Create a shipment for a permitted route |
+| GET | `/shipments` | List shipments visible to the current organization |
+| POST | `/shipments/{shipment_id}/receive` | Record receipt of a shipment |
+| POST | `/specimens/{specimen_id}/decision` | Record an authorized laboratory decision |
+| POST | `/specimens/{specimen_id}/recover` | Record recovery of a missing specimen |
+| GET | `/reports/summary` | Read specimen and shipment summary metrics |
+| GET | `/form-templates` | List versioned form templates |
+| POST | `/form-templates` | Create a form-template draft |
+| POST | `/form-templates/{template_id}/publish` | Publish an approved template version |
+| POST | `/form-templates/{template_id}/retire` | Retire a template version |
+| GET | `/form-submissions` | List authorized form submissions |
+| POST | `/form-submissions` | Submit a form against a template version |
+
+The full request/response schemas, validation constraints and authorization dependencies are published by the running service at `/api/openapi.json` and `/api/docs`. Do not infer a clinical acceptance rule from a schema or metadata field: specimen handling and final acceptance/rejection remain under the responsible laboratory's approved procedures.
+
+**Offline boundary:** the current PWA queue supports offline specimen registration only. Shipment dispatch/receipt and form submission require a live server connection. Do not use legacy `/api/sync` endpoints as a substitute for the BLS specimen queue.
+
+**Privacy:** QR labels carry opaque identifiers and barcode values carry a specimen reference. Do not place patient name, national ID, phone, address, diagnosis, or other direct identifiers in labels or free-form specimen metadata.
+
+---
+
+## Legacy transaction compatibility API
+
+The following transaction endpoints preserve the earlier receipt/count workflow for historical compatibility. They are not the current BLS individual-specimen workflow. Do not create new live specimen custody records through aggregate transaction items.
 
 ---
 
@@ -222,7 +278,9 @@ Delete transaction (admin only).
 
 ---
 
-## Users
+## Legacy user administration API
+
+The following endpoints belong to the earlier compatibility API. Current BLS authentication and authorization must be verified against the live OpenAPI specification.
 
 ### GET /api/users
 
