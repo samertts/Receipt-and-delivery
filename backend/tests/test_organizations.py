@@ -3,6 +3,36 @@ def _unwrap(body: dict) -> dict:
 
 
 class TestOrganizations:
+    def test_supervisor_search_only_returns_organizations_in_scope(self, client, db):
+        root = Organization(name="Search Root", code="SEARCH-ROOT", status="active")
+        outside = Organization(name="Search Outside", code="SEARCH-OUT", status="active")
+        db.add_all([root, outside])
+        db.flush()
+        supervisor = User(
+            username="search-supervisor",
+            full_name="Search Supervisor",
+            password_hash=hash_password("Search@123"),
+            role="supervisor",
+            status="active",
+            organization_id=str(root.id),
+        )
+        db.add(supervisor)
+        db.commit()
+        login = client.post(
+            "/api/v1/auth/login",
+            json={"username": "search-supervisor", "password": "Search@123"},
+        )
+        assert login.status_code == 200
+        body = login.json().get("data", login.json())
+        headers = {"Authorization": "Bearer " + body["access_token"]}
+
+        allowed = client.get("/api/organizations?q=Search%20Root", headers=headers)
+        denied = client.get("/api/organizations?q=Search%20Outside", headers=headers)
+        assert allowed.status_code == 200
+        assert denied.status_code == 200
+        assert any(item["code"] == "SEARCH-ROOT" for item in allowed.json()["data"])
+        assert not any(item["code"] == "SEARCH-OUT" for item in denied.json()["data"])
+
     def test_create_organization(self, client, admin_token):
         response = client.post(
             "/api/organizations",
