@@ -175,6 +175,7 @@ describe('BLS operational pages locale parity', () => {
       'specimens.messages.barcodeScan',
       'specimens.messages.retrySameKey',
       'specimens.messages.registrationFailed',
+      'specimens.messages.secureReferenceUnavailable',
     ]
 
     for (const locale of ['ar', 'en']) {
