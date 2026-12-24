@@ -37,7 +37,7 @@ Local data is scoped to the account and organization and expires from cache afte
 |---|---|---|
 | Static frontend delivery | Cloudflare Pages Free or existing static host | Static files only; API stays on the controlled origin |
 | Origin protection | Cloudflare DNS, TLS, WAF Free rules, and Tunnel where appropriate | Keep application authentication and authorization authoritative; verify data path and jurisdiction |
-| Private object archive | Self-hosted private storage initially | Encryption, independent backup, restore test, malware quarantine, access logs |
+| Private document archive | Self-hosted private storage initially | Encryption, independent backup, restore test, pre-storage malware scanning, access logs |
 | Local OCR | Existing Tesseract.js lazy import | Keep opt-in, worker lifecycle bounded, and result editable |
 | Barcode/QR | Existing ZXing browser integration | Camera permission, keyboard scanner fallback, manual entry |
 | Server-side AI | Optional Cloudflare Workers AI or a self-hosted model | Use only for approved de-identified tasks; enforce quotas and no-PHI policy |
@@ -58,6 +58,8 @@ Free AI allocations are quota-limited and can be exhausted. No critical workflow
 - Avoid caching authenticated API responses in the shared service-worker cache.
 - Target a usable first screen on constrained mobile networks; measure bundle size, LCP, INP, and API latency in CI or staging before release.
 - Bound upload sizes, image dimensions, queue length, retry count, and per-user request rates.
+- Administrative-order uploads are scanned with ClamAV `INSTREAM` before image normalization or persistent storage. Production fails closed when scanning is disabled, unreachable, times out, or returns an unknown response; detections and scanner outages are audit logged without storing rejected payloads.
+- Production Compose isolates ClamAV on a dedicated `av_net` shared only with the API, publishes no scanner port, and persists signature databases. The official ClamAV image requires roughly 3–4 GiB RAM; reserve 4 GiB and monitor signature reloads before production sizing.
 - Use compressed static assets and avoid adding a library when native browser APIs or existing dependencies suffice.
 
 ## Release gates for new technology
