@@ -156,3 +156,8 @@ The account's login `status` and application `role` remain separate. Retirement 
 Migration `a9b8c7d6e5f4` adds employee profile columns and the nullable organization-to-responsible-user reference. Existing staff are backfilled with safe defaults (blank employee code/title/grade and active employment status); no existing login roles or custody records are rewritten.
 
 This implementation slice does not yet provide a full dated appointment/transfer document workflow, bulk roster activation, employee self-service, or supervisor approval. Those remain separate features. The audit log provides traceability of edits, but HR should still retain the signed administrative order/document reference when recording a formal transfer or grade/title change.
+
+
+### Migration safety decision
+
+The staff lifecycle migration is forward-only. Administrative employee profile and responsibility data must not be removed by a routine downgrade after they have been entered. Corrections and future schema changes must be delivered as new forward migrations. CI explicitly verifies this behavior.
