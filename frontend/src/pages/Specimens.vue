@@ -4,7 +4,7 @@
  <p v-if="error" class="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700">{{error}}</p><p v-if="notice" class="rounded border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">{{notice}}</p>
  <nav class="flex gap-2 border-b pb-3"><button v-for="t in tabs" :key="t.id" @click="tab=t.id" class="rounded-lg px-4 py-2 text-sm" :class="tab===t.id?'bg-blue-700 text-white':'bg-slate-100'">{{t.label}}</button></nav>
  <section v-if="tab==='list'" class="space-y-3"><div class="flex flex-wrap justify-between gap-2"><h2 class="font-semibold">العينات</h2><div class="flex gap-2"><input v-model.trim="search" @keyup.enter="searchSamples" placeholder="رقم العينة أو مرجع الطلب" class="rounded border p-2 text-sm"/><button @click="searchSamples" class="rounded border px-3">بحث</button></div></div><div class="overflow-x-auto rounded-xl border bg-white"><table class="w-full min-w-[780px] text-right text-sm"><thead class="bg-slate-50 text-xs"><tr><th class="p-3">رقم العينة</th><th class="p-3">النوع</th><th class="p-3">الموقع</th><th class="p-3">البرنامج</th><th class="p-3">الجمع</th><th class="p-3">الحالة</th><th class="p-3">ملصق</th></tr></thead><tbody><tr v-for="s in samples" :key="s.id" class="border-t"><td class="p-3 font-mono">{{s.specimen_no}}</td><td class="p-3">{{typeName(s.specimen_type_id)}}</td><td class="p-3">{{orgName(s.current_organization_id)}}</td><td class="p-3">{{program(s.program_code)}}</td><td class="p-3 text-xs">{{date(s.collected_at)}}</td><td class="p-3">{{state(s.status)}}</td><td class="p-3"><button @click="label(s)" class="text-blue-700 underline">PDF</button></td></tr><tr v-if="!samples.length"><td colspan="7" class="p-8 text-center text-slate-400">لا توجد عينات.</td></tr></tbody></table></div><div class="flex flex-wrap items-center justify-between gap-2 text-sm"><span class="text-slate-500">إجمالي {{sampleTotal}} عينة — الصفحة {{samplePage}} من {{samplePages}}</span><div class="flex gap-2"><button @click="previousSamplesPage" :disabled="samplePage<=1" class="rounded border px-3 py-2 disabled:opacity-40">السابق</button><button @click="nextSamplesPage" :disabled="samplePage>=samplePages" class="rounded border px-3 py-2 disabled:opacity-40">التالي</button></div></div></section>
- <section v-else-if="tab==='new'" class="max-w-3xl rounded-xl border bg-white p-5"><h2 class="mb-4 font-semibold">تسجيل عينة</h2><form @submit.prevent="createSample" class="grid gap-3 sm:grid-cols-2"><fieldset :disabled="!!pendingRegistration" class="contents">
+ <section v-else-if="tab==='new'" class="max-w-3xl rounded-xl border bg-white p-5"><h2 class="mb-4 font-semibold">تسجيل عينة</h2><LocalOcrPanel :specimen-types="types" :organizations="orgs" @apply="applyOcrSuggestions" class="mb-4"/><form @submit.prevent="createSample" class="grid gap-3 sm:grid-cols-2"><fieldset :disabled="!!pendingRegistration" class="contents">
  <label class="text-sm">نوع العينة<select v-model="sample.specimen_type_id" required class="mt-1 w-full rounded border p-2.5"><option value="">اختر</option><option v-for="x in types.filter(t=>t.is_active)" :key="x.id" :value="x.id">{{x.code}} — {{x.name}}</option></select></label>
  <label class="text-sm">المؤسسة الجامعة<select v-model="sample.origin_organization_id" required class="mt-1 w-full rounded border p-2.5"><option value="">اختر</option><option v-for="x in orgs" :key="x.id" :value="x.id">{{x.name}}</option></select></label>
  <label class="text-sm">المعرف المرجعي المحلي<input v-model.trim="sample.patient_ref" required maxlength="120" pattern="[A-Za-z]{2,10}-[A-Za-z0-9][A-Za-z0-9._:/-]{1,111}" placeholder="LOCAL-REF-0001" class="mt-1 w-full rounded border p-2.5"/><small class="text-slate-400">لا تدخل الاسم أو الرقم الوطني أو الهاتف.</small></label>
@@ -100,6 +100,7 @@
 <script setup>
 import {computed,onMounted,onBeforeUnmount,reactive,ref} from 'vue'
 import {blsApi,organizationsApi} from '../api'
+import LocalOcrPanel from '../components/LocalOcrPanel.vue'
 import {useAuthStore} from '../stores/auth'
 import {createIdempotencyKey,enqueueSpecimen,acknowledgeSpecimen,flushSpecimenQueue,getBlsDeviceId,getPendingSpecimenCount,cacheBlsCatalogs,readBlsCatalogs} from '../offline/blsQueue'
 const auth=useAuthStore(),canManageRoutes=computed(()=>auth.hasPermission('manage_specimen_routes')),canManageCatalog=computed(()=>auth.hasPermission('manage_specimen_catalog')),canRecover=computed(()=>auth.hasPermission('receive_shipments')),canReview=computed(()=>canRecover.value&&orgs.value.some(o=>isLaboratoryOrg(o)))
@@ -196,6 +197,12 @@ async function recover(s){
 async function loadShipments(){const r=await blsApi.shipments({page:1,limit:50});shipments.value=r.data?.items||[]}
 async function loadRoutes(){const r=await blsApi.routes();routes.value=r.data||[]}
 async function refresh(){try{await catalogs();await Promise.all([loadSamples(),loadShipments(),loadRoutes(),loadReview()]);pending.value=await getPendingSpecimenCount(auth.user?.id)}catch(e){error.value=e.apiMessage||'تعذر تحميل البيانات أو لا توجد صلاحية للمؤسسة'}}
+function applyOcrSuggestions(values) {
+ const allowed = ['specimen_type_id','origin_organization_id','patient_ref','order_ref','program_code','priority','collected_at','collected_by'];
+ const safeValues = Object.fromEntries(Object.entries(values).filter(([key]) => allowed.includes(key)));
+ Object.assign(sample, safeValues);
+ notice.value = `تم إدخال ${Object.keys(safeValues).length} حقول مقترحة من OCR. راجع كل قيمة يدوياً قبل تسجيل العينة.`;
+}
 async function createSample(){
  saving.value=true;error.value='';notice.value='';
  try{
