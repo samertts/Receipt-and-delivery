@@ -96,6 +96,43 @@ class TestUsers:
         from app.models.user import User
         assert db.query(User).filter(User.username == "admin-known-password").first() is None
 
+    def test_admin_cannot_reset_operational_password(
+        self, client, admin_token, db
+    ):
+        from app.models.user import User
+        from app.services.security import hash_password
+
+        organization = Organization(
+            name="Password Reset Guard Facility",
+            code="ADMIN-RESET-GUARD",
+            status="active",
+        )
+        db.add(organization)
+        db.flush()
+        target = User(
+            username="admin-reset-target",
+            full_name="Operational Target",
+            password_hash=hash_password("OriginalTarget@123"),
+            role="user",
+            status="active",
+            organization_id=str(organization.id),
+        )
+        db.add(target)
+        db.commit()
+
+        response = client.put(
+            f"/api/users/{target.id}",
+            json={"password": "AdminChosen@123"},
+            headers={"Authorization": f"Bearer {admin_token}"},
+        )
+        assert response.status_code == 403
+
+        login = client.post(
+            "/api/v1/auth/login",
+            json={"username": "admin-reset-target", "password": "OriginalTarget@123"},
+        )
+        assert login.status_code == 200
+
     def test_list_users(self, client, admin_token):
         response = client.get(
             "/api/users",
