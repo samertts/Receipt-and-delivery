@@ -5,8 +5,12 @@
   <h2 class="font-semibold">بيانات الحساب</h2>
   <dl class="grid gap-3 sm:grid-cols-2 text-sm"><div><dt class="text-slate-500">الاسم</dt><dd class="font-medium">{{auth.user?.full_name||'—'}}</dd></div><div><dt class="text-slate-500">اسم المستخدم</dt><dd class="font-mono">{{auth.user?.username||'—'}}</dd></div><div><dt class="text-slate-500">الدور</dt><dd>{{roleLabel(auth.user?.role)}}</dd></div><div><dt class="text-slate-500">المؤسسة</dt><dd class="font-mono">{{auth.user?.organization_id||'غير محددة'}}</dd></div></dl>
  </section>
+ <section v-if="auth.user?.must_change_password" role="alert" class="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
+  <strong>إجراء إلزامي قبل استخدام النظام</strong>
+  <p class="mt-1">هذا حساب جديد بكلمة مرور مؤقتة. يجب تعيين كلمة مرور شخصية قبل فتح العينات أو التقارير أو أي وظيفة تشغيلية.</p>
+ </section>
  <section class="rounded-xl border bg-white p-5">
-  <h2 class="mb-3 font-semibold">تغيير كلمة المرور</h2>
+  <h2 class="mb-3 font-semibold">{{auth.user?.must_change_password?'تعيين كلمة المرور الشخصية':'تغيير كلمة المرور'}}</h2>
   <p v-if="error" role="alert" class="mb-3 rounded bg-red-50 p-3 text-sm text-red-700">{{error}}</p><p v-if="notice" role="status" class="mb-3 rounded bg-emerald-50 p-3 text-sm text-emerald-700">{{notice}}</p>
   <form @submit.prevent="change" class="grid gap-3">
    <label class="text-sm">كلمة المرور الحالية<input v-model="current" type="password" required autocomplete="current-password" class="mt-1 w-full rounded border p-2"/></label>
