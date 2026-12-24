@@ -29,6 +29,9 @@ class TestUsers:
         data = _unwrap(response.json())
         assert data["username"] == "newuser"
         assert data["role"] == "user"
+        from app.models.user import User
+        created_user = db.query(User).filter(User.username == "newuser").one()
+        assert created_user.must_change_password is True
 
     def test_create_user_duplicate(self, client, admin_token, db):
         organization = Organization(
