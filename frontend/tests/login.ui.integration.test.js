@@ -112,7 +112,7 @@ describe('login page UI/API integration', () => {
 
     const wrapper = mountLogin()
     await submitPasswordLogin(wrapper)
-    await wrapper.get('button').filter((button) => button.text().includes('استخدام رمز الاسترداد')).trigger('click')
+    await wrapper.findAll('button').find((button) => button.text().includes('استخدام رمز الاسترداد')).trigger('click')
     await wrapper.get('#mfa-code').setValue('ABCD-EF01-2345-6789-ABCD-EF01-2345-6789')
     await wrapper.get('form').trigger('submit.prevent')
     await flushPromises()
