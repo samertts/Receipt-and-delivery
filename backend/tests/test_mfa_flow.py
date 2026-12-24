@@ -30,6 +30,7 @@ def _create_admin(db, username):
 def _enroll(client, username, token):
     started = client.post("/api/v1/auth/mfa/enroll/start", headers=_bearer(token))
     assert started.status_code == 200, started.text
+    assert started.headers["cache-control"] == "no-store"
     assert _data(started)["qr_data_url"].startswith("data:image/png;base64,")
     secret = _data(started)["secret"]
     step = int(time.time() // 30)
@@ -70,6 +71,7 @@ def test_admin_mfa_enrollment_then_login_requires_totp(client, db):
     assert second_login.status_code == 200
     challenge = _data(second_login)
     assert challenge["mfa_required"] is True
+    assert second_login.headers["cache-control"] == "no-store"
     assert challenge["challenge_token"]
     assert "access_token" not in challenge
 
