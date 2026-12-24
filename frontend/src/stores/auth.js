@@ -27,7 +27,15 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   async function login(username, password) {
-    await authApi.login({ username, password })
+    const response = await authApi.login({ username, password })
+    if (response.data?.mfa_required) {
+      return { mfaRequired: true, challengeToken: response.data.challenge_token }
+    }
+    return loadProfile(true)
+  }
+
+  async function verifyMfaLogin(challengeToken, payload) {
+    await authApi.verifyMfaLogin({ challenge_token: challengeToken, ...payload })
     return loadProfile(true)
   }
 
@@ -105,5 +113,5 @@ export const useAuthStore = defineStore('auth', () => {
     await loadProfile(true)
   }
 
-  return { user, token, refreshToken, permissions, roles, sessionLoaded, isAuthenticated, isAdmin, userRole, hasPermission, hasAnyPermission, loadProfile, login, refresh, logout, changePassword }
+  return { user, token, refreshToken, permissions, roles, sessionLoaded, isAuthenticated, isAdmin, userRole, hasPermission, hasAnyPermission, loadProfile, login, verifyMfaLogin, refresh, logout, changePassword }
 })
