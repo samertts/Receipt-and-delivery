@@ -145,6 +145,10 @@ class UserService:
                 raise ForbiddenError(
                     "تعطيل الحسابات التشغيلية من اختصاص مشرف المؤسسة ضمن نطاقه"
                 )
+        if current_user is not None and current_user.role == "admin" and user.role != "admin":
+            raise ForbiddenError(
+                "لا يجوز لمسؤول النظام تعطيل حساب تشغيلي؛ يتولى مشرف المؤسسة ذلك ضمن نطاقه"
+            )
         if current_user is not None and current_user.role == "supervisor":
             if user.role not in {"user", "auditor"} or not user.organization_id:
                 raise ForbiddenError("لا يملك المشرف إدارة حسابات مديري النظام أو المشرفين")
