@@ -39,3 +39,11 @@ def test_missing_source_document_is_reported(tmp_path):
     errors = find_broken_links(tmp_path, ("docs/not-created.md",))
 
     assert errors == ["docs/not-created.md: source document does not exist"]
+
+
+def test_repository_entrypoint_documents_have_no_broken_internal_links():
+    from pathlib import Path
+
+    repository_root = Path(__file__).resolve().parents[1]
+
+    assert find_broken_links(repository_root) == []
