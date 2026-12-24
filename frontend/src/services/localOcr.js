@@ -3,8 +3,9 @@ let recognitionInProgress = false;
 
 function deviceImageLimit() {
   const memory = Number(navigator.deviceMemory || 4);
-  if (memory <= 2) return 1800;
-  if (memory <= 4) return 2400;
+  const cores = Number(navigator.hardwareConcurrency || 4);
+  if (memory <= 2 || cores <= 2) return 1600;
+  if (memory <= 4 || cores <= 4) return 2200;
   return 3000;
 }
 
@@ -12,6 +13,9 @@ async function toOptimizedCanvas(file) {
   let bitmap;
   try {
     bitmap = await createImageBitmap(file);
+    if (bitmap.width * bitmap.height > 30_000_000) {
+      throw new Error('أبعاد الصورة كبيرة جداً؛ التقطها بدقة أقل أو قصّ الجزء المطلوب');
+    }
     const maxDimension = deviceImageLimit();
     const scale = Math.min(1, maxDimension / Math.max(bitmap.width, bitmap.height));
     const canvas = document.createElement('canvas');
