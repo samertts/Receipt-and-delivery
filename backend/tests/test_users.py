@@ -178,6 +178,25 @@ class TestUsers:
         assert second_admin.role == "admin"
         assert second_admin.organization_id is None
 
+        operational = User(
+            username="promotion-target",
+            full_name="Operational User",
+            password_hash=hash_password("ExistingUser@123"),
+            role="user",
+            status="active",
+            organization_id=str(organization.id),
+        )
+        db.add(operational)
+        db.commit()
+        promotion = client.put(
+            f"/api/users/{operational.id}",
+            json={"role": "admin"},
+            headers={"Authorization": f"Bearer {admin_token}"},
+        )
+        assert promotion.status_code == 403
+        db.refresh(operational)
+        assert operational.role == "user"
+
     def test_admin_cannot_delete_operational_account(
         self, client, admin_token, db
     ):
