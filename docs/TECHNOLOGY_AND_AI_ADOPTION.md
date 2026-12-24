@@ -70,3 +70,24 @@ Every new dependency, AI provider, Cloudflare binding, or external integration m
 - security tests and dependency audit;
 - rollback and disable switch;
 - explicit confirmation that it does not bypass custody, permissions, or audit rules.
+
+## Device-local OCR implementation
+
+- The specimen registration screen exposes an opt-in camera/image OCR panel. It accepts JPEG, PNG, and WebP images; PDF is not parsed by Tesseract.js.
+- Arabic and English recognition runs in one browser Web Worker. A single worker is intentional: it avoids multiplying memory use on low-cost Android phones and shared clinic PCs while keeping the UI thread responsive.
+- Image dimensions are checked (30 megapixel ceiling) and downscaled using browser device-memory and hardware-concurrency hints. The input image is processed in memory and is not uploaded by the OCR component.
+- Tesseract.js and language data are loaded only when the employee starts OCR. Tesseract.js caches trained data in browser storage; Workbox also caches the versioned worker/core and Arabic/English language assets for subsequent offline use. First use still requires connectivity to download these public OCR assets.
+- OCR output remains editable and is not automatically copied into patient, specimen, order, or custody fields. Staff must verify every digit and field before manual entry. No patient identity matching or acceptance/rejection decision is performed.
+- If browser storage is cleared/evicted, the device changes, or the first download did not finish, OCR may require connectivity again. OCR failure must not block manual specimen registration.
+- Browser memory/CPU hints are advisory and may be unavailable. The conservative single-worker path is the fallback; no GPU or device-specific hardware acceleration is assumed.
+- Validation: image-only input, 10 MiB upload ceiling, 30 megapixel decoded-image ceiling, progress reporting, and no document/network upload path in the OCR service. Add device/browser compatibility and Arabic-form accuracy measurements before enabling OCR as a production-critical dependency.
+
+### OCR hardening and deployment details
+
+- Tesseract.js v7 worker and all four compatible core variants are copied from the locked npm packages into same-origin `/ocr/` assets during the frontend prebuild step. This avoids cross-origin worker/core loading under the production Content Security Policy and preserves SIMD/non-SIMD selection.
+- The Arabic and English trained-data packages remain lazy-loaded from the official jsDelivr npm data packages. Workbox caches the actual v7 `@tesseract.js-data` URL pattern; local worker/core assets are cached on first use. The first OCR run still requires connectivity unless the trained data was already cached.
+- Image MIME types are restricted to JPEG, PNG and WebP. PNG/JPEG/WebP dimensions are parsed from file headers before pixel decode; images above 30 megapixels are rejected before `createImageBitmap`. The browser decoder is asked to downscale to a device-adaptive target before returning the bitmap.
+- A single worker is retained and reused. This reduces repeated initialization and memory pressure. OCR stays optional and manual specimen entry remains available.
+- Large OCR worker/core files are excluded from the initial Workbox precache manifest; they are fetched and cached on first OCR use so users who never use OCR do not pay the initial download cost.
+- The production build now verifies the required Tesseract core variants exist before emitting assets. Third-party license notices are copied alongside OCR assets.
+- OCR image-header, file-size and pre-decode megapixel guard tests live under `frontend/tests/` so the existing Vitest discovery pattern executes them in CI.
