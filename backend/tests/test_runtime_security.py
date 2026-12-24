@@ -1,3 +1,5 @@
+import base64
+
 import pytest
 
 from app.core.config import Settings
@@ -5,6 +7,7 @@ from app.core.config import Settings
 
 DEFAULT_DATABASE_URL = "postgresql+psycopg://lab_user:lab_pass@localhost:5432/lab_txn"
 STRONG_SECRET = "test-secret-key-with-at-least-32-bytes"
+MFA_KEY = base64.b64encode(b"mfa-production-test-key-32-bytes").decode("ascii")
 
 
 def test_production_rejects_default_database_credentials():
@@ -23,6 +26,7 @@ def test_production_rejects_http_or_wildcard_origins():
         settings = Settings(
             environment="production",
             secret_key=STRONG_SECRET,
+            mfa_encryption_key=MFA_KEY,
             database_url="postgresql+psycopg://user:strong-pass@db:5432/lab_txn",
             allowed_origins=origins,
         )
@@ -64,6 +68,18 @@ def test_production_rejects_non_hs256_jwt_algorithm():
     with pytest.raises(ValueError, match="HS256"):
         settings.validate_runtime_security()
 
+
+
+def test_production_rejects_missing_mfa_encryption_key():
+    settings = Settings(
+        environment="production",
+        secret_key=STRONG_SECRET,
+        database_url="postgresql+psycopg://user:strong-pass@db:5432/lab_txn",
+        allowed_origins="https://lab.example",
+        redis_url="redis://default:strong-pass@valkey:6379/0",
+    )
+    with pytest.raises(ValueError, match="MFA_ENCRYPTION_KEY"):
+        settings.validate_runtime_security()
 
 
 def test_production_rejects_missing_redis_rate_limit_store():
