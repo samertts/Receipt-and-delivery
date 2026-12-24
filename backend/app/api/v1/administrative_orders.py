@@ -82,7 +82,10 @@ def _normalize_document(payload: bytes, declared_type: str) -> tuple[bytes, str,
                 normalized = image.convert("RGB")
                 output = io.BytesIO()
                 normalized.save(output, format="JPEG", quality=92, optimize=True)
-                return output.getvalue(), "image/jpeg", ".jpg"
+                normalized_payload = output.getvalue()
+                if len(normalized_payload) > MAX_DOCUMENT_BYTES:
+                    raise ValidationError("حجم الصورة بعد المعالجة يتجاوز الحد الآمن")
+                return normalized_payload, "image/jpeg", ".jpg"
     except ValidationError:
         raise
     except (UnidentifiedImageError, OSError, Image.DecompressionBombError, Image.DecompressionBombWarning) as exc:
