@@ -4,11 +4,11 @@ def test_dashboard_summary_requires_authentication(client):
     assert response.status_code == 401
 
 
-def test_dashboard_summary_returns_chart_contract(client, admin_token):
+def test_dashboard_summary_returns_chart_contract(client, transaction_supervisor_token):
     response = client.get(
         '/api/dashboard/summary',
         params={'days': 7},
-        headers={'Authorization': f'Bearer {admin_token}'},
+        headers={'Authorization': f'Bearer {transaction_supervisor_token}'},
     )
 
     assert response.status_code == 200
