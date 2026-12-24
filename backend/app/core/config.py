@@ -2,6 +2,7 @@ import json
 import os
 import secrets
 from pathlib import Path
+from urllib.parse import urlparse
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -120,6 +121,11 @@ class Settings(BaseSettings):
         origins = self.origin_list
         if "*" in origins or any(origin.startswith("http://") for origin in origins):
             raise ValueError("Production CORS origins must be explicit HTTPS origins")
+        redis_url = urlparse(self.redis_url)
+        if redis_url.scheme not in {"redis", "rediss"} or not redis_url.password:
+            raise ValueError(
+                "Production REDIS_URL must use an authenticated redis:// or rediss:// connection"
+            )
 
 
 settings = Settings()
