@@ -55,6 +55,7 @@ describe('BLS dashboard bilingual interface', () => {
     expect(wrapper.text()).toContain('إجمالي العينات')
     expect(wrapper.text()).toContain('عينات بالحجر')
     expect(wrapper.text()).toContain('توزيع حالات العينات')
+    expect(wrapper.text()).toContain('لا يمكن حساب نسبة تغطية غربلة المواليد دون مقام موثوق')
   })
 
   it('renders English labels and LTR direction', async () => {
@@ -67,6 +68,7 @@ describe('BLS dashboard bilingual interface', () => {
     expect(wrapper.text()).toContain('Total specimens')
     expect(wrapper.text()).toContain('Quarantined specimens')
     expect(wrapper.text()).toContain('Specimen status distribution')
+    expect(wrapper.text()).toContain('Newborn screening coverage cannot be calculated without a reliable denominator')
   })
 
   it('shows a retryable error without discarding the page shell', async () => {
