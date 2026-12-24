@@ -153,7 +153,8 @@ def upgrade() -> None:
                 RETURN NEW;
             END IF;
 
-            IF NEW.requester_user_id IS DISTINCT FROM OLD.requester_user_id
+            IF NEW.id IS DISTINCT FROM OLD.id
+               OR NEW.requester_user_id IS DISTINCT FROM OLD.requester_user_id
                OR NEW.target_user_id IS DISTINCT FROM OLD.target_user_id
                OR NEW.reason IS DISTINCT FROM OLD.reason
                OR NEW.ticket_reference IS DISTINCT FROM OLD.ticket_reference
