@@ -75,3 +75,19 @@ def test_push_rejects_oversized_or_non_serializable_payload(db):
     assert oversized["conflict_items"][0]["reason"] == "payload_too_large"
     assert invalid["accepted"] == 0
     assert invalid["conflict_items"][0]["reason"] == "invalid_payload"
+
+def test_system_admin_cannot_push_or_pull_unscoped_sync_data(client, admin_token):
+    headers = {"Authorization": f"Bearer {admin_token}"}
+    push = client.post(
+        "/api/sync/push",
+        json={"entries": [], "device_id": "admin-device", "branch_id": "global"},
+        headers=headers,
+    )
+    assert push.status_code == 403
+
+    pull = client.get("/api/sync/pull", headers=headers)
+    assert pull.status_code == 403
+
+    status = client.get("/api/sync/status", headers=headers)
+    assert status.status_code == 200
+
