@@ -8,6 +8,8 @@ services:
   db:
     image: postgres:16-alpine
     container_name: lab_db
+    networks:
+      - data_net
     environment:
       POSTGRES_DB: lab_txn
       POSTGRES_USER: lab_user
@@ -31,6 +33,8 @@ services:
   valkey:
     image: valkey/valkey:9.2.2-alpine
     container_name: lab_valkey
+    networks:
+      - data_net
     environment:
       VALKEY_PASSWORD: ${VALKEY_PASSWORD:?Must set VALKEY_PASSWORD}
     command:
@@ -53,6 +57,8 @@ services:
 
   migrate:
     profiles: ["migration"]
+    networks:
+      - data_net
     build:
       context: ./backend
       dockerfile: Dockerfile
@@ -72,6 +78,9 @@ services:
       context: ./backend
       dockerfile: Dockerfile
     container_name: lab_backend
+    networks:
+      - data_net
+      - app_net
     environment:
       ENVIRONMENT: production
       DEBUG: "false"
@@ -120,12 +129,22 @@ services:
       args:
         VITE_API_URL: /api
     container_name: lab_frontend
+    networks:
+      - app_net
     depends_on:
       - backend
     ports:
       - "127.0.0.1:8080:80"
     restart: unless-stopped
     logging: *default-logging
+
+networks:
+  # PostgreSQL and Valkey are unreachable from the frontend network.
+  data_net:
+    internal: true
+  # Nginx and API share this network; API egress is needed for approved integrations.
+  app_net:
+    driver: bridge
 
 volumes:
   pgdata:
