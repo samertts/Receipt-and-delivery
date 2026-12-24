@@ -1,16 +1,17 @@
 <template>
   <aside
     class="bls-sidebar bg-slate-900 text-white flex flex-col transition-all duration-300 shrink-0"
-    :class="collapsed ? 'w-16' : 'w-64'"
+    :class="[mobileOpen ? 'fixed inset-y-0 z-50 w-72 shadow-2xl' : 'hidden lg:flex', collapsed ? 'lg:w-16' : 'lg:w-64']"
     :dir="locale === 'ar' ? 'rtl' : 'ltr'"
   >
-    <div class="h-16 flex items-center px-4 border-b border-slate-800">
+    <div class="h-16 flex items-center justify-between px-4 border-b border-slate-800">
       <div v-if="!collapsed" class="flex flex-col">
         <span class="text-base font-bold text-white">{{ appName }}</span>
         <span class="text-[10px] text-slate-400 leading-tight">{{ L.appSubtitle }}</span>
       </div>
 
       <div v-else class="mx-auto text-lg font-bold text-white">{{ locale === 'ar' ? 'م' : 'L' }}</div>
+      <button v-if="mobileOpen" type="button" @click="$emit('close')" class="lg:hidden rounded-lg p-2 text-slate-300 hover:bg-slate-800" :aria-label="locale === 'ar' ? 'إغلاق القائمة' : 'Close navigation'">×</button>
     </div>
 
     <nav aria-label="التنقل الرئيسي" class="flex-1 overflow-y-auto py-4 px-2 space-y-1 scrollbar-thin">
@@ -28,6 +29,7 @@
             ? 'bg-blue-600/20 text-blue-300 border-r-2 border-blue-400'
             : 'text-slate-300 hover:bg-slate-800/50 hover:text-white'"
           :title="collapsed ? item.label : ''"
+          @click="$emit('close')"
         >
           <span class="shrink-0 w-5 h-5 flex items-center justify-center" v-html="item.icon"></span>
           <span v-if="!collapsed" class="truncate">{{ item.label }}</span>
@@ -88,9 +90,10 @@ import { roleLabel } from '../composables/useStatus'
 
 defineProps({
   collapsed: Boolean,
+  mobileOpen: Boolean,
 })
 
-defineEmits(['toggle'])
+defineEmits(['toggle', 'close'])
 
 const route = useRoute()
 const router = useRouter()
