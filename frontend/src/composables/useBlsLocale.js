@@ -18,11 +18,98 @@ const messages = {
 }
 
 
+// Keep page-facing specimen translations in the namespaces used by the UI.
 Object.assign(messages.ar.specimens, {
-  total: 'الإجمالي', page: 'الصفحة', of: 'من', localId: 'المعرف المرجعي المحلي', testOrder: 'رقم طلب الفحص', collector: 'رمز جامع العينة', blood: 'دم', urine: 'بول', stool: 'براز', swab: 'مسحة', sputum: 'قشع', dbs: 'بطاقة دم جاف DBS', other: 'أخرى', matrix: 'المادة/المصفوفة', vessel: 'الوعاء أو الحاوية', maxTransport: 'الحد الأقصى من الجمع إلى استلام المختبر (دقيقة)', minTemperature: 'أدنى حرارة °C', maxTemperature: 'أعلى حرارة °C', temperatureRequired: 'يتطلب توثيق درجة حرارة النقل', handling: 'تعليمات الجمع والحفظ والنقل', acceptanceJson: 'قواعد القبول المرجعية بصيغة JSON (للتوثيق؛ قرار المختبر يدوي)', saveType: 'حفظ النوع', registeredTypes: 'أنواع العينات المسجلة', autoLimits: 'النظام يطبق آلياً حدود الزمن والحرارة المعرّفة أعلاه فقط. قواعد القبول المرجعية تحفظ للتوثيق؛ القبول أو الرفض النهائي يقرره المختبر المخول.', noTypes: 'لا توجد أنواع عينات بعد. يجب أن يضيفها مسؤول مختبري مخول.', noType: 'كل الأنواع المسموح بها', fieldCategory: 'التصنيف', priority: 'الأولوية', choose: 'اختر', general: 'عام', routine: 'اعتيادية', urgent: 'عاجلة', critical: 'حرجة', barcode: 'امسح الباركود أو أدخله', searchPlaceholder: 'رقم العينة أو مرجع الطلب', tabsLabel: 'أقسام إدارة العينات', reasonPlaceholder: 'السبب', receiptTempPlaceholder: 'حرارة الاستلام', programPlaceholder: 'PHC أو NBS أو فارغ', specimenReason: 'سبب القرار وملاحظات التقييم المختبري', localPatientWarning: 'لا تدخل الاسم أو الرقم الوطني أو الهاتف.', labReviewHelp: 'تظهر هنا العينات المستلمة أو المحجورة الموجودة حالياً في مختبر ضمن نطاق صلاحيتك. القرار النهائي لا يصدر من المركز أو القطاع.', recoveryHelp: 'تسجيل العثور لا يعيد العينة مباشرة إلى الحالة المقبولة؛ تُحجر وتُحال إلى المختبر لإعادة التقييم.', recoveredAt: 'المؤسسة التي عُثر فيها على العينة', selectOrganization: 'اختر المؤسسة', foundQuestion: 'كيف تم العثور عليها وكيف تم التحقق من هويتها؟', lastLocation: 'آخر موقع مؤكد', typePolicy: 'لا تضع حدود النقل أو القبول بالتخمين. أدخل القيم المعتمدة من دليل المختبر والبرنامج فقط.', active: 'فعال', inactive: 'متوقف', allTypes: 'كل الأنواع المسموح بها', good: 'سليمة', damaged: 'غير مطابقة / حجر وإحالة', finalReject: 'رفض مختبري نهائي', noSamples: 'لا توجد عينات.', noLabReview: 'لا توجد عينات بانتظار قرار مختبري ضمن نطاقك.', noMissing: 'لا توجد عينات مفقودة ضمن نطاق صلاحيتك.', noRoutes: 'لا توجد مسارات معتمدة.', noTypesYet: 'لا توجد أنواع عينات بعد. يجب أن يضيفها مسؤول مختبري مخول.', activateType: 'إعادة تفعيل النوع', deactivateType: 'إيقاف النوع', specimenTypes: 'أنواع العينات', sampleCount: 'عينة', pendingCount: 'معلقة', syncButton: 'مزامنة', online: 'متصل بالخادم', offline: 'محلي دون اتصال', totalSamples: 'إجمالي العينات', collected: 'مجمعة', ready: 'جاهزة للإرسال', inTransit: 'قيد النقل', received: 'مستلمة', accepted: 'مقبولة', quarantined: 'بالحجر', rejected: 'مرفوضة', missing: 'مفقودة', processing: 'قيد الفحص', completed: 'مكتملة', dispatched: 'مرسلة', partiallyReceived: 'استلام جزئي', exception: 'استثناء'
+  total: 'الإجمالي',
+  page: 'الصفحة',
+  of: 'من',
+  totalSamples: 'إجمالي العينات',
+  pendingCount: 'معلقة',
+  syncButton: 'مزامنة',
+  tabsLabel: 'أقسام إدارة العينات',
+});
+Object.assign(messages.ar.specimens.fields, {
+  testOrder: 'رقم طلب الفحص',
+});
+Object.assign(messages.ar.specimens.labels, {
+  blood: 'دم', urine: 'بول', stool: 'براز', swab: 'مسحة', sputum: 'قشع',
+  dbs: 'بطاقة دم جاف DBS', other: 'أخرى',
+  maxTransport: 'الحد الأقصى من الجمع إلى استلام المختبر (دقيقة)',
+  minTemperature: 'أدنى حرارة °C', maxTemperature: 'أعلى حرارة °C',
+  temperatureRequired: 'يتطلب توثيق درجة حرارة النقل',
+  handling: 'تعليمات الجمع والحفظ والنقل',
+  acceptanceJson: 'قواعد القبول المرجعية بصيغة JSON (للتوثيق؛ قرار المختبر يدوي)',
+  registeredTypes: 'أنواع العينات المسجلة',
+  autoLimits: 'النظام يطبق آلياً حدود الزمن والحرارة المعرّفة أعلاه فقط. قواعد القبول المرجعية تحفظ للتوثيق؛ القبول أو الرفض النهائي يقرره المختبر المخول.',
+  noTypesYet: 'لا توجد أنواع عينات بعد. يجب أن يضيفها مسؤول مختبري مخول.',
+  choose: 'اختر',
+  searchPlaceholder: 'رقم العينة أو مرجع الطلب',
+  reasonPlaceholder: 'السبب',
+  receiptTempPlaceholder: 'حرارة الاستلام',
+  programPlaceholder: 'PHC أو NBS أو فارغ',
+  specimenReason: 'سبب القرار وملاحظات التقييم المختبري',
+  localPatientWarning: 'لا تدخل الاسم أو الرقم الوطني أو الهاتف.',
+  labReviewHelp: 'تظهر هنا العينات المستلمة أو المحجورة الموجودة حالياً في مختبر ضمن نطاق صلاحيتك. القرار النهائي لا يصدر من المركز أو القطاع.',
+  recoveryHelp: 'تسجيل العثور لا يعيد العينة مباشرة إلى الحالة المقبولة؛ تُحجر وتُحال إلى المختبر لإعادة التقييم.',
+  recoveredAt: 'المؤسسة التي عُثر فيها على العينة',
+  selectOrganization: 'اختر المؤسسة',
+  foundQuestion: 'كيف تم العثور عليها وكيف تم التحقق من هويتها؟',
+  lastLocation: 'آخر موقع مؤكد',
+  finalReject: 'رفض مختبري نهائي',
+  noLabReview: 'لا توجد عينات بانتظار قرار مختبري ضمن نطاقك.',
+  activateType: 'إعادة تفعيل النوع',
+  deactivateType: 'إيقاف النوع',
+  specimenTypes: 'أنواع العينات',
+  collected: 'مجمعة', ready: 'جاهزة للإرسال', inTransit: 'قيد النقل',
+  received: 'مستلمة', accepted: 'مقبولة', quarantined: 'بالحجر',
+  rejected: 'مرفوضة', processing: 'قيد الفحص', completed: 'مكتملة',
+  dispatched: 'مرسلة', partiallyReceived: 'استلام جزئي', exception: 'استثناء',
 });
 Object.assign(messages.en.specimens, {
-  total: 'Total', page: 'Page', of: 'of', localId: 'Local reference ID', testOrder: 'Test order reference', collector: 'Collector code', blood: 'Blood', urine: 'Urine', stool: 'Stool', swab: 'Swab', sputum: 'Sputum', dbs: 'Dried blood spot card (DBS)', other: 'Other', matrix: 'Specimen matrix', vessel: 'Container type', maxTransport: 'Maximum collection-to-laboratory receipt time (minutes)', minTemperature: 'Minimum temperature °C', maxTemperature: 'Maximum temperature °C', temperatureRequired: 'Transport temperature recording required', handling: 'Collection, storage and transport instructions', acceptanceJson: 'Reference acceptance rules (JSON; documentation only, laboratory decision is manual)', saveType: 'Save specimen type', registeredTypes: 'Registered specimen types', autoLimits: 'The system enforces only the time and temperature limits defined above. Reference acceptance rules are stored for documentation; final acceptance or rejection is decided by an authorized laboratory.', noTypes: 'No specimen types are registered. An authorized laboratory administrator must add them.', noType: 'All permitted types', fieldCategory: 'Category', priority: 'Priority', choose: 'Select', general: 'General', routine: 'Routine', urgent: 'Urgent', critical: 'Critical', barcode: 'Scan or enter barcode', searchPlaceholder: 'Specimen number or order reference', tabsLabel: 'Specimen management sections', reasonPlaceholder: 'Reason', receiptTempPlaceholder: 'Receipt temperature', programPlaceholder: 'PHC, NBS or blank', specimenReason: 'Reason and laboratory assessment notes', localPatientWarning: 'Do not enter a patient name, national ID or phone number.', labReviewHelp: 'Received or quarantined specimens currently held by a laboratory within your authorized scope appear here. Final decisions cannot be issued by a health centre or sector.', recoveryHelp: 'Recording recovery does not restore accepted status; the specimen is quarantined and referred for laboratory reassessment.', recoveredAt: 'Organization where the specimen was found', selectOrganization: 'Select organization', foundQuestion: 'How was it found and how was its identity verified?', lastLocation: 'Last confirmed location', typePolicy: 'Do not guess transport or acceptance limits. Enter only values approved by the laboratory manual and programme.', active: 'Active', inactive: 'Inactive', allTypes: 'All permitted types', good: 'Received in good condition', damaged: 'Non-conforming / quarantine and refer', finalReject: 'Final laboratory rejection', noSamples: 'No specimens found.', noLabReview: 'No specimens awaiting laboratory decision within your scope.', noMissing: 'No missing specimens within your authorized scope.', noRoutes: 'No approved routes.', noTypesYet: 'No specimen types are registered. An authorized laboratory administrator must add them.', activateType: 'Reactivate type', deactivateType: 'Deactivate type', specimenTypes: 'Specimen types', sampleCount: 'specimens', pendingCount: 'pending', syncButton: 'Synchronize', online: 'Connected to server', offline: 'Local offline mode', totalSamples: 'Total specimens', collected: 'Collected', ready: 'Ready for dispatch', inTransit: 'In transit', received: 'Received', accepted: 'Accepted', quarantined: 'Quarantined', rejected: 'Rejected', missing: 'Missing', processing: 'Processing', completed: 'Completed', dispatched: 'Dispatched', partiallyReceived: 'Partially received', exception: 'Exception'
+  total: 'Total',
+  page: 'Page',
+  of: 'of',
+  totalSamples: 'Total specimens',
+  pendingCount: 'pending',
+  syncButton: 'Synchronize',
+  tabsLabel: 'Specimen management sections',
+});
+Object.assign(messages.en.specimens.fields, {
+  testOrder: 'Test order reference',
+});
+Object.assign(messages.en.specimens.labels, {
+  blood: 'Blood', urine: 'Urine', stool: 'Stool', swab: 'Swab', sputum: 'Sputum',
+  dbs: 'Dried blood spot card (DBS)', other: 'Other',
+  maxTransport: 'Maximum collection-to-laboratory receipt time (minutes)',
+  minTemperature: 'Minimum temperature °C', maxTemperature: 'Maximum temperature °C',
+  temperatureRequired: 'Transport temperature recording required',
+  handling: 'Collection, storage and transport instructions',
+  acceptanceJson: 'Reference acceptance rules (JSON; documentation only, laboratory decision is manual)',
+  registeredTypes: 'Registered specimen types',
+  autoLimits: 'The system enforces only the time and temperature limits defined above. Reference acceptance rules are stored for documentation; final acceptance or rejection is decided by an authorized laboratory.',
+  noTypesYet: 'No specimen types are registered. An authorized laboratory administrator must add them.',
+  choose: 'Select',
+  searchPlaceholder: 'Specimen number or order reference',
+  reasonPlaceholder: 'Reason',
+  receiptTempPlaceholder: 'Receipt temperature',
+  programPlaceholder: 'PHC, NBS or blank',
+  specimenReason: 'Reason and laboratory assessment notes',
+  localPatientWarning: 'Do not enter a patient name, national ID or phone number.',
+  labReviewHelp: 'Received or quarantined specimens currently held by a laboratory within your authorized scope appear here. Final decisions cannot be issued by a health centre or sector.',
+  recoveryHelp: 'Recording recovery does not restore accepted status; the specimen is quarantined and referred for laboratory reassessment.',
+  recoveredAt: 'Organization where the specimen was found',
+  selectOrganization: 'Select organization',
+  foundQuestion: 'How was it found and how was its identity verified?',
+  lastLocation: 'Last confirmed location',
+  finalReject: 'Final laboratory rejection',
+  noLabReview: 'No specimens awaiting laboratory decision within your scope.',
+  activateType: 'Reactivate type',
+  deactivateType: 'Deactivate type',
+  specimenTypes: 'Specimen types',
+  collected: 'Collected', ready: 'Ready for dispatch', inTransit: 'In transit',
+  received: 'Received', accepted: 'Accepted', quarantined: 'Quarantined',
+  rejected: 'Rejected', processing: 'Processing', completed: 'Completed',
+  dispatched: 'Dispatched', partiallyReceived: 'Partially received', exception: 'Exception',
 });
 
 export function useBlsLocale() {
