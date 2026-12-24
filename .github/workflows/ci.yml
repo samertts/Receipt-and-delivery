@@ -419,11 +419,13 @@ jobs:
         run: |
           python - <<'PY'
           import hashlib
+          import hmac
           import os
           import uuid
           from concurrent.futures import ThreadPoolExecutor
 
           import redis
+          from app.core.config import settings
           from app.core.security import RedisRateLimiter
 
           client = redis.from_url(os.environ["REDIS_URL"], decode_responses=True)
@@ -439,7 +441,11 @@ jobs:
           assert allowed == 5, (allowed, limited)
           assert limited == 20, (allowed, limited)
 
-          digest = hashlib.sha256(key.encode("utf-8")).hexdigest()
+          digest = hmac.new(
+              settings.effective_secret_key.encode("utf-8"),
+              key.encode("utf-8"),
+              hashlib.sha256,
+          ).hexdigest()
           client.delete(f"bls:api-rate-limit:{digest}")
           print("Valkey shared atomic limiter concurrency: verified (5 allowed, 20 limited)")
           PY
