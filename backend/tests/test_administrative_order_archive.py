@@ -4,6 +4,7 @@ import hashlib
 import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
 from app.core.config import settings
 from app.models.administrative_order_document import AdministrativeOrderDocument
@@ -168,6 +169,39 @@ def test_archive_metadata_is_append_only(db, admin_token):
             (str(document.id),),
         )
     db.rollback()
+
+    if db.get_bind().dialect.name == "sqlite":
+        # Verify the conflict guard with SQLite's default recursive-trigger mode.
+        db.connection().exec_driver_sql("PRAGMA recursive_triggers = OFF")
+        with pytest.raises(IntegrityError):
+            db.execute(
+                sqlite_insert(AdministrativeOrderDocument.__table__)
+                .values(
+                    id=str(document.id),
+                    created_at=document.created_at,
+                    updated_at=document.updated_at,
+                    target_type=document.target_type,
+                    employee_id=document.employee_id,
+                    organization_id=document.organization_id,
+                    order_number="REPLACEMENT",
+                    order_date=document.order_date,
+                    issuing_authority=document.issuing_authority,
+                    effective_date=document.effective_date,
+                    notes=document.notes,
+                    original_name=document.original_name,
+                    storage_name=document.storage_name,
+                    content_type=document.content_type,
+                    sha256_hash=document.sha256_hash,
+                    size_bytes=document.size_bytes,
+                    path=document.path,
+                    uploaded_by_user_id=document.uploaded_by_user_id,
+                )
+                .prefix_with("OR REPLACE")
+            )
+        db.rollback()
+        preserved = db.get(AdministrativeOrderDocument, str(document.id))
+        assert preserved is not None
+        assert preserved.order_number == "LOCK/1"
 
     connection = db.connection()
     with pytest.raises(IntegrityError):
