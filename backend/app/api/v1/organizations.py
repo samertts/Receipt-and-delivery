@@ -205,6 +205,11 @@ def update_organization(org_id: str, payload: OrganizationUpdate, request: Reque
         facility_level=payload.facility_level, status=payload.status, address=payload.address,
         phone=payload.phone, email=payload.email,
         responsible_user_id=payload.responsible_user_id,
+        administrative_order_number=payload.administrative_order_number,
+        administrative_order_date=payload.administrative_order_date,
+        administrative_issuing_authority=payload.administrative_issuing_authority,
+        administrative_effective_date=payload.administrative_effective_date,
+        administrative_notes=payload.administrative_notes,
         request=request, current_user=current_user
     )
 
