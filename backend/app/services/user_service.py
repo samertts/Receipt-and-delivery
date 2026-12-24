@@ -174,7 +174,8 @@ class UserService:
                 raise ValidationError("لا يمكن فك ارتباط حساب موظف عن مؤسسته؛ انقله إلى مؤسسة أخرى أولاً")
             organization_id = None
         leaving_responsibility = (
-            (organization_id is not None and organization_id != user.organization_id)
+            clear_organization
+            or (organization_id is not None and organization_id != user.organization_id)
             or status == "inactive"
             or (employment_status is not None and employment_status != "active")
         )
