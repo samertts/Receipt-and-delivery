@@ -81,3 +81,11 @@ Every new dependency, AI provider, Cloudflare binding, or external integration m
 - If browser storage is cleared/evicted, the device changes, or the first download did not finish, OCR may require connectivity again. OCR failure must not block manual specimen registration.
 - Browser memory/CPU hints are advisory and may be unavailable. The conservative single-worker path is the fallback; no GPU or device-specific hardware acceleration is assumed.
 - Validation: image-only input, 10 MiB upload ceiling, 30 megapixel decoded-image ceiling, progress reporting, and no document/network upload path in the OCR service. Add device/browser compatibility and Arabic-form accuracy measurements before enabling OCR as a production-critical dependency.
+
+### OCR hardening and deployment details
+
+- Tesseract.js v7 worker and all four compatible core variants are copied from the locked npm packages into same-origin `/ocr/` assets during the frontend prebuild step. This avoids cross-origin worker/core loading under the production Content Security Policy and preserves SIMD/non-SIMD selection.
+- The Arabic and English trained-data packages remain lazy-loaded from the official jsDelivr npm data packages. Workbox caches the actual v7 `@tesseract.js-data` URL pattern; local worker/core assets are cached on first use. The first OCR run still requires connectivity unless the trained data was already cached.
+- Image MIME types are restricted to JPEG, PNG and WebP. PNG/JPEG/WebP dimensions are parsed from file headers before pixel decode; images above 30 megapixels are rejected before `createImageBitmap`. The browser decoder is asked to downscale to a device-adaptive target before returning the bitmap.
+- A single worker is retained and reused. This reduces repeated initialization and memory pressure. OCR stays optional and manual specimen entry remains available.
+- The production build now verifies the required Tesseract core variants exist before emitting assets. Third-party license notices are copied alongside OCR assets.
