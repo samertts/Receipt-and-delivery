@@ -18,6 +18,15 @@ class AdministrativeOrderService:
         self.repository.refresh(document)
         return document
 
+    def add(self, document: AdministrativeOrderDocument) -> None:
+        self.repository.add(document)
+
+    def flush(self) -> None:
+        self.repository.flush()
+
+    def rollback(self) -> None:
+        self.repository.rollback()
+
     def get(self, document_id: str) -> AdministrativeOrderDocument | None:
         return self.repository.get(document_id)
 
