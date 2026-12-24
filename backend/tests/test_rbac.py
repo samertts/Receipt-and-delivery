@@ -85,3 +85,17 @@ class TestRBAC:
             headers={"Authorization": f"Bearer {user_token}"},
         )
         assert response.status_code == 403
+
+    def test_admin_cannot_create_unscoped_non_admin_user(self, client, admin_token):
+        response = client.post(
+            "/api/users",
+            json={
+                "username": "unscoped-user",
+                "full_name": "Unscoped User",
+                "password": "StrongPass@123",
+                "role": "user",
+                "organization_id": None,
+            },
+            headers={"Authorization": f"Bearer {admin_token}"},
+        )
+        assert response.status_code == 422
