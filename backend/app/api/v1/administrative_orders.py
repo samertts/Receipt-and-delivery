@@ -485,7 +485,7 @@ def download_administrative_order(
             {
                 "document_id": str(document.id),
                 "target_type": document.target_type,
-                "target_id": document.employee_id or document.organization_id,
+                "target_id": str(document.employee_id or document.organization_id or ""),
                 "order_number": document.order_number,
                 "sha256": document.sha256_hash,
                 "size_bytes": document.size_bytes,
