@@ -133,6 +133,37 @@ class TestUsers:
         )
         assert login.status_code == 200
 
+    def test_admin_cannot_downgrade_admin_account_into_operational_account(
+        self, client, admin_token, db
+    ):
+        from app.models.user import User
+        from app.services.security import hash_password
+
+        organization = Organization(
+            name="Admin Downgrade Guard Facility",
+            code="ADMIN-DOWNGRADE-GUARD",
+            status="active",
+        )
+        second_admin = User(
+            username="second-system-admin",
+            full_name="Second System Admin",
+            password_hash=hash_password("ExistingAdmin@123"),
+            role="admin",
+            status="active",
+        )
+        db.add_all([organization, second_admin])
+        db.commit()
+
+        response = client.put(
+            f"/api/users/{second_admin.id}",
+            json={"role": "user", "organization_id": str(organization.id)},
+            headers={"Authorization": f"Bearer {admin_token}"},
+        )
+        assert response.status_code == 403
+        db.refresh(second_admin)
+        assert second_admin.role == "admin"
+        assert second_admin.organization_id is None
+
     def test_list_users(self, client, admin_token):
         response = client.get(
             "/api/users",
