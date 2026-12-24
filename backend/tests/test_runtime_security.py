@@ -75,6 +75,7 @@ def test_production_rejects_missing_mfa_encryption_key():
     settings = Settings(
         environment="production",
         secret_key=STRONG_SECRET,
+        mfa_encryption_key="",
         database_url="postgresql+psycopg://user:strong-pass@db:5432/lab_txn",
         allowed_origins="https://lab.example",
         redis_url="redis://default:strong-pass@valkey:6379/0",
