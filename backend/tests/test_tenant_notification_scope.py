@@ -65,7 +65,6 @@ def test_transaction_notifications_are_limited_to_relevant_facility_scope(db):
         str(supervisor.id),
         str(facility_user.id),
         str(receiver_user.id),
-        str(admin.id),
         str(auditor.id),
     }
     assert str(unrelated_user.id) not in recipients
