@@ -81,6 +81,14 @@ def upgrade() -> None:
             "status IN ('pending', 'approved', 'rejected', 'expired')",
             name="ck_mfa_admin_recovery_status",
         ),
+        sa.CheckConstraint(
+            "notification_status IN ('pending', 'manual_required', 'delivered', 'failed', 'not_required')",
+            name="ck_mfa_admin_recovery_notification_status",
+        ),
+        sa.CheckConstraint(
+            "notification_attempts >= 0",
+            name="ck_mfa_admin_recovery_notification_attempts",
+        ),
     )
     op.create_index(
         "ix_mfa_admin_recovery_requests_requester_user_id",
