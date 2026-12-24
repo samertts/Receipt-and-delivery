@@ -163,7 +163,7 @@ def suggest_column_mapping(headers: list[Any]) -> dict[str, Any]:
             field for field in REQUIRED_FIELDS if field not in confident_fields
         ],
         "requires_human_confirmation": True,
-        "engine": "offline-rules-and-fuzzy-header-match",
+        "engine": "local-rules-and-fuzzy-header-match",
     }
 
 
