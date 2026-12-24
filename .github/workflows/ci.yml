@@ -171,6 +171,8 @@ jobs:
           python -m pip_audit -r backend/requirements.txt --desc --ignore-vuln CVE-2026-137940
       - name: Device Bridge Dependency Audit
         run: python -m pip_audit -r device_bridge/requirements.txt --desc
+      - name: Device Bridge Tests
+        run: python -m pytest device_bridge/test_app.py -q
       - name: Upload Backend Security Report
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -457,7 +459,7 @@ jobs:
           path: backend-coverage.xml
 
       - name: Backend Lint
-        run: python -m ruff check backend/app backend/tests
+        run: python -m ruff check backend/app backend/tests device_bridge
 
   container-build:
     name: Container Build and Compose Validation
