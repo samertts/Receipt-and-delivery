@@ -56,6 +56,11 @@ def test_archive_employee_order_upload_list_download_and_hash(
     )
     assert listing.status_code == 200
     assert len(listing.json()["data"]) == 1
+    employee_list_audit = db.query(AuditLog).filter(
+        AuditLog.action_type == "administrative_order_employee_archive_listed"
+    ).one()
+    assert employee_list_audit.user_id == str(db.query(User).filter(User.username == "admin").one().id)
+    assert str(employee.id) in employee_list_audit.changes_json
 
     downloaded = client.get(
         f"/api/v1/administrative-orders/documents/{record['id']}/download",
