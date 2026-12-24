@@ -229,6 +229,52 @@ def test_organization_logo_rolls_back_when_audit_write_fails(
     assert after == before
 
 
+def test_replacing_logo_preserves_asset_referenced_by_another_organization(
+    client, admin_token, db
+):
+    import io
+    from pathlib import Path
+
+    from PIL import Image
+
+    from app.core.config import settings
+
+    first = Organization(name="مختبر الشعار الأول", code="LOGO-SHARED-A", status="active")
+    second = Organization(name="مختبر الشعار الثاني", code="LOGO-SHARED-B", status="active")
+    db.add_all([first, second])
+    db.commit()
+    headers = {"Authorization": f"Bearer {admin_token}"}
+
+    def image_bytes(color):
+        buffer = io.BytesIO()
+        Image.new("RGB", (24, 24), color=color).save(buffer, format="PNG")
+        return buffer.getvalue()
+
+    initial = client.post(
+        f"/api/organizations/{first.id}/logo",
+        files={"file": ("first.png", image_bytes((20, 80, 140)), "image/png")},
+        headers=headers,
+    )
+    assert initial.status_code == 200
+    db.refresh(first)
+    shared_key = first.logo_path
+    second.logo_path = shared_key
+    db.commit()
+
+    replacement = client.post(
+        f"/api/organizations/{first.id}/logo",
+        files={"file": ("replacement.png", image_bytes((80, 120, 160)), "image/png")},
+        headers=headers,
+    )
+    assert replacement.status_code == 200
+    db.refresh(second)
+    assert second.logo_path == shared_key
+    assert (Path(settings.storage_root) / shared_key).is_file()
+
+    (Path(settings.storage_root) / shared_key).unlink(missing_ok=True)
+    (Path(settings.storage_root) / first.logo_path).unlink(missing_ok=True)
+
+
 def test_organization_logo_rejects_non_image_upload(client, admin_token, db):
     organization = Organization(name="مختبر تجريبي", code="LOGO-BAD", status="active")
     db.add(organization)
