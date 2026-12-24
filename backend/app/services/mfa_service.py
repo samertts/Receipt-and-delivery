@@ -47,6 +47,7 @@ class MFAService:
             user_id=str(user.id),
             token_hash=hashlib.sha256(raw_token.encode("utf-8")).hexdigest(),
             expires_at=_utcnow() + self.CHALLENGE_TTL,
+            token_version=user.token_version,
             attempts=0,
         )
         self.db.add(challenge)
@@ -75,6 +76,10 @@ class MFAService:
             raise UnauthorizedError("تحدي المصادقة غير صالح أو منتهي الصلاحية")
 
         user = self.db.query(User).filter(User.id == challenge.user_id).first()
+        if user is None or user.status != "active" or user.token_version != challenge.token_version:
+            challenge.consumed_at = now
+            self.db.commit()
+            raise UnauthorizedError("تم إبطال تحدي المصادقة بسبب تغير حالة الحساب")
         credential = (
             self.db.query(UserMFA)
             .filter(UserMFA.user_id == challenge.user_id)
@@ -82,10 +87,13 @@ class MFAService:
             .first()
         )
         valid = False
-        if user and user.status == "active" and credential and credential.enabled and credential.secret_encrypted:
+        if credential and credential.enabled and credential.secret_encrypted:
             if code:
-                secret = decrypt_totp_secret(credential.secret_encrypted)
-                matched_step = matching_totp_step(secret, code)
+                try:
+                    secret = decrypt_totp_secret(credential.secret_encrypted)
+                except (ValueError, RuntimeError):
+                    secret = ""
+                matched_step = matching_totp_step(secret, code) if secret else None
                 if matched_step is not None and (
                     credential.last_totp_step is None
                     or matched_step > credential.last_totp_step
@@ -137,6 +145,8 @@ class MFAService:
         credential.secret_encrypted = encrypt_totp_secret(secret)
         credential.enabled = False
         credential.last_totp_step = None
+        credential.enrollment_attempts = 0
+        credential.enrollment_locked_until = None
         self.db.query(MFARecoveryCode).filter(
             MFARecoveryCode.user_id == str(user.id)
         ).delete(synchronize_session=False)
@@ -158,11 +168,24 @@ class MFAService:
         )
         if credential is None or credential.enabled or not credential.secret_encrypted:
             raise ConflictError("ابدأ إعداد المصادقة الثنائية أولاً")
-        secret = decrypt_totp_secret(credential.secret_encrypted)
+        now = _utcnow()
+        if credential.enrollment_locked_until and _aware(credential.enrollment_locked_until) > now:
+            raise UnauthorizedError("تم إيقاف محاولة إعداد المصادقة مؤقتاً؛ حاول لاحقاً")
+        try:
+            secret = decrypt_totp_secret(credential.secret_encrypted)
+        except (ValueError, RuntimeError) as exc:
+            raise UnauthorizedError("تعذر التحقق من سر المصادقة؛ أعد بدء الإعداد") from exc
         matched_step = matching_totp_step(secret, code)
         if matched_step is None:
+            credential.enrollment_attempts += 1
+            if credential.enrollment_attempts >= self.MAX_CHALLENGE_ATTEMPTS:
+                credential.enrollment_locked_until = now + timedelta(minutes=15)
+                credential.enrollment_attempts = 0
+            self.db.commit()
             raise UnauthorizedError("رمز المصادقة غير صحيح")
         credential.enabled = True
+        credential.enrollment_attempts = 0
+        credential.enrollment_locked_until = None
         credential.last_totp_step = matched_step
         recovery_codes = generate_recovery_codes()
         for recovery_code in recovery_codes:
