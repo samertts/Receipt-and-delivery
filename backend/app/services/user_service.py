@@ -202,6 +202,12 @@ class UserService:
             update_kwargs["password_hash"] = hash_password(password)
             update_kwargs["must_change_password"] = True
         if update_kwargs:
+            security_changed = any(
+                key in update_kwargs
+                for key in ("role", "status", "organization_id", "password_hash")
+            )
+            if security_changed:
+                update_kwargs["token_version"] = user.token_version + 1
             user = self.repo.update(user_id, **update_kwargs)
         log_audit(
             user_id=str(current_user.id) if current_user else "system",
@@ -238,6 +244,7 @@ class UserService:
                 raise ValidationError("لا يمكن حذف آخر مدير نظام")
         # Preserve user references in audit/custody records: disable instead of delete.
         user.status = "inactive"
+        user.token_version += 1
         log_audit(
             user_id=str(current_user.id) if current_user else "system",
             action_type="user_deactivated",

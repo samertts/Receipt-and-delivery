@@ -71,6 +71,57 @@ class TestUsers:
         )
         assert response.status_code == 409
 
+    def test_admin_cannot_reset_operational_password_or_take_over_session(
+        self, client, admin_token, db
+    ):
+        from app.models.user import User
+        from app.services.security import hash_password
+
+        organization = Organization(
+            name="Session Revocation Facility",
+            code="SESSION-REVOKE",
+            status="active",
+        )
+        db.add(organization)
+        db.flush()
+        target = User(
+            username="reset-session-target",
+            full_name="Reset Session Target",
+            password_hash=hash_password("OldTarget@123"),
+            role="user",
+            status="active",
+            organization_id=str(organization.id),
+        )
+        db.add(target)
+        db.commit()
+        db.refresh(target)
+
+        login = client.post(
+            "/api/v1/auth/login",
+            json={"username": "reset-session-target", "password": "OldTarget@123"},
+        )
+        assert login.status_code == 200
+        token = _unwrap(login.json())["access_token"]
+
+        reset = client.put(
+            f"/api/users/{target.id}",
+            json={"password": "NewTarget@456"},
+            headers={"Authorization": f"Bearer {admin_token}"},
+        )
+        assert reset.status_code == 403
+
+        still_valid = client.get(
+            "/api/v1/auth/me",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        assert still_valid.status_code == 200
+
+        old_password_login = client.post(
+            "/api/v1/auth/login",
+            json={"username": "reset-session-target", "password": "OldTarget@123"},
+        )
+        assert old_password_login.status_code == 200
+
     def test_admin_cannot_create_operational_account_with_known_password(
         self, client, admin_token, db
     ):
@@ -95,43 +146,6 @@ class TestUsers:
         assert response.status_code == 403
         from app.models.user import User
         assert db.query(User).filter(User.username == "admin-known-password").first() is None
-
-    def test_admin_cannot_reset_operational_password(
-        self, client, admin_token, db
-    ):
-        from app.models.user import User
-        from app.services.security import hash_password
-
-        organization = Organization(
-            name="Password Reset Guard Facility",
-            code="ADMIN-RESET-GUARD",
-            status="active",
-        )
-        db.add(organization)
-        db.flush()
-        target = User(
-            username="admin-reset-target",
-            full_name="Operational Target",
-            password_hash=hash_password("OriginalTarget@123"),
-            role="user",
-            status="active",
-            organization_id=str(organization.id),
-        )
-        db.add(target)
-        db.commit()
-
-        response = client.put(
-            f"/api/users/{target.id}",
-            json={"password": "AdminChosen@123"},
-            headers={"Authorization": f"Bearer {admin_token}"},
-        )
-        assert response.status_code == 403
-
-        login = client.post(
-            "/api/v1/auth/login",
-            json={"username": "admin-reset-target", "password": "OriginalTarget@123"},
-        )
-        assert login.status_code == 200
 
     def test_admin_cannot_downgrade_admin_account_into_operational_account(
         self, client, admin_token, db

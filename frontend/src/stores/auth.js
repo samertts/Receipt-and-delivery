@@ -12,6 +12,7 @@ export const useAuthStore = defineStore('auth', () => {
   const permissions = ref(user.value?.permissions || [])
   const roles = ref(user.value?.roles || [])
   const sessionLoaded = ref(false)
+  const mfaEnrollmentRequired = ref(false)
 
   const isAuthenticated = computed(() => !!user.value)
   const isAdmin = computed(() => user.value?.role === 'admin')
@@ -21,13 +22,25 @@ export const useAuthStore = defineStore('auth', () => {
     user.value = profile
     permissions.value = profile?.permissions || []
     roles.value = profile?.roles || []
+    mfaEnrollmentRequired.value = ['admin', 'supervisor'].includes(profile?.role) && profile?.mfa_enabled !== true
     setSession({ user: user.value })
     if (persistOffline) cacheOfflineProfile(profile).catch(() => {})
     return profile
   }
 
   async function login(username, password) {
-    await authApi.login({ username, password })
+    const response = await authApi.login({ username, password })
+    if (response.data?.mfa_required) {
+      mfaEnrollmentRequired.value = false
+      return { mfaRequired: true, challengeToken: response.data.challenge_token }
+    }
+    mfaEnrollmentRequired.value = !!response.data?.mfa_enrollment_required
+    return loadProfile(true)
+  }
+
+  async function verifyMfaLogin(challengeToken, payload) {
+    await authApi.verifyMfaLogin({ challenge_token: challengeToken, ...payload })
+    mfaEnrollmentRequired.value = false
     return loadProfile(true)
   }
 
@@ -96,14 +109,16 @@ export const useAuthStore = defineStore('auth', () => {
     token.value = ''
     refreshToken.value = ''
     sessionLoaded.value = true
+    mfaEnrollmentRequired.value = false
     clearSession()
     await clearOfflineProfile().catch(() => {})
   }
 
   async function changePassword(currentPassword, newPassword) {
     await authApi.changePassword({ current_password: currentPassword, new_password: newPassword })
-    await loadProfile(true)
+    // Password changes increment token_version and revoke every existing session.
+    await logout(false)
   }
 
-  return { user, token, refreshToken, permissions, roles, sessionLoaded, isAuthenticated, isAdmin, userRole, hasPermission, hasAnyPermission, loadProfile, login, refresh, logout, changePassword }
+  return { user, token, refreshToken, permissions, roles, sessionLoaded, mfaEnrollmentRequired, isAuthenticated, isAdmin, userRole, hasPermission, hasAnyPermission, loadProfile, login, verifyMfaLogin, refresh, logout, changePassword }
 })
