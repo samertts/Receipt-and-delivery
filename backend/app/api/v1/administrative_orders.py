@@ -10,9 +10,10 @@ import uuid
 import warnings
 from datetime import date
 from pathlib import Path
+from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import Response
 from PIL import Image, UnidentifiedImageError
 from sqlalchemy.orm import Session
 
@@ -279,6 +280,7 @@ def list_organization_orders(
 @router.get("/documents/{document_id}/download")
 def download_administrative_order(
     document_id: str,
+    request: Request,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_permission("view_users")),
 ):
@@ -304,11 +306,36 @@ def download_administrative_order(
     payload = path.read_bytes()
     if len(payload) != document.size_bytes or hashlib.sha256(payload).hexdigest() != document.sha256_hash:
         raise HTTPException(status_code=409, detail="فشل التحقق من سلامة ملف الأمر الإداري")
-    return FileResponse(
-        path,
+    # Audit only after authorization and integrity checks succeed. Serve the
+    # exact verified bytes rather than reopening the path (TOCTOU protection).
+    log_audit(
+        user_id=str(current_user.id),
+        action_type="administrative_order_downloaded",
+        request=request,
+        details=(
+            f"تنزيل أمر إداري: document={document.id}; "
+            f"type={document.target_type}; order={document.order_number}; "
+            f"sha256={document.sha256_hash}"
+        ),
+        changes_json=json.dumps(
+            {
+                "document_id": str(document.id),
+                "target_type": document.target_type,
+                "target_id": document.employee_id or document.organization_id,
+                "order_number": document.order_number,
+                "sha256": document.sha256_hash,
+                "size_bytes": document.size_bytes,
+            },
+            ensure_ascii=False,
+            sort_keys=True,
+        ),
+        db=db,
+    )
+    return Response(
+        content=payload,
         media_type="application/octet-stream",
-        filename=document.original_name,
         headers={
+            "Content-Disposition": f"attachment; filename*=UTF-8''{quote(document.original_name, safe='')}",
             "Cache-Control": "private, no-store",
             "X-Content-Type-Options": "nosniff",
             "Content-Security-Policy": "default-src 'none'; sandbox",
