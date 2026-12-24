@@ -43,6 +43,7 @@ from app.models.specimen import (
     SpecimenType,
 )
 from app.models.user import User
+from app.services.specimen_service import SpecimenService
 from app.services.organization_access import (
     organization_ancestors,
     organization_descendants,
@@ -402,104 +403,13 @@ def create_specimen(
     current_user: User = Depends(require_permission("create_specimens")),
 ):
     organization = _require_org_access(db, current_user, payload.origin_organization_id)
-    collected_at = _utc_aware(payload.collected_at)
-    metadata_json = _validate_metadata(payload.metadata)
-    normalized_program = payload.program_code.strip().upper()
-    normalized_ref = payload.patient_ref.strip()
-    normalized_order = payload.order_ref.strip()
-    existing = db.query(Specimen).filter(
-        Specimen.registration_idempotency_key == payload.idempotency_key
-    ).first()
-    if existing:
-        same_payload = (
-            existing.origin_organization_id == str(organization.id)
-            and existing.specimen_type_id == payload.specimen_type_id
-            and existing.patient_ref == normalized_ref
-            and existing.order_ref == normalized_order
-            and existing.program_code == normalized_program
-            and _as_utc_aware(existing.collected_at) == collected_at
-            and existing.collected_by == payload.collected_by.strip()
-            and existing.priority == payload.priority
-            and existing.metadata_json == metadata_json
-            and existing.origin_device_id == payload.origin_device_id.strip()
-        )
-        if same_payload:
-            return _specimen_dict(existing)
-        raise ConflictError("مفتاح تسجيل العينة مستخدم مع بيانات مختلفة")
-    specimen_type = db.query(SpecimenType).filter(
-        SpecimenType.id == payload.specimen_type_id,
-        SpecimenType.is_active.is_(True),
-    ).first()
-    if not specimen_type:
-        raise NotFoundError("نوع العينة غير موجود أو غير فعال")
-    now_aware = datetime.now(timezone.utc)
-    now = now_aware.replace(tzinfo=None)
-    if collected_at > now_aware:
-        raise ValidationError("وقت جمع العينة لا يمكن أن يكون في المستقبل")
-    # Collection-to-laboratory transport time is evaluated at lab receipt,
-    # not when a health center registers the specimen.
-    initial_status = SpecimenStatus.COLLECTED.value
-    specimen = Specimen(
-        specimen_no=f"SP-{datetime.now(timezone.utc):%y%m%d}-{secrets.token_hex(5).upper()}",
-        barcode_token=secrets.token_urlsafe(24),
-        registration_idempotency_key=payload.idempotency_key,
-        specimen_type_id=str(specimen_type.id),
-        origin_organization_id=str(organization.id),
-        current_organization_id=str(organization.id),
-        patient_ref=normalized_ref,
-        order_ref=normalized_order,
-        program_code=normalized_program,
-        collected_at=collected_at,
-        collected_by=payload.collected_by.strip(),
-        status=initial_status,
-        priority=payload.priority,
-        metadata_json=metadata_json,
-        created_by=str(current_user.id),
-        origin_device_id=payload.origin_device_id.strip(),
+    specimen = SpecimenService(db).register(
+        payload=payload,
+        organization_id=str(organization.id),
+        actor=current_user,
+        request_id=request.headers.get("X-Request-ID", ""),
     )
-    db.add(specimen)
-    try:
-        db.flush()
-        _append_event(
-            db,
-            specimen=specimen,
-            actor=current_user,
-            event_type="specimen_registered",
-            from_state="none",
-            to_state=initial_status,
-            idempotency_key=_derived_key(payload.idempotency_key, "registered"),
-            occurred_at=now,
-            from_org_id=None,
-            to_org_id=str(organization.id),
-            reason="",
-            metadata={"request_id": request.headers.get("X-Request-ID", "")},
-        )
-        db.commit()
-    except IntegrityError as exc:
-        db.rollback()
-        duplicate = db.query(Specimen).filter(
-            Specimen.registration_idempotency_key == payload.idempotency_key
-        ).first()
-        if duplicate:
-            same_payload = (
-                duplicate.origin_organization_id == str(organization.id)
-                and duplicate.specimen_type_id == payload.specimen_type_id
-                and duplicate.patient_ref == normalized_ref
-                and duplicate.order_ref == normalized_order
-                and duplicate.program_code == normalized_program
-                and _as_utc_aware(duplicate.collected_at) == collected_at
-                and duplicate.collected_by == payload.collected_by.strip()
-                and duplicate.priority == payload.priority
-                and duplicate.metadata_json == metadata_json
-                and duplicate.origin_device_id == payload.origin_device_id.strip()
-            )
-            if same_payload:
-                return _specimen_dict(duplicate)
-            raise ConflictError("مفتاح تسجيل العينة مستخدم مع بيانات مختلفة") from exc
-        raise ConflictError("تعذر تسجيل العينة بسبب تعارض معرف؛ أعد المحاولة بمفتاح جديد") from exc
-    db.refresh(specimen)
     return _specimen_dict(specimen)
-
 
 @router.get("/specimens")
 def list_specimens(
