@@ -112,17 +112,19 @@ class OrganizationService:
         updates: dict[str, Any] = {}
         changes: dict[str, dict[str, str]] = {}
         if responsible_user_id is not None:
-            responsible = self.db.query(User).filter(
-                User.id == responsible_user_id, User.status == "active",
-                User.employment_status == "active", User.organization_id == org_id,
-            ).first()
-            if not responsible:
-                raise ValidationError("المسؤول المحدد يجب أن يكون موظفاً فعالاً تابعاً للمؤسسة نفسها")
-            if org.responsible_user_id != responsible_user_id:
+            new_responsible_id = responsible_user_id.strip() or None
+            if new_responsible_id is not None:
+                responsible = self.db.query(User).filter(
+                    User.id == new_responsible_id, User.status == "active",
+                    User.employment_status == "active", User.organization_id == org_id,
+                ).first()
+                if not responsible:
+                    raise ValidationError("المسؤول المحدد يجب أن يكون موظفاً فعالاً تابعاً للمؤسسة نفسها")
+            if org.responsible_user_id != new_responsible_id:
                 changes["responsible_user_id"] = {
-                    "old": org.responsible_user_id or "", "new": responsible_user_id
+                    "old": org.responsible_user_id or "", "new": new_responsible_id or ""
                 }
-            updates["responsible_user_id"] = responsible_user_id
+            updates["responsible_user_id"] = new_responsible_id
         for key, value in (("name", name), ("address", address), ("phone", phone),
                            ("email", email), ("org_type", org_type),
                            ("governorate", governorate), ("facility_level", facility_level),
