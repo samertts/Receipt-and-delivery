@@ -319,7 +319,7 @@ def _shipment_dict(db: Session, shipment: SpecimenShipment) -> dict[str, Any]:
 @router.get("/specimen-types")
 def list_specimen_types(
     db: Session = Depends(get_db),
-    _: User = Depends(require_permission("view_specimens")),
+    _: User = Depends(require_permission("view_specimen_catalog")),
 ):
     rows = db.query(SpecimenType).order_by(
         SpecimenType.category, SpecimenType.name
@@ -633,7 +633,7 @@ def get_specimen(
 @router.get("/routes")
 def list_specimen_routes(
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_permission("view_specimens")),
+    current_user: User = Depends(require_permission("view_specimen_routes")),
 ):
     scope = _organization_scope(db, current_user)
     query = db.query(SpecimenRoute).filter(SpecimenRoute.is_active.is_(True))
@@ -1265,7 +1265,7 @@ def specimen_report_summary(
 def list_form_templates(
     status: str = Query("published", pattern=r"^(draft|published|retired)?$"),
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_permission("view_specimens")),
+    current_user: User = Depends(require_permission("view_form_templates")),
 ):
     if status in {"draft", "retired"} and not has_permission(current_user.role, "manage_form_templates"):
         raise ForbiddenError("عرض المسودات والنماذج المؤرشفة يتطلب صلاحية إدارة النماذج")
