@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import date
 
-from sqlalchemy import Date, ForeignKey, String, Text
+from sqlalchemy import CheckConstraint, Date, ForeignKey, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.session import Base
@@ -13,6 +13,13 @@ class AdministrativeOrderDocument(UUIDMixin, TimestampMixin, Base):
     """Immutable private archive record for a scanned administrative order."""
 
     __tablename__ = "administrative_order_documents"
+    __table_args__ = (
+        CheckConstraint(
+            "(target_type = 'employee' AND employee_id IS NOT NULL AND organization_id IS NULL) "
+            "OR (target_type = 'organization' AND organization_id IS NOT NULL AND employee_id IS NULL)",
+            name="ck_admin_order_target_exclusive",
+        ),
+    )
 
     target_type: Mapped[str] = mapped_column(String(20), nullable=False, index=True)
     employee_id: Mapped[str | None] = mapped_column(
