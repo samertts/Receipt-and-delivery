@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from typing import Any
 
 from sqlalchemy.orm import Session
@@ -155,7 +156,7 @@ class OrganizationService:
         log_audit(user_id=str(current_user.id) if current_user else "system",
                   action_type="org_updated", request=request,
                   details=f"تحديث مؤسسة: {org.name}",
-                  changes_json=__import__("json").dumps(changes, ensure_ascii=False, sort_keys=True),
+                  changes_json=json.dumps(changes, ensure_ascii=False, sort_keys=True),
                   db=self.db)
         return org
 
