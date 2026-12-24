@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from datetime import date
+
 from sqlalchemy import Date, ForeignKey, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -20,9 +22,9 @@ class AdministrativeOrderDocument(UUIDMixin, TimestampMixin, Base):
         ForeignKey("organizations.id", ondelete="RESTRICT"), nullable=True, index=True
     )
     order_number: Mapped[str] = mapped_column(String(120), nullable=False)
-    order_date: Mapped[object] = mapped_column(Date, nullable=False)
+    order_date: Mapped[date] = mapped_column(Date, nullable=False)
     issuing_authority: Mapped[str] = mapped_column(String(180), nullable=False)
-    effective_date: Mapped[object | None] = mapped_column(Date, nullable=True)
+    effective_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     notes: Mapped[str] = mapped_column(Text, nullable=False, default="")
     original_name: Mapped[str] = mapped_column(String(255), nullable=False)
     storage_name: Mapped[str] = mapped_column(String(80), nullable=False, unique=True)
