@@ -55,6 +55,7 @@ describe('BLS navigation UI', () => {
     const wrapper = mountSidebar()
 
     expect(wrapper.get('nav[aria-label="التنقل الرئيسي"]').exists()).toBe(true)
+    expect(wrapper.get('a[href="/dashboard"]').text()).toContain('لوحة القيادة')
     expect(wrapper.get('a[href="/dashboard"]').attributes('aria-current')).toBe('page')
   })
 
