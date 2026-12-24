@@ -85,10 +85,10 @@ def _decision_payload(secret, step):
 
 
 def test_two_person_admin_mfa_recovery_revokes_target_and_requires_reenrollment(client, db):
-    requester, requester_secret, requester_token, requester_step, requester_codes = _enroll_admin(
+    requester, requester_secret, requester_token, requester_step, _ = _enroll_admin(
         client, db, "recovery-requester"
     )
-    target, _, target_token, _, target_codes = _enroll_admin(client, db, "recovery-target")
+    target, _, target_token, _, _ = _enroll_admin(client, db, "recovery-target")
     approver, approver_secret, approver_token, approver_step, approver_codes = _enroll_admin(
         client, db, "recovery-approver"
     )
@@ -177,10 +177,10 @@ def test_two_person_admin_mfa_recovery_revokes_target_and_requires_reenrollment(
 
 
 def test_requester_cannot_self_approve_and_reject_keeps_target_mfa(client, db):
-    requester, requester_secret, requester_token, requester_step = _enroll_admin(
+    requester, requester_secret, requester_token, requester_step, _ = _enroll_admin(
         client, db, "recovery-self-requester"
     )
-    target, _, _, _, target_codes = _enroll_admin(client, db, "recovery-reject-target")
+    target, _, _, _, _ = _enroll_admin(client, db, "recovery-reject-target")
 
     requested = client.post(
         "/api/v1/auth/mfa/admin-recovery/requests",
@@ -197,7 +197,7 @@ def test_requester_cannot_self_approve_and_reject_keeps_target_mfa(client, db):
     )
     assert self_approval.status_code == 403
 
-    approver, approver_secret, approver_token, approver_step = _enroll_admin(
+    approver, approver_secret, approver_token, approver_step, _ = _enroll_admin(
         client, db, "recovery-reject-approver"
     )
     rejected = client.post(
@@ -230,7 +230,7 @@ def test_target_cannot_approve_and_requester_cannot_target_self(client, db):
     )
     assert self_target.status_code == 422
 
-    target, target_secret, target_token, target_step, target_codes = _enroll_admin(client, db, "recovery-target-approval")
+    target, target_secret, target_token, target_step, _ = _enroll_admin(client, db, "recovery-target-approval")
     requested = client.post(
         "/api/v1/auth/mfa/admin-recovery/requests",
         json=_request_payload(target, requester_secret, requester_step + 1),
@@ -251,7 +251,7 @@ def test_duplicate_pending_request_and_expired_request_are_rejected(client, db):
     requester, requester_secret, requester_token, requester_step = _enroll_admin(
         client, db, "recovery-expiry-requester"
     )
-    target, _, _, _ = _enroll_admin(client, db, "recovery-expiry-target")
+    target, _, _, _, _ = _enroll_admin(client, db, "recovery-expiry-target")
     approver, approver_secret, approver_token, approver_step = _enroll_admin(
         client, db, "recovery-expiry-approver"
     )
