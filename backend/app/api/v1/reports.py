@@ -28,7 +28,7 @@ from app.models.organization import Organization
 from app.models.transaction import Transaction
 from app.models.user import User
 from app.schemas.transaction import TransactionResponse
-from app.services.organization_access import organization_scope
+from app.services.organization_access import data_access_scope
 
 router = APIRouter(prefix="/reports", tags=["التقارير"])
 logger = logging.getLogger(__name__)
@@ -71,7 +71,7 @@ def _query_transactions(
     current_user: User | None = None,
 ):
     query = db.query(Transaction).order_by(Transaction.created_at.desc())
-    allowed = organization_scope(db, current_user) if current_user is not None else None
+    allowed = data_access_scope(db, current_user) if current_user is not None else None
     if allowed is not None:
         if not allowed:
             query = query.filter(False)
@@ -373,7 +373,7 @@ async def get_governorate_report(
     institutions_query = db.query(Organization).filter(
         Organization.governorate == governorate_name
     )
-    allowed = organization_scope(db, current_user)
+    allowed = data_access_scope(db, current_user)
     if allowed is not None:
         institutions_query = institutions_query.filter(Organization.id.in_(allowed))
     institutions = institutions_query.all()
