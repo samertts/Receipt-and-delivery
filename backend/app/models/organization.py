@@ -29,8 +29,10 @@ class Organization(UUIDMixin, TimestampMixin, Base):
         index=True,
     )
     facility_level: Mapped[str] = mapped_column(String(40), default="other")
+    # Application-validated reference avoids a cyclic users/organizations FK.
+    # User records are deactivated, never physically deleted, by the service.
     responsible_user_id: Mapped[str | None] = mapped_column(
-        ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True
+        String(36), nullable=True, index=True
     )
 
     parent: Mapped["Organization | None"] = relationship(
