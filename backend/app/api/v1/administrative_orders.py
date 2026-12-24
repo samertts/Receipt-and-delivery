@@ -38,7 +38,7 @@ def _storage_root() -> Path:
 
 def _safe_document_path(stored_path: str) -> Path:
     root = _storage_root()
-    candidate = Path(stored_path).resolve()
+    candidate = (root / stored_path).resolve()
     try:
         candidate.relative_to(root)
     except ValueError as exc:
@@ -164,7 +164,7 @@ async def _archive_order(
             content_type=content_type,
             sha256_hash=digest,
             size_bytes=len(normalized),
-            path=str(target),
+            path=storage_name,
             uploaded_by_user_id=str(current_user.id),
         )
         db.add(document)
