@@ -6,7 +6,11 @@ from app.api.deps import require_permission
 from app.core.response_envelope import paginated_response
 from app.db.session import get_db
 from app.models.user import User
-from app.services.notification_service import build_transaction_notification, notification_manager
+from app.services.notification_service import (
+    build_transaction_notification,
+    notification_manager,
+    transaction_notification_recipients,
+)
 from app.schemas.transaction import (
     CustodyEventResponse,
     CustodyTransitionRequest,
@@ -58,7 +62,8 @@ def create_transaction(
         current_user=current_user,
     )
     background_tasks.add_task(
-        notification_manager.publish,
+        notification_manager.publish_to_users,
+        transaction_notification_recipients(db, transaction),
         build_transaction_notification(
             event="created",
             transaction_id=str(transaction.id),
