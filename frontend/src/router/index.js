@@ -15,7 +15,8 @@ const routes = [
   { path: '/transactiondetails', redirect: '/specimens' },
   { path: '/reports', redirect: '/specimen-reports' },
   { path: '/organizations', name: 'Organizations', component: () => import('../pages/Organizations.vue'), meta: { requiresAuth: true, permission: 'view_organizations' } },
-  { path: '/settings', name: 'Settings', component: () => import('../pages/Settings.vue'), meta: { requiresAuth: true, permission: 'manage_settings' } },
+  { path: '/profile', name: 'Profile', component: () => import('../pages/Profile.vue'), meta: { requiresAuth: true } },
+  { path: '/settings', redirect: '/profile' },
   { path: '/auditlogs', name: 'AuditLogs', component: () => import('../pages/AuditLogs.vue'), meta: { requiresAuth: true, permission: 'view_audit_logs' } },
 ]
 
