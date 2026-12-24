@@ -1308,7 +1308,7 @@ def test_specimen_time_helpers_normalize_offsets_and_legacy_event_storage():
 
 
 def test_specimen_detail_barcode_label_and_routes_respect_tenant_scope(
-    client, admin_token, db
+    client, supervisor_token, db
 ):
     from app.models.user import User
     from app.services.security import hash_password
@@ -1320,7 +1320,7 @@ def test_specimen_detail_barcode_label_and_routes_respect_tenant_scope(
         json={
             "specimen_type_id": str(specimen_type.id),
             "origin_organization_id": str(sender.id),
-            "patient_ref": "TENANT-LOCAL-REF-01",
+            "patient_ref": "LOCAL-REF-TENANT-01",
             "order_ref": "TENANT-ORDER-01",
             "program_code": "PHC",
             "collected_at": (now - timedelta(minutes=5)).isoformat(),
@@ -1330,7 +1330,7 @@ def test_specimen_detail_barcode_label_and_routes_respect_tenant_scope(
             "origin_device_id": "TENANT-DEVICE",
             "idempotency_key": "tenant-isolation-specimen-001",
         },
-        headers=_headers(admin_token),
+        headers=_headers(supervisor_token),
     )
     assert created.status_code == 201
     specimen = _unwrap(created)
