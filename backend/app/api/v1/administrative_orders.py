@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 import io
@@ -25,6 +26,11 @@ from app.core.exceptions import NotFoundError, ValidationError
 from app.db.session import get_db
 from app.models.administrative_order_document import AdministrativeOrderDocument
 from app.models.user import User
+from app.services.malware_scanner import (
+    MalwareDetectedError,
+    ScannerUnavailableError,
+    scan_upload_bytes,
+)
 
 router = APIRouter(prefix="/administrative-orders", tags=["أرشيف الأوامر الإدارية"])
 
@@ -131,6 +137,66 @@ async def _archive_order(
     payload = await file.read(MAX_DOCUMENT_BYTES + 1)
     if len(payload) > MAX_DOCUMENT_BYTES:
         raise ValidationError("حجم المستند يجب ألا يتجاوز 10 ميغابايت")
+
+    source_digest = hashlib.sha256(payload).hexdigest()
+    try:
+        # ClamAV runs outside the async event loop. Production requires this
+        # check and rejects uploads if the private scanner is unavailable.
+        await asyncio.to_thread(scan_upload_bytes, payload)
+    except MalwareDetectedError as exc:
+        log_audit(
+            user_id=str(current_user.id),
+            action_type="administrative_order_upload_blocked_malware",
+            request=request,
+            details=(
+                f"رفض رفع مستند إداري بسبب كشف برمجية ضارة: "
+                f"type={target_type}; target={target_id}; signature={exc.signature}"
+            ),
+            changes_json=json.dumps(
+                {
+                    "target_type": target_type,
+                    "target_id": target_id,
+                    "source_sha256": source_digest,
+                    "size_bytes": len(payload),
+                    "scanner_result": "malware_found",
+                    "signature": exc.signature,
+                },
+                ensure_ascii=False,
+                sort_keys=True,
+            ),
+            db=db,
+        )
+        raise HTTPException(
+            status_code=422,
+            detail="تم رفض المستند؛ اكتشف نظام الحماية محتوى ضاراً.",
+        ) from exc
+    except ScannerUnavailableError as exc:
+        log_audit(
+            user_id=str(current_user.id),
+            action_type="administrative_order_upload_rejected_scanner_unavailable",
+            request=request,
+            details=(
+                f"رفض رفع مستند إداري لعدم توفر خدمة فحص الملفات: "
+                f"type={target_type}; target={target_id}"
+            ),
+            changes_json=json.dumps(
+                {
+                    "target_type": target_type,
+                    "target_id": target_id,
+                    "source_sha256": source_digest,
+                    "size_bytes": len(payload),
+                    "scanner_result": "unavailable",
+                },
+                ensure_ascii=False,
+                sort_keys=True,
+            ),
+            db=db,
+        )
+        raise HTTPException(
+            status_code=503,
+            detail="خدمة فحص الملفات غير متاحة؛ لم يتم حفظ المستند. أعد المحاولة لاحقاً.",
+        ) from exc
+
     normalized, content_type, suffix = _normalize_document(payload, file.content_type or "")
     digest = hashlib.sha256(normalized).hexdigest()
 
