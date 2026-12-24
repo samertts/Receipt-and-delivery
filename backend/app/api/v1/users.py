@@ -1,8 +1,10 @@
 import io
 import zipfile
+from pathlib import PurePosixPath
 
 from fastapi import APIRouter, Depends, File, Query, Request, UploadFile
 from sqlalchemy.orm import Session
+from openpyxl.utils.exceptions import InvalidFileException
 
 from app.api.container_deps import get_user_service
 from app.api.deps import require_permission
@@ -63,7 +65,7 @@ async def analyze_staff_import_file(
     file: UploadFile = File(...),
     current_user: User = Depends(require_permission("manage_users")),
 ):
-    """Analyze XLSX headers locally; this endpoint never creates user accounts."""
+    """Analyze XLSX structure in-process; never creates accounts or calls external AI."""
     filename = (file.filename or "").casefold()
     if not filename.endswith(".xlsx"):
         raise ValidationError("ارفع ملف Excel بصيغة XLSX فقط؛ ملفات XLS وXLSM غير مدعومة")
@@ -73,21 +75,36 @@ async def analyze_staff_import_file(
     try:
         with zipfile.ZipFile(io.BytesIO(payload)) as archive:
             entries = archive.infolist()
-            if len(entries) > 200:
-                raise ValidationError("ملف Excel يحتوي عدداً غير مقبول من المكونات")
+            names = [entry.filename for entry in entries]
+            if len(entries) > 200 or len(names) != len(set(names)):
+                raise ValidationError("ملف Excel يحتوي مكونات مكررة أو عدداً غير مقبول من المكونات")
+            if any(
+                entry.flag_bits & 0x1
+                or PurePosixPath(entry.filename).is_absolute()
+                or ".." in PurePosixPath(entry.filename).parts
+                for entry in entries
+            ):
+                raise ValidationError("مسارات أو مكونات ملف Excel غير مسموحة")
+            blocked_prefixes = ("xl/externalLinks/", "xl/embeddings/", "xl/activeX/")
+            if any(
+                name.startswith(blocked_prefixes)
+                or name in {"xl/connections.xml", "xl/vbaProject.bin"}
+                for name in names
+            ):
+                raise ValidationError("الروابط الخارجية والمحتوى النشط غير مدعوم في ملفات الموظفين")
             uncompressed_size = sum(entry.file_size for entry in entries)
             compressed_size = max(1, sum(entry.compress_size for entry in entries))
             if uncompressed_size > 50 * 1024 * 1024 or uncompressed_size / compressed_size > 150:
                 raise ValidationError("محتوى ملف Excel مضغوط بصورة غير آمنة أو يتجاوز الحد المسموح")
-            names = set(archive.namelist())
             if "[Content_Types].xml" not in names or "xl/workbook.xml" not in names:
                 raise ValidationError("الملف المرفوع ليس مصنف XLSX صالحاً")
+            if archive.testzip() is not None:
+                raise ValidationError("ملف Excel تالف؛ فشل فحص سلامة مكوناته")
         analysis = analyze_staff_workbook(io.BytesIO(payload))
     except ValidationError:
         raise
-    except (zipfile.BadZipFile, KeyError, OSError, ValueError) as exc:
+    except (zipfile.BadZipFile, InvalidFileException, KeyError, OSError, TypeError, ValueError) as exc:
         raise ValidationError("تعذر قراءة ملف Excel؛ تحقق من سلامة المصنف والعناوين") from exc
-    analysis["filename"] = (file.filename or "workbook.xlsx")[:120]
     analysis["account_creation_performed"] = False
     analysis["approval_required"] = True
     return analysis
