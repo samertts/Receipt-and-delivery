@@ -28,6 +28,10 @@ describe('device-local OCR input guards', () => {
     })
   })
 
+  it('rejects zero-dimension images before bitmap creation', async () => {
+    await expect(recognizeLocalImage(pngHeader(0, 0))).rejects.toThrow('أبعاد الصورة كبيرة جداً')
+  })
+
   it('reads JPEG dimensions before pixel decode', async () => {
     await expect(readImageDimensions(jpegHeader(1920, 1080))).resolves.toEqual({
       width: 1920,
