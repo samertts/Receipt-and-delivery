@@ -267,6 +267,7 @@ def test_replacing_logo_preserves_asset_referenced_by_another_organization(
         headers=headers,
     )
     assert replacement.status_code == 200
+    db.refresh(first)
     db.refresh(second)
     assert second.logo_path == shared_key
     assert (Path(settings.storage_root) / shared_key).is_file()
