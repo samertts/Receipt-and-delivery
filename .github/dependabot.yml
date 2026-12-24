@@ -52,6 +52,15 @@ updates:
     open-pull-requests-limit: 3
 
   - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+      day: tuesday
+      time: "03:30"
+      timezone: Asia/Baghdad
+    open-pull-requests-limit: 3
+
+  - package-ecosystem: docker
     directory: /frontend
     schedule:
       interval: weekly
