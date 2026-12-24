@@ -34,7 +34,7 @@ The envelope stores a key ID. The keyring can contain multiple keys:
 - New uploads use ADMIN_ORDER_ENCRYPTION_ACTIVE_KEY_ID.
 - Existing documents continue to decrypt with the key ID stored in their envelope.
 - During rotation, add the new key to the keyring and switch the active ID. Keep all old keys available until every file encrypted with them has been re-encrypted and verified.
-- **Do not remove an old key.** The automated bulk re-encryption/retirement utility is not implemented yet; track it in the repository's key-rotation issue.
+- **Do not remove an old key.** The automated bulk re-encryption/retirement utility is not implemented yet; track it in [issue #53](https://github.com/samertts/Receipt-and-delivery/issues/53).
 
 ## Backup and recovery
 
