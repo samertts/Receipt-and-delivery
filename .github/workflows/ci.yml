@@ -35,9 +35,9 @@ jobs:
         run: python -m bandit -r lab_system/ -f json -o bandit-results.json || true
 
       - name: pip-audit Vulnerability Scan
-        run: # GHSA-rr9w-vmjp-9cg9 has no patched PyPI release as of 2026-12-23.
-          # Pillow is used for image decoding/resizing only; ImageMath is not used.
-          # Reassess this narrowly scoped exception when upstream publishes a fix.
+        run: # Pillow 13.0.0 / GHSA-rr9w-vmjp-9cg9 / CVE-2026-137940: no patched release as of 2026-12-24.
+          # Reachability rationale and mandatory removal criteria: docs/SECURITY_EXCEPTIONS.md.
+          # Suppress this one advisory only; all other pip-audit findings remain blocking.
           python -m pip_audit -r requirements.txt --desc --ignore-vuln GHSA-rr9w-vmjp-9cg9
 
       - name: Python Syntax Check
@@ -476,7 +476,7 @@ jobs:
           sed -i 's/^POSTGRES_RUNTIME_PASSWORD=.*/POSTGRES_RUNTIME_PASSWORD=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/' .env
           sed -i 's/^VALKEY_PASSWORD=.*/VALKEY_PASSWORD=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc/' .env
           sed -i 's/^SECRET_KEY=.*/SECRET_KEY=ci-test-secret-key-0123456789abcdef0123456789abcdef/' .env
-          sed -i 's/^ARCHIVE_ENCRYPTION_KEY=.*/ARCHIVE_ENCRYPTION_KEY=Y2ktdGVzdC1hcmNoaXZlLWtleS0zMmJ5dGVzLXNob3VsZC1ub3QtYmUtcmVhbA==/' .env
+          sed -i 's/^ARCHIVE_ENCRYPTION_KEY=.*/ARCHIVE_ENCRYPTION_KEY=YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWE=/' .env
           sed -i 's#^ALLOWED_ORIGINS=.*#ALLOWED_ORIGINS=https://bls.example.invalid#' .env
           docker compose -f docker-compose.prod.yml config --quiet
           docker compose --profile migration -f docker-compose.prod.yml config --format json > compose-config.json
@@ -499,7 +499,7 @@ jobs:
           assert backend["REDIS_URL"].startswith("redis://default:")
           assert "valkey" in config["services"]["backend"]["depends_on"]
           assert "clamav" in config["services"]["backend"]["depends_on"]
-          assert backend["ARCHIVE_ENCRYPTION_KEY"] == "Y2ktdGVzdC1hcmNoaXZlLWtleS0zMmJ5dGVzLXNob3VsZC1ub3QtYmUtcmVhbA=="
+          assert backend["ARCHIVE_ENCRYPTION_KEY"] == "YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWE="
           assert config["services"]["clamav"]["image"] == "clamav/clamav:1.5.5-debian-unprivileged"
           assert set(config["services"]["clamav"]["networks"]) == {"data_net"}
           assert not config["services"]["clamav"].get("ports")
