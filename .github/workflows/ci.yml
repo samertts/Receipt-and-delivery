@@ -494,7 +494,7 @@ jobs:
           assert "BLS_RUNTIME_PASSWORD" in database
           assert config["services"]["valkey"]["image"] == "valkey/valkey:9.2.2-alpine"
           assert backend["REDIS_URL"].startswith("redis://default:")
-          assert "valkey" in [item["service"] for item in backend["depends_on"]]
+          assert "valkey" in config["services"]["backend"]["depends_on"]
           assert "VALKEY_PASSWORD" not in backend
           print("Production DB and Valkey isolation: verified")
           PY
