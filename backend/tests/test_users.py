@@ -6,11 +6,14 @@ def _unwrap(body: dict) -> dict:
 
 
 class TestUsers:
-    def test_create_user(self, client, admin_token, db):
+    def test_create_user(self, client, supervisor_token, db):
+        from app.models.user import User
+        supervisor = db.query(User).filter(User.username == "bls_supervisor").one()
         organization = Organization(
             name="New User Test Facility",
             code="NEW-USER-TEST",
             status="active",
+            parent_organization_id=supervisor.organization_id,
         )
         db.add(organization)
         db.commit()
@@ -23,7 +26,7 @@ class TestUsers:
                 "role": "user",
                 "organization_id": str(organization.id),
             },
-            headers={"Authorization": f"Bearer {admin_token}"},
+            headers={"Authorization": f"Bearer {supervisor_token}"},
         )
         assert response.status_code == 201
         data = _unwrap(response.json())
@@ -33,11 +36,14 @@ class TestUsers:
         created_user = db.query(User).filter(User.username == "newuser").one()
         assert created_user.must_change_password is True
 
-    def test_create_user_duplicate(self, client, admin_token, db):
+    def test_create_user_duplicate(self, client, supervisor_token, db):
+        from app.models.user import User
+        supervisor = db.query(User).filter(User.username == "bls_supervisor").one()
         organization = Organization(
             name="Duplicate User Test Facility",
             code="DUP-USER-TEST",
             status="active",
+            parent_organization_id=supervisor.organization_id,
         )
         db.add(organization)
         db.commit()
@@ -50,7 +56,7 @@ class TestUsers:
                 "role": "user",
                 "organization_id": str(organization.id),
             },
-            headers={"Authorization": f"Bearer {admin_token}"},
+            headers={"Authorization": f"Bearer {supervisor_token}"},
         )
         response = client.post(
             "/api/users",
@@ -61,9 +67,34 @@ class TestUsers:
                 "role": "user",
                 "organization_id": str(organization.id),
             },
-            headers={"Authorization": f"Bearer {admin_token}"},
+            headers={"Authorization": f"Bearer {supervisor_token}"},
         )
         assert response.status_code == 409
+
+    def test_admin_cannot_create_operational_account_with_known_password(
+        self, client, admin_token, db
+    ):
+        organization = Organization(
+            name="Admin Provisioning Denial Facility",
+            code="ADMIN-PROVISION-DENY",
+            status="active",
+        )
+        db.add(organization)
+        db.commit()
+        response = client.post(
+            "/api/users",
+            json={
+                "username": "admin-known-password",
+                "full_name": "Operational User",
+                "password": "KnownByAdmin@123",
+                "role": "user",
+                "organization_id": str(organization.id),
+            },
+            headers={"Authorization": f"Bearer {admin_token}"},
+        )
+        assert response.status_code == 403
+        from app.models.user import User
+        assert db.query(User).filter(User.username == "admin-known-password").first() is None
 
     def test_list_users(self, client, admin_token):
         response = client.get(
