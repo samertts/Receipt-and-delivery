@@ -37,6 +37,8 @@ def test_production_accepts_explicit_https_origin_and_database():
         database_url="postgresql+psycopg://user:strong-pass@db:5432/lab_txn",
         allowed_origins="https://lab.example",
         redis_url="redis://default:strong-pass@valkey:6379/0",
+        av_scan_required=True,
+        clamd_host="10.20.0.15",
     )
     settings.validate_runtime_security()
 
@@ -89,6 +91,50 @@ def test_production_rejects_redis_without_password():
         settings.validate_runtime_security()
 
 
+
+
+def test_production_rejects_disabled_malware_scanning():
+    settings = Settings(
+        environment="production",
+        secret_key=STRONG_SECRET,
+        database_url="postgresql+psycopg://user:strong-pass@db:5432/lab_txn",
+        allowed_origins="https://lab.example",
+        redis_url="redis://default:strong-pass@valkey:6379/0",
+        av_scan_required=False,
+        clamd_host="10.20.0.15",
+    )
+    with pytest.raises(ValueError, match="AV_SCAN_REQUIRED"):
+        settings.validate_runtime_security()
+
+
+def test_production_rejects_missing_private_clamd_host():
+    settings = Settings(
+        environment="production",
+        secret_key=STRONG_SECRET,
+        database_url="postgresql+psycopg://user:strong-pass@db:5432/lab_txn",
+        allowed_origins="https://lab.example",
+        redis_url="redis://default:strong-pass@valkey:6379/0",
+        av_scan_required=True,
+        clamd_host="",
+    )
+    with pytest.raises(ValueError, match="CLAMD_HOST"):
+        settings.validate_runtime_security()
+
+
+def test_production_rejects_invalid_clamd_port_and_timeout():
+    base = {
+        "environment": "production",
+        "secret_key": STRONG_SECRET,
+        "database_url": "postgresql+psycopg://user:strong-pass@db:5432/lab_txn",
+        "allowed_origins": "https://lab.example",
+        "redis_url": "redis://default:strong-pass@valkey:6379/0",
+        "av_scan_required": True,
+        "clamd_host": "10.20.0.15",
+    }
+    with pytest.raises(ValueError, match="CLAMD_PORT"):
+        Settings(**base, clamd_port=70000).validate_runtime_security()
+    with pytest.raises(ValueError, match="CLAMD_TIMEOUT_SECONDS"):
+        Settings(**base, clamd_timeout_seconds=0).validate_runtime_security()
 
 def test_development_secret_generation_is_stable_under_concurrency(tmp_path, monkeypatch):
     from concurrent.futures import ThreadPoolExecutor
