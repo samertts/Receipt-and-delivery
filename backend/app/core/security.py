@@ -77,9 +77,11 @@ class RedisRateLimiter:
     """Atomic sliding-window limiter backed by a Redis-protocol-compatible store."""
 
     _SCRIPT = """
-    local now_ms = tonumber(ARGV[1])
-    local window_ms = tonumber(ARGV[2])
-    local max_requests = tonumber(ARGV[3])
+    local redis_time = redis.call('TIME')
+    local now_ms = (tonumber(redis_time[1]) * 1000)
+        + math.floor(tonumber(redis_time[2]) / 1000)
+    local window_ms = tonumber(ARGV[1])
+    local max_requests = tonumber(ARGV[2])
     local cutoff = now_ms - window_ms
 
     redis.call('ZREMRANGEBYSCORE', KEYS[1], '-inf', cutoff)
@@ -140,16 +142,14 @@ class RedisRateLimiter:
 
         key_digest = hashlib.sha256(key.encode("utf-8")).hexdigest()
         redis_key = f"bls:api-rate-limit:{key_digest}"
-        now_ms = time.time_ns() // 1_000_000
         window_ms = self.window_seconds * 1000
-        member = f"{now_ms}:{uuid4().hex}"
+        member = uuid4().hex
 
         try:
             result = self._redis.eval(
                 self._SCRIPT,
                 1,
                 redis_key,
-                now_ms,
                 window_ms,
                 self.max_requests,
                 member,
