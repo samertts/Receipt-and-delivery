@@ -56,6 +56,11 @@ BLS-Track نظام متخصص لتسجيل وتتبع **العينات المخ�
 
 لا تستخدم بيانات مرضى أو عينات حقيقية ولا تعلن الجاهزية الإنتاجية قبل إغلاق هذه الموانع بدليل موثق.
 
+### الترخيص | License
+
+الترخيص الموجود في [LICENSE](LICENSE) هو MIT. النص القانوني الأصلي محفوظ باللغة الإنجليزية لتجنب تغيير صياغته القانونية؛ راجع الملف نفسه قبل إعادة الاستخدام أو التوزيع.
+The repository's [LICENSE](LICENSE) is MIT. The canonical legal text remains in English to avoid changing its legal wording; consult the file itself before reuse or redistribution.
+
 ### الوثائق الأساسية
 
 - [فهرس الوثائق المرجعية | Documentation index](DOCUMENTATION_INDEX.md)
@@ -121,7 +126,7 @@ The target is a central service in an approved Iraqi public-sector/health enviro
 
 Do not use real patient/specimen data or claim production readiness until every blocker is closed with documented evidence.
 
-### Repository documentation
+### License\n\nThe repository uses the MIT License; see [LICENSE](LICENSE) for the canonical terms.\n\n### Repository documentation
 
 - [Documentation index | فهرس الوثائق المرجعية](DOCUMENTATION_INDEX.md)
 
