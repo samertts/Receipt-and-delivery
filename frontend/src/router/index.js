@@ -38,7 +38,7 @@ router.beforeEach(async (to, from, next) => {
     return
   }
   if (to.meta.guest && auth.isAuthenticated) {
-    next('/specimens')
+    next('/dashboard')
     return
   }
   if (to.meta.permission && !auth.hasPermission(to.meta.permission)) {
