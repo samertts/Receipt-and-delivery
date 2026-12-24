@@ -88,6 +88,14 @@ def upgrade() -> None:
             "notification_attempts >= 0",
             name="ck_mfa_admin_recovery_notification_attempts",
         ),
+        sa.CheckConstraint(
+            "requester_user_id <> target_user_id",
+            name="ck_mfa_admin_recovery_distinct_requester_target",
+        ),
+        sa.CheckConstraint(
+            "expires_at > created_at",
+            name="ck_mfa_admin_recovery_expiry_after_creation",
+        ),
     )
     op.create_index(
         "ix_mfa_admin_recovery_requests_requester_user_id",
@@ -118,6 +126,144 @@ def upgrade() -> None:
         "ix_mfa_admin_recovery_requests_expires_at",
         "mfa_admin_recovery_requests",
         ["expires_at"],
+    )
+
+
+    op.execute(
+        """
+        CREATE OR REPLACE FUNCTION bls_guard_mfa_admin_recovery_request()
+        RETURNS trigger AS $
+        BEGIN
+            IF TG_OP = 'DELETE' THEN
+                RAISE EXCEPTION 'MFA recovery requests are retained as security evidence'
+                    USING ERRCODE = 'P0001';
+            END IF;
+
+            IF TG_OP = 'INSERT' THEN
+                IF NEW.status <> 'pending'
+                   OR NEW.approver_user_id IS NOT NULL
+                   OR NEW.decided_at IS NOT NULL
+                   OR NEW.notification_status <> 'pending'
+                   OR NEW.notification_attempts <> 0
+                   OR NEW.requester_user_id = NEW.target_user_id
+                   OR NEW.expires_at <= NEW.created_at THEN
+                    RAISE EXCEPTION 'Invalid initial MFA recovery request state'
+                        USING ERRCODE = 'P0001';
+                END IF;
+                RETURN NEW;
+            END IF;
+
+            IF NEW.requester_user_id IS DISTINCT FROM OLD.requester_user_id
+               OR NEW.target_user_id IS DISTINCT FROM OLD.target_user_id
+               OR NEW.reason IS DISTINCT FROM OLD.reason
+               OR NEW.ticket_reference IS DISTINCT FROM OLD.ticket_reference
+               OR NEW.created_at IS DISTINCT FROM OLD.created_at
+               OR NEW.expires_at IS DISTINCT FROM OLD.expires_at THEN
+                RAISE EXCEPTION 'MFA recovery request identity and justification are immutable'
+                    USING ERRCODE = 'P0001';
+            END IF;
+
+            IF OLD.status <> 'pending' AND NEW.status IS DISTINCT FROM OLD.status THEN
+                RAISE EXCEPTION 'MFA recovery request status is terminal after decision'
+                    USING ERRCODE = 'P0001';
+            END IF;
+
+            IF OLD.approver_user_id IS NOT NULL
+               AND NEW.approver_user_id IS DISTINCT FROM OLD.approver_user_id THEN
+                RAISE EXCEPTION 'MFA recovery approver is immutable'
+                    USING ERRCODE = 'P0001';
+            END IF;
+
+            IF OLD.decided_at IS NOT NULL
+               AND NEW.decided_at IS DISTINCT FROM OLD.decided_at THEN
+                RAISE EXCEPTION 'MFA recovery decision timestamp is immutable'
+                    USING ERRCODE = 'P0001';
+            END IF;
+
+            IF NEW.status IN ('approved', 'rejected')
+               AND (
+                    NEW.approver_user_id IS NULL
+                    OR NEW.decided_at IS NULL
+                    OR NEW.approver_user_id = NEW.requester_user_id
+                    OR NEW.approver_user_id = NEW.target_user_id
+               ) THEN
+                RAISE EXCEPTION 'MFA recovery approval/rejection requires a distinct approver'
+                    USING ERRCODE = 'P0001';
+            END IF;
+
+            IF NEW.status = 'expired'
+               AND (NEW.decided_at IS NULL OR NEW.approver_user_id IS NOT NULL) THEN
+                RAISE EXCEPTION 'Expired MFA recovery request has invalid decision metadata'
+                    USING ERRCODE = 'P0001';
+            END IF;
+
+            IF NEW.notification_attempts < OLD.notification_attempts
+               OR NEW.notification_attempts > OLD.notification_attempts + 1 THEN
+                RAISE EXCEPTION 'MFA recovery notification attempts must increase by at most one'
+                    USING ERRCODE = 'P0001';
+            END IF;
+
+            IF OLD.notification_status = 'delivered'
+               AND NEW.notification_status <> 'delivered' THEN
+                RAISE EXCEPTION 'Delivered MFA recovery notification is terminal'
+                    USING ERRCODE = 'P0001';
+            END IF;
+
+            IF NEW.notification_status = 'manual_required'
+               AND NEW.status <> 'approved' THEN
+                RAISE EXCEPTION 'Manual notification is only valid after approval'
+                    USING ERRCODE = 'P0001';
+            END IF;
+
+            IF NEW.notification_status IN ('delivered', 'failed') THEN
+                IF NEW.status <> 'approved'
+                   OR NEW.notification_attempts <> OLD.notification_attempts + 1
+                   OR NEW.notification_outcome_at IS NULL
+                   OR NEW.notification_outcome_by_user_id IS NULL
+                   OR NEW.notification_outcome_note IS NULL THEN
+                    RAISE EXCEPTION 'Notification outcome requires an approved request and complete attestation'
+                        USING ERRCODE = 'P0001';
+                END IF;
+            ELSIF NEW.notification_attempts <> OLD.notification_attempts THEN
+                RAISE EXCEPTION 'Notification attempt count can change only with an outcome'
+                    USING ERRCODE = 'P0001';
+            END IF;
+
+            IF NEW.status IN ('rejected', 'expired')
+               AND NEW.notification_status <> 'not_required' THEN
+                RAISE EXCEPTION 'Rejected or expired requests cannot require notification'
+                    USING ERRCODE = 'P0001';
+            END IF;
+
+            RETURN NEW;
+        END;
+        $ LANGUAGE plpgsql;
+        """
+    )
+    op.execute(
+        """
+        CREATE TRIGGER trg_mfa_admin_recovery_guard
+        BEFORE INSERT OR UPDATE OR DELETE ON mfa_admin_recovery_requests
+        FOR EACH ROW EXECUTE FUNCTION bls_guard_mfa_admin_recovery_request();
+        """
+    )
+    op.execute(
+        """
+        CREATE OR REPLACE FUNCTION bls_prevent_mfa_admin_recovery_truncate()
+        RETURNS trigger AS $
+        BEGIN
+            RAISE EXCEPTION 'MFA recovery request history cannot be truncated'
+                USING ERRCODE = 'P0001';
+        END;
+        $ LANGUAGE plpgsql;
+        """
+    )
+    op.execute(
+        """
+        CREATE TRIGGER trg_mfa_admin_recovery_no_truncate
+        BEFORE TRUNCATE ON mfa_admin_recovery_requests
+        FOR EACH STATEMENT EXECUTE FUNCTION bls_prevent_mfa_admin_recovery_truncate();
+        """
     )
 
 
