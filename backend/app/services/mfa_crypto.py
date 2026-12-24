@@ -108,7 +108,10 @@ def generate_recovery_codes(count: int = 10) -> list[str]:
     if count < 1 or count > 20:
         raise ValueError("Recovery code count must be between 1 and 20")
     return [
-        "-".join((secrets.token_hex(2).upper(), secrets.token_hex(2).upper(), secrets.token_hex(2).upper()))
+        "-".join(
+            secrets.token_hex(16).upper()[index : index + 4]
+            for index in range(0, 32, 4)
+        )
         for _ in range(count)
     ]
 
@@ -117,7 +120,7 @@ def hash_recovery_code(code: str) -> str:
     from app.services.security import hash_password
 
     normalized = code.replace("-", "").replace(" ", "").upper()
-    if len(normalized) != 12 or any(ch not in "0123456789ABCDEF" for ch in normalized):
+    if len(normalized) != 32 or any(ch not in "0123456789ABCDEF" for ch in normalized):
         raise ValidationError("رمز الاسترداد غير صالح")
     return hash_password(normalized)
 
