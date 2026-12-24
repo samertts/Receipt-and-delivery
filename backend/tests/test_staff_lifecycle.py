@@ -204,6 +204,7 @@ def test_responsible_change_requires_official_order_metadata(client, admin_token
         password_hash="not-used-in-this-test",
         role="user",
         status="active",
+        organization_id=str(organization.id),
     )
     db.add_all([organization, staff])
     db.commit()
