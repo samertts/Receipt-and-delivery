@@ -247,7 +247,7 @@ class MFAAdminRecoveryService:
             request=request,
             details=(
                 f"طلب استرداد MFA؛ request_id={row.id}; target_user_id={target_user_id}; "
-                f"reason={reason.strip()}; ticket_reference={ticket_reference.strip()}"
+                "التفاصيل المبررة محفوظة في سجل الطلب المرتبط بالمعرف."
             ),
             db=self.db,
         )
@@ -325,7 +325,9 @@ class MFAAdminRecoveryService:
             .filter(
                 UserMFA.user_id == str(requester.id),
                 UserMFA.enabled.is_(True),
+                UserMFA.secret_encrypted.is_not(None),
             )
+            .with_for_update()
             .first()
         )
         if requester_credential is None or not requester_credential.secret_encrypted:
@@ -380,8 +382,7 @@ class MFAAdminRecoveryService:
             request=request,
             details=(
                 f"اعتماد وإعادة ضبط MFA؛ request_id={row.id}; target_user_id={target.id}; "
-                f"requester_user_id={requester.id}; reason={row.reason}; "
-                f"ticket_reference={row.ticket_reference}; notification=manual_required"
+                f"requester_user_id={requester.id}; notification=manual_required"
             ),
             db=self.db,
         )
@@ -423,8 +424,7 @@ class MFAAdminRecoveryService:
             request=request,
             details=(
                 f"رفض طلب استرداد MFA؛ request_id={row.id}; target_user_id={target.id}; "
-                f"requester_user_id={requester.id}; reason={row.reason}; "
-                f"decision_reason={decision_reason.strip()}"
+                f"requester_user_id={requester.id}; التفاصيل محفوظة في سجل الطلب."
             ),
             db=self.db,
         )
@@ -476,7 +476,7 @@ class MFAAdminRecoveryService:
             details=(
                 f"نتيجة الإبلاغ عن إعادة ضبط MFA؛ request_id={row.id}; "
                 f"target_user_id={target.id}; outcome={outcome}; "
-                f"attempt={row.notification_attempts}; note={note.strip()}"
+                f"attempt={row.notification_attempts}; التفاصيل محفوظة في سجل الطلب."
             ),
             db=self.db,
         )
