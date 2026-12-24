@@ -14,9 +14,10 @@ The ClamAV service scans administrative-order PDF/JPEG/PNG uploads before the ap
 
 ## Start the production stack
 
-Apply the database migration separately, then start the stack with the scanner profile:
+Build the migration and application images, apply the database migration separately, then start the stack with the scanner profile:
 
 ```bash
+docker compose --profile migration --profile malware-scan -f docker-compose.prod.yml build
 docker compose --profile migration --profile malware-scan -f docker-compose.prod.yml run --rm migrate
 docker compose --profile malware-scan -f docker-compose.prod.yml up -d
 ```
