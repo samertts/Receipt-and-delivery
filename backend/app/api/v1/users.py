@@ -5,6 +5,7 @@ from pathlib import PurePosixPath
 from fastapi import APIRouter, Depends, File, Query, Request, UploadFile
 from sqlalchemy.orm import Session
 from openpyxl.utils.exceptions import InvalidFileException
+from xml.etree.ElementTree import ParseError
 
 from app.api.container_deps import get_user_service
 from app.api.deps import require_permission
@@ -103,7 +104,7 @@ async def analyze_staff_import_file(
         analysis = analyze_staff_workbook(io.BytesIO(payload))
     except ValidationError:
         raise
-    except (zipfile.BadZipFile, InvalidFileException, KeyError, OSError, TypeError, ValueError) as exc:
+    except (zipfile.BadZipFile, InvalidFileException, ParseError, KeyError, OSError, TypeError, ValueError) as exc:
         raise ValidationError("تعذر قراءة ملف Excel؛ تحقق من سلامة المصنف والعناوين") from exc
     analysis["account_creation_performed"] = False
     analysis["approval_required"] = True
