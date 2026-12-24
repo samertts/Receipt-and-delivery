@@ -266,7 +266,9 @@ class UserService:
             update_kwargs["password_hash"] = hash_password(password)
             update_kwargs["must_change_password"] = True
         if update_kwargs:
-            user = self.repo.update(user_id, **update_kwargs)
+            for field, value in update_kwargs.items():
+                setattr(user, field, value)
+            self.db.flush()
         log_audit(
             user_id=str(current_user.id) if current_user else "system",
             action_type="user_updated",
