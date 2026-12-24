@@ -33,6 +33,8 @@ Provisional service objectives for the pilot:
 
 These are acceptance targets, not current service guarantees. The Directorate must approve final RPO/RTO based on its network, power and staffing capability.
 
+**Unresolved target mismatch:** this document proposes an RTO of 60 minutes, while `DEPLOYMENT.md` proposes 2 hours. The service owner must select and approve one target before production acceptance; neither value is currently measured or guaranteed.
+
 ### Backup policy
 
 1. Daily encrypted full database backup.
@@ -71,6 +73,7 @@ These are acceptance targets, not current service guarantees. The Directorate mu
 - Keep PostgreSQL on a private subnet; permit connections only from application and backup hosts.
 - Enforce role permissions and organization-subtree scope on every list, detail and mutation route.
 - Require MFA for privileged accounts and prohibit shared staff accounts.
+- **Implementation status:** MFA (TOTP/WebAuthn) is not implemented in this branch as of 2026-12-24. This is a production-blocking gap; do not activate privileged production accounts until the MFA implementation and recovery/lockout tests pass.
 - Use managed secrets or protected environment injection; never commit production secrets.
 - Keep audit and custody events append-only. Corrections are new events with reason and actor.
 - QR contains only an opaque token; Code 128 contains the specimen reference. Neither contains patient name, national ID, phone number or diagnosis.
@@ -108,7 +111,11 @@ A release is not production-ready until all of the following are evidenced:
 
 The feature branch contains the application-level foundations and test coverage for specimen registration, shipments, custody events, organization hierarchy, form versioning, NBS/PHC draft templates, barcode/QR labels and encrypted local specimen-registration queue.
 
+The current Vue PWA is the only client in this branch with the BLS individual-specimen workflow. The PySide6/SQLite desktop client remains the legacy receipt/transaction application and has not been shown to provide specimen-workflow parity. Its local SQLite database and attachments are not fully encrypted; ADR-003 remains under evaluation. Keep the desktop client outside production use with patient/specimen data until it is either formally excluded from the BLS production scope or receives full encryption, key recovery and a validated BLS workflow.
+
 The secondary site, database replication, production backups, automated failover, sector-local servers and field-device acceptance tests are operational deployment work and are **not** claimed as completed by source-code changes alone.
+
+MFA is also absent from the current authentication implementation even though it is a mandatory production security requirement. Track and close this gap before approving privileged production accounts.
 
 
 ## 9. Container deployment safeguards
