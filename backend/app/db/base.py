@@ -21,6 +21,7 @@ from app.models.transaction_item import TransactionItem
 from app.models.user import User
 
 __all__ = [
+    "AdministrativeOrderDocument",
     "Attachment",
     "CustodyEvent",
     "AuditLog",
