@@ -122,6 +122,39 @@ def admin_token(client, db: Session) -> str:
 
 
 @pytest.fixture
+def supervisor_token(client, db: Session) -> str:
+    from app.models.organization import Organization
+    from app.models.user import User
+    from app.services.security import hash_password
+
+    root = Organization(
+        name="BLS Test Directorate",
+        code="BLS-TEST-ROOT",
+        org_type="directorate",
+        facility_level="directorate",
+        status="active",
+    )
+    db.add(root)
+    db.flush()
+    user = User(
+        username="bls_supervisor",
+        full_name="BLS Test Supervisor",
+        password_hash=hash_password("BlsSupervisor@123"),
+        role="supervisor",
+        status="active",
+        organization_id=str(root.id),
+    )
+    db.add(user)
+    db.commit()
+
+    response = client.post(
+        "/api/v1/auth/login",
+        json={"username": "bls_supervisor", "password": "BlsSupervisor@123"},
+    )
+    return _extract_token(response.json())
+
+
+@pytest.fixture
 def user_token(client, db: Session) -> str:
     from app.models.user import User
     from app.services.security import hash_password
