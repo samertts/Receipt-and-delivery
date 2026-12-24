@@ -15,10 +15,11 @@ router = APIRouter(prefix="/organizations", tags=["المؤسسات"])
 def list_organizations(page: int = Query(1, ge=1),
                        limit: int = Query(20, ge=1, le=100),
                        active_only: bool = Query(False),
+                       q: str = Query("", max_length=120, description="بحث باسم المؤسسة أو رمزها"),
                        db: Session = Depends(get_db),
                        current_user: User = Depends(require_permission("view_organizations"))):
     items, total = get_organization_service(db).list_organizations(
-        page, limit, current_user=current_user, active_only=active_only
+        page, limit, current_user=current_user, active_only=active_only, search=q
     )
     return paginated_response(
         items=[OrganizationResponse.model_validate(x).model_dump(mode="json") for x in items],
