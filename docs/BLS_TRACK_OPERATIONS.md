@@ -73,7 +73,7 @@ These are acceptance targets, not current service guarantees. The Directorate mu
 - Keep PostgreSQL on a private subnet; permit connections only from application and backup hosts.
 - Enforce role permissions and organization-subtree scope on every list, detail and mutation route.
 - Require MFA for privileged accounts and prohibit shared staff accounts.
-- **Implementation status:** MFA (TOTP/WebAuthn) is not implemented in this branch as of 2026-12-24. This is a production-blocking gap; do not activate privileged production accounts until the MFA implementation and recovery/lockout tests pass.
+- **Implementation status (development branch):** TOTP MFA is implemented for enrollment, login challenge, recovery codes and privileged-role enforcement, using encrypted secrets and token-version session revocation. It is not production-approved. Distributed MFA-specific throttling, administrative reset, bootstrap, key rotation/recovery procedures, multi-worker security testing and field acceptance remain open. WebAuthn/passkeys are not implemented.
 - Use managed secrets or protected environment injection; never commit production secrets.
 - Keep audit and custody events append-only. Corrections are new events with reason and actor.
 - QR contains only an opaque token; Code 128 contains the specimen reference. Neither contains patient name, national ID, phone number or diagnosis.
@@ -115,7 +115,7 @@ The current Vue PWA is the only client in this branch with the BLS individual-sp
 
 The secondary site, database replication, production backups, automated failover, sector-local servers and field-device acceptance tests are operational deployment work and are **not** claimed as completed by source-code changes alone.
 
-MFA is also absent from the current authentication implementation even though it is a mandatory production security requirement. Track and close this gap before approving privileged production accounts.
+The earlier statement that MFA is absent is superseded by the current development implementation. TOTP MFA exists on the feature branch, but must not be described as production-certified until the exact release head passes CI and the remaining security, operational and recovery gates are closed.
 
 
 ## 9. Container deployment safeguards
