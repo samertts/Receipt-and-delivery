@@ -1,21 +1,21 @@
 # ADR-004: Multi-Factor Authentication for BLS-Track
 
-- Status: Proposed for implementation
+- Status: Implementation in progress; production acceptance pending
 - Date: 2026-12-24
 - Scope: Web/API authentication for BLS-Track
 - Decision owner: Health Directorate system owner
 
 ## Context
 
-BLS-Track handles staff accounts and specimen custody events. Password-only authentication is insufficient for privileged accounts. The current flow uses username/password and HttpOnly cookies or bearer tokens. No verified TOTP enrollment or challenge flow exists in the current branch.
+BLS-Track handles staff accounts and specimen custody events. Password-only authentication is insufficient for privileged accounts. The current flow uses username/password and HttpOnly cookies or bearer tokens. The development branch now contains TOTP cryptographic primitives, persistent MFA records, enrollment and login challenge APIs, one-time recovery codes, and initial UI integration. These changes remain subject to CI, security review, operational acceptance, and production rollout gates.
 
-This ADR defines the implementation contract. It does not claim MFA is implemented or production-approved.
+This ADR records the target contract and the actual implementation state. A backend implementation exists on the isolated development branch; MFA is not yet production-approved.
 
 ## Decision
 
 ### Initial factor: TOTP (RFC 6238)
 
-- Use a maintained, pinned TOTP library; 30-second period, 6 digits, and a narrow clock-skew window (current step ±1).
+- TOTP is implemented directly against RFC 6238 using HMAC-SHA1, 30-second period, 6 digits, and current step ±1; tests include the RFC test vector.
 - Generate at least 160 bits of cryptographically random per-user secret.
 - Encrypt secrets at rest using authenticated encryption (AES-256-GCM or an equivalently reviewed AEAD construction).
 - The dedicated MFA_ENCRYPTION_KEY must come from the deployment secret manager. Never commit it, store it in the database, or derive it from JWT SECRET_KEY.
@@ -33,7 +33,7 @@ This ADR defines the implementation contract. It does not claim MFA is implement
 ### Login and token issuance
 
 - Password verification alone must not issue normal access/refresh tokens for an MFA-enabled account.
-- Successful password verification creates a short-lived, single-use MFA challenge bound to the user and login attempt; it grants access only to the MFA verification endpoint.
+- Successful password verification creates a hashed, five-minute, single-use MFA challenge bound to the user and current token_version; it grants access only to the MFA verification endpoint.
 - Challenge lifetime: 5 minutes; store only a hash; enforce strict attempt limits; no privilege claims usable by normal APIs.
 - Successful TOTP verification consumes the challenge atomically and only then issues normal session tokens/cookies.
 - Refresh must not bypass MFA; refresh tokens are issued only after successful MFA.
@@ -57,7 +57,7 @@ This ADR defines the implementation contract. It does not claim MFA is implement
 
 ### Abuse controls and audit
 
-- Rate-limit enrollment, verification, recovery, and reset endpoints using the shared Valkey limiter; fail closed when unavailable in production.
+- Login challenges are limited to five attempts; enrollment verification is limited to five failures followed by a 15-minute lockout. Shared per-account/per-endpoint Valkey limits for all MFA actions remain required.
 - Track last accepted TOTP time-step per user and reject reuse to prevent replay.
 - Audit enrollment, MFA login outcomes, recovery-code consumption, factor reset, and session revocation.
 - Audit metadata must exclude OTP values, recovery codes, provisioning URIs, secrets, and raw challenge tokens.
@@ -66,24 +66,19 @@ This ADR defines the implementation contract. It does not claim MFA is implement
 
 ### Proposed data model
 
-- users.mfa_enabled (boolean, default false)
-- users.mfa_secret_ciphertext (nullable ciphertext; never plaintext)
-- users.mfa_last_accepted_step (nullable integer)
-- mfa_enrollment_challenges (user, hashed challenge, encrypted pending secret, expiry, consumed_at, created_at)
-- mfa_login_challenges (user, hashed challenge, expiry, attempts, consumed_at, created_at)
-- mfa_recovery_codes (user, password hash, consumed_at, created_at)
+- user_mfa (one row per user: encrypted secret, enabled flag, last accepted TOTP step, enrollment attempt/lockout state)
+- mfa_challenges (user, hashed login challenge, expiry, attempts, consumed_at, token_version)
+- mfa_recovery_codes (user, password hash, used_at, created_at)
 
 Use foreign keys, indexes on lookup/expiry columns, bounded retention/cleanup, and transactional single-use enforcement. Prefer separate tables over JSON blobs.
 
 ## Proposed API contract
 
-- POST /api/v1/auth/mfa/enrollment — start enrollment; authenticated; recent password verification.
-- POST /api/v1/auth/mfa/enrollment/confirm — confirm TOTP; consumes enrollment challenge.
-- POST /api/v1/auth/mfa/verify — complete login MFA challenge and issue session.
-- POST /api/v1/auth/mfa/recovery — consume one recovery code to complete login.
-- POST /api/v1/auth/mfa/disable — self-service disable only after password and current factor; policy may forbid self-disable.
-- POST /api/v1/users/{id}/mfa/reset — privileged audited reset with reason and re-authentication.
-- GET /api/v1/auth/mfa/status — return enabled/enrollment-required state only; never return secrets or codes.
+- POST /api/v1/auth/mfa/enroll/start — authenticated; returns one-time provisioning URI, QR image, and manual secret.
+- POST /api/v1/auth/mfa/enroll/verify — confirm TOTP and issue one-time recovery codes.
+- POST /api/v1/auth/mfa/verify-login — complete login MFA challenge and issue session.
+- GET /api/v1/auth/mfa/status — return enabled/required state only.
+- MFA disable, recovery reset, and privileged administrative reset endpoints are not implemented.
 
 Routes and schemas must follow the existing router prefix and must not leak normal access tokens before MFA completion.
 
@@ -121,3 +116,23 @@ MFA enrollment, factor reset, password reset, account disablement, and recovery 
 - This ADR does not claim WebAuthn/passkeys support.
 - This ADR does not authorize production deployment, live-data migration, or a permanent MFA bypass.
 - TOTP alone is not phishing-resistant; evaluate WebAuthn/passkeys later.
+
+## Current implementation status (development branch only)
+
+Implemented:
+- AES-256-GCM secret encryption with a dedicated Base64 32-byte MFA_ENCRYPTION_KEY; production/staging configuration rejects a missing or malformed key.
+- RFC 6238 TOTP verification, 160-bit secret generation, and RFC test-vector coverage.
+- Persistent MFA credential, login-challenge, and recovery-code tables with a forward-only Alembic migration.
+- Five-minute hashed login challenges, five-attempt limit, token_version binding, single-use TOTP step enforcement, and one-time hashed recovery codes.
+- Authenticated enrollment API, locally generated QR code, bilingual login challenge UI, and profile enrollment workflow.
+- MFA enforcement for administrator/supervisor protected operations in production/staging.
+
+Not yet implemented / not accepted:
+- Recent password re-authentication for enrollment and factor changes.
+- MFA-specific distributed Valkey rate limits, challenge cleanup/retention, and operational monitoring.
+- Recovery-code regeneration and controlled administrative reset workflow.
+- Dedicated bootstrap process for the first administrator.
+- Full security review, multi-worker concurrency tests on PostgreSQL, backup/restore validation, and field acceptance.
+- User-facing UI and deployment verification on the separately maintained UI modernization branch.
+
+The above implementation is not a production authorization. Keep PR #23 in Draft until all required gates pass.
