@@ -1377,12 +1377,12 @@ def test_specimen_detail_barcode_label_and_routes_respect_tenant_scope(
     detail = client.get(
         f"/api/bls/specimens/{specimen['id']}", headers=headers
     )
-    assert detail.status_code == 403
+    assert detail.status_code == 404
     barcode = client.get(
         f"/api/bls/specimens/by-barcode/{specimen['barcode_token']}",
         headers=headers,
     )
-    assert barcode.status_code == 403
+    assert barcode.status_code == 404
     label = client.get(
         f"/api/bls/specimens/{specimen['id']}/label.pdf", headers=headers
     )
