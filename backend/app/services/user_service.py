@@ -79,6 +79,11 @@ class UserService:
             raise ValidationError(error)
         if role != "admin" and organization_id is None:
             raise ValidationError("يجب ربط حساب الموظف بمؤسسة قبل إنشاء الحساب")
+        if current_user is not None and current_user.role == "admin" and role != "admin":
+            raise ForbiddenError(
+                "لا يجوز لمسؤول النظام إنشاء حسابات تشغيلية أو اختيار كلمات مرورها؛ "
+                "يجب أن ينشئها مشرف المؤسسة ضمن نطاقه"
+            )
         if current_user is not None and current_user.role == "supervisor":
             if role not in {"user", "auditor"}:
                 raise ForbiddenError("يمكن للمشرف إنشاء حساب موظف أو مدقق ضمن نطاق مؤسسته فقط")
@@ -129,6 +134,12 @@ class UserService:
         user = self.repo.get(user_id)
         if not user:
             raise NotFoundError("المستخدم غير موجود")
+        if current_user is not None and current_user.role == "admin" and user.role != "admin":
+            if any(value is not None for value in (role, status, password, organization_id)):
+                raise ForbiddenError(
+                    "لا يجوز لمسؤول النظام تغيير صلاحيات أو حالة أو كلمة مرور حساب تشغيلي؛ "
+                    "تُدار هذه العمليات من خلال مشرف المؤسسة"
+                )
         if current_user is not None and current_user.role == "supervisor":
             if user.role not in {"user", "auditor"} or not user.organization_id:
                 raise ForbiddenError("لا يملك المشرف إدارة حسابات مديري النظام أو المشرفين")
