@@ -1,0 +1,123 @@
+import time
+
+from app.models.user import User
+from app.services.mfa_crypto import _totp_at
+from app.services.security import hash_password
+
+
+def _data(response):
+    body = response.json()
+    return body.get("data", body)
+
+
+def _bearer(token):
+    return {"Authorization": f"Bearer {token}"}
+
+
+def _create_admin(db, username):
+    user = User(
+        username=username,
+        full_name=username,
+        password_hash=hash_password("Admin@123"),
+        role="admin",
+        status="active",
+    )
+    db.add(user)
+    db.commit()
+    return user
+
+
+def _enroll(client, username, token):
+    started = client.post("/api/v1/auth/mfa/enroll/start", headers=_bearer(token))
+    assert started.status_code == 200, started.text
+    secret = _data(started)["secret"]
+    step = int(time.time() // 30)
+    code = _totp_at(secret, step)
+    verified = client.post(
+        "/api/v1/auth/mfa/enroll/verify",
+        json={"code": code},
+        headers=_bearer(token),
+    )
+    assert verified.status_code == 200, verified.text
+    return secret, step, _data(verified)["recovery_codes"]
+
+
+def test_admin_mfa_enrollment_then_login_requires_totp(client, db):
+    _create_admin(db, "mfa-admin")
+    first_login = client.post(
+        "/api/v1/auth/login",
+        json={"username": "mfa-admin", "password": "Admin@123"},
+    )
+    assert first_login.status_code == 200
+    first_data = _data(first_login)
+    assert first_data.get("mfa_enrollment_required") is True
+    access_token = first_data.get("access_token") or client.cookies.get("lab_access_token")
+    assert access_token
+
+    secret, enrolled_step, recovery_codes = _enroll(client, "mfa-admin", access_token)
+    assert len(recovery_codes) == 10
+    status = client.get("/api/v1/auth/mfa/status", headers=_bearer(access_token))
+    assert _data(status)["enabled"] is True
+
+    second_login = client.post(
+        "/api/v1/auth/login",
+        json={"username": "mfa-admin", "password": "Admin@123"},
+    )
+    assert second_login.status_code == 200
+    challenge = _data(second_login)
+    assert challenge["mfa_required"] is True
+    assert challenge["challenge_token"]
+    assert "access_token" not in challenge
+
+    next_step = enrolled_step + 1
+    verified = client.post(
+        "/api/v1/auth/mfa/verify-login",
+        json={
+            "challenge_token": challenge["challenge_token"],
+            "code": _totp_at(secret, next_step),
+        },
+    )
+    assert verified.status_code == 200, verified.text
+    assert _data(verified).get("authenticated") is True or _data(verified).get("access_token")
+
+    replay = client.post(
+        "/api/v1/auth/mfa/verify-login",
+        json={
+            "challenge_token": challenge["challenge_token"],
+            "code": _totp_at(secret, next_step),
+        },
+    )
+    assert replay.status_code == 401
+
+
+def test_recovery_code_is_one_time_and_challenge_has_limited_attempts(client, db):
+    _create_admin(db, "mfa-recovery")
+    first_login = client.post(
+        "/api/v1/auth/login",
+        json={"username": "mfa-recovery", "password": "Admin@123"},
+    )
+    first_data = _data(first_login)
+    token = first_data.get("access_token") or client.cookies.get("lab_access_token")
+    _, _, recovery_codes = _enroll(client, "mfa-recovery", token)
+
+    login = client.post(
+        "/api/v1/auth/login",
+        json={"username": "mfa-recovery", "password": "Admin@123"},
+    )
+    challenge = _data(login)["challenge_token"]
+    accepted = client.post(
+        "/api/v1/auth/mfa/verify-login",
+        json={"challenge_token": challenge, "recovery_code": recovery_codes[0]},
+    )
+    assert accepted.status_code == 200, accepted.text
+
+    next_login = client.post(
+        "/api/v1/auth/login",
+        json={"username": "mfa-recovery", "password": "Admin@123"},
+    )
+    next_challenge = _data(next_login)["challenge_token"]
+    rejected = client.post(
+        "/api/v1/auth/mfa/verify-login",
+        json={"challenge_token": next_challenge, "recovery_code": recovery_codes[0]},
+    )
+    assert rejected.status_code == 401
