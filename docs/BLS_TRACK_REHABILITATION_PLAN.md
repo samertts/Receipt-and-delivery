@@ -1,77 +1,75 @@
-# BLS-Track — Rehabilitation and Delivery Plan
+# خطة التأهيل والتنفيذ | BLS-Track Rehabilitation and Delivery Plan
 
-**Target:** Babylon Health Directorate pilot, designed for later Iraqi governorate expansion.  
-**Repository:** `samertts/Receipt-and-delivery`  
-**Development branch:** `feature/bls-track-specimen-v2`  
-**Baseline branch:** `main` (must remain unchanged during rehabilitation).
+**المستودع | Repository:** `samertts/Receipt-and-delivery`  
+**فرع العمل الحالي | Current working branch:** `feature/bls-ui-modernization-2026`  
+**الأساس الوظيفي | BLS functional base:** `feature/bls-track-specimen-v2`  
+**الفرع الرئيسي | Main:** يجب أن يبقى دون تطوير مباشر أو دمج غير معتمد. / No direct development or unapproved merge.
 
-## Operating decisions
+## 1. القرارات التشغيلية | Operating decisions
 
-- Online access through a central service.
-- A separate disaster-recovery host/site, not a second writable primary.
-- Facility-local operation when connectivity fails; use a sector edge node only where the facility count, local LAN or outage pattern justifies it.
-- PWA for low-cost phones and browser access; retain the PySide6 desktop client for controlled local workflows where it remains useful.
-- Vue 3, FastAPI, PostgreSQL and the current barcode/PWA dependencies are retained. No microservices or Kubernetes in the pilot.
-- Patient identifiers are minimized. Specimen QR/barcode values must not contain patient names, national IDs, phone numbers or clinical results.
+- خادم مركزي مع موقع احتياطي منفصل جغرافياً؛ ليس خادماً ثانياً قابلاً للكتابة بالتوازي. / Central service with a geographically separate recovery site; never a second writable primary.
+- استخدام الشبكة الداخلية المعتمدة للوصول المحلي عند انقطاع الإنترنت العام. / Use the approved private network for local access during public-Internet outages.
+- PWA هو العميل الحالي لمسار العينة الفردية. / The PWA is the current client for individual specimen workflows.
+- تطبيق PySide6/SQLite تاريخي وغير معتمد لبيانات صحية حقيقية حتى اكتمال التشفير وتكافؤ الوظائف والمراجعة الأمنية. / The legacy PySide6/SQLite client is not approved for real health data until encryption, workflow parity and security review are complete.
+- لا microservices ولا Kubernetes في المرحلة التجريبية ما لم تظهر حاجة مقاسة ومبررة. / No microservices or Kubernetes in the pilot without a measured and justified need.
+- QR/Barcode لا يحتوي بيانات تعريف المريض أو التشخيص. / QR/barcodes must not contain patient identifiers or diagnoses.
 
-## Target workflow
+## 2. مسار العمل المستهدف | Target workflow
 
-1. Register one physical specimen with a stable server ID, an idempotency key and a privacy-safe barcode token.
-2. Associate it with an approved specimen type, collection facility, collection time, test/order reference and optional approved program form.
-3. Dispatch only when an active route exists for sender, receiver, specimen type and program.
-4. Receive the expected shipment inventory by scanning individual labels or the shipment manifest.
-5. Record each specimen as received, quarantined, rejected or missing; missing specimens retain the last confirmed location.
-6. Require an authorized decision to accept or reject a received/quarantined specimen.
-7. Append custody evidence and retain all history. Never silently overwrite, delete or merge a custody event.
+1. تسجيل عينة مادية واحدة بمعرف فريد ومفتاح idempotency ورمز آمن للخصوصية. / Register one physical specimen with a unique ID, idempotency key and privacy-safe token.
+2. ربطها بنوع عينة معتمد ومؤسسة الجمع والوقت ومرجع الطلب ونموذج اختياري معتمد. / Associate an approved specimen type, collection organization/time, order reference and optional approved form.
+3. السماح بالإرسال فقط عبر مسار نشط ومصرح به للمرسل والمستلم ونوع العينة والبرنامج. / Dispatch only on an active authorized route for sender, receiver, specimen type and programme.
+4. مطابقة الشحنة عند الاستلام بمسح كل عينة. / Reconcile the shipment at receipt by scanning each specimen.
+5. تسجيل المقبول أو المحجور أو المرفوض أو المفقود مع حفظ آخر موقع مؤكد. / Record accepted, quarantined, rejected or missing states while preserving the last confirmed location.
+6. توثيق الحيازة كأحداث append-only وعدم محو التاريخ. / Record custody as append-only events and never erase history.
 
-## Data and security boundaries
+## 3. الحدود الحالية للعمل دون اتصال | Current offline boundary
 
-- Organizations are hierarchical; user accounts are assigned to an organization. Non-admin BLS APIs fail closed for unassigned users.
-- A user can operate only within their assigned organization and its descendants. Receiver-side acceptance requires a receiver-side account.
-- Approved organization routes are explicit allow-lists. A sender cannot choose any arbitrary destination.
-- A specimen is a distinct entity; a shipment is a movement batch; a form template is a versioned data contract; a form submission snapshots the version used.
-- Custody events are append-only. PostgreSQL migration installs a mutation-rejecting trigger. Event hashes detect accidental/tamper-evident changes but are not a digital signature or a substitute for database access controls.
-- Existing legacy transaction APIs remain for compatibility during migration, but new BLS workflows use specimen and shipment endpoints. Legacy transactions must not be treated as individual specimen custody records.
+المتوفر: تسجيل عينة محلياً في قائمة مشفرة مع مزامنة لاحقة. لا يعتبر التسجيل مؤكداً مركزياً قبل إقرار الخادم.
+Available: local specimen registration in an encrypted queue with later synchronization. It is not centrally confirmed until acknowledged by the server.
 
-## Lightweight design
+غير المتوفر في الإصدار الحالي: إرسال الشحنة وتأكيد استلامها وإرسال النماذج دون اتصال، وكذلك خادم قطاع محلي/edge node. لا تكتب وثائق أو واجهات توحي بأنها منفذة.
+Not available in the current release: offline shipment dispatch, receipt confirmation, form submission, or a sector-local edge node. Do not document or present these as implemented.
 
-- Start as a modular monolith. Keep request handlers thin and move complex logic into domain/service modules as the BLS slice stabilizes.
-- Paginate every list; cap page size and shipment batch size.
-- Keep PWA initial bundle small; lazy-load barcode scanning, reports, and template administration.
-- No mandatory Redis, OCR, AI, Kubernetes or external paid SaaS in the pilot.
-- File storage is optional for specimen transport; avoid uploading documents or images unless the workflow specifically requires them.
-- Add local database/queue only for the client workflows that must continue offline; do not cache patient payloads in a public service-worker cache.
+أي تطوير لاحق لأحداث الحيازة دون اتصال يتطلب أحداثاً موقعة append-only ومعرفات فريدة ومراجعة التعارضات واختبارات المصالحة.
+Any future offline custody-event workflow requires signed append-only events, unique IDs, conflict review and reconciliation tests.
 
-## Online, LAN and offline modes
+## 4. الأمن والبيانات | Security and data
 
-- **Online:** client uses the central API over TLS.
-- **LAN/local:** facilities can access the central service over the directorate network even if the public internet uplink is down, provided the internal path remains available.
-- **Facility offline:** a previously authenticated, registered device writes a local encrypted queue. Each command carries a UUID idempotency key, device identity and local timestamp. The central server records its own receipt timestamp.
-- **Sector edge node:** optional later phase. It is a store-and-forward relay/temporary cache, not a separate authority for final global custody state.
-- Events are replayed in order. Duplicate keys are idempotent; mismatched payload reuse is a conflict. Conflicts are quarantined for review; last-writer-wins is prohibited for custody.
-- Do not let a device offline-confirm a global receiver acceptance before the receiver's offline device identity and local custody event are recorded. When disconnected, display "محلي — بانتظار المزامنة" rather than "استلام مركزي مؤكد".
+- هرم مؤسسات وصلاحيات enforced في الخادم. / Organization hierarchy and permissions enforced by the backend.
+- مستخدم ضمن مؤسسة ونطاق معتمد، مع رفض افتراضي عند غموض الصلاحية. / Users operate within approved organization scopes; fail closed on ambiguity.
+- مسارات الإرسال قوائم سماح صريحة. / Dispatch routes are explicit allow-lists.
+- أحداث الحيازة لا تقبل UPDATE/DELETE/TRUNCATE من دور التشغيل. / Runtime role cannot UPDATE/DELETE/TRUNCATE custody events.
+- لا تستخدم بيانات حقيقية في التطوير والاختبار. / No real data in development or tests.
+- بصمة الملف أو hash لا تعني تشفير المحتوى. / A file hash does not encrypt its contents.
 
-## Disaster recovery
+## 5. الأداء والتوسع | Performance and scaling
 
-- Primary and DR hosts are in separate failure domains, with encrypted backups copied off-host.
-- Only one writable primary. Promotion to DR requires a documented failover procedure, fencing of the old primary and validation of the database recovery point to avoid split-brain.
-- Proposed initial targets, subject to infrastructure testing: RPO <= 15 minutes for PostgreSQL WAL/archive replication and RTO <= 4 hours for full site recovery. Offline facility queues remain a separate recovery mechanism.
-- Nightly encrypted base backup, continuous WAL archiving, retention policy, monthly restore drill, quarterly failover exercise.
-- Monitor database health, API latency, disk capacity, replication lag, failed sync queue, unresolved conflicts and backup age.
+ابدأ كتطبيق modular monolith. استخدم pagination وحدوداً لحجم الصفحة والشحنة. حمّل ماسح الباركود والتقارير وإدارة النماذج عند الحاجة. لا تضف خدمات إلزامية أو OCR أو AI أو SaaS مدفوعاً دون حالة استخدام مثبتة.
+Start as a modular monolith. Paginate lists and cap page and shipment sizes. Lazy-load barcode scanning, reports and form administration. Do not add mandatory services, OCR, AI or paid SaaS without a validated use case.
 
-## Release gates
+## 6. التعافي من الكوارث | Disaster recovery
 
-No production release until:
-- migrations upgrade from empty and from the last supported schema;
-- full backend/frontend/desktop CI is green;
-- tenant/organization isolation and negative IDOR tests pass;
-- idempotency, concurrent dispatch/receive and partial receipt tests pass;
-- offline replay and conflict tests pass;
-- PostgreSQL append-only trigger is tested;
-- backup restore and DR failover are demonstrated;
-- specimen types, transport windows and form templates are reviewed and approved by the relevant laboratory/public-health owners;
-- pilot users are trained and a rollback plan is approved.
+- نسخة احتياطية كاملة مشفرة يومياً وأرشفة WAL مستمرة إلى الموقع المنفصل هدف مطلوب، وليست حالة منفذة مثبتة. / Daily encrypted full backups and continuous WAL archiving to the separate site are required targets, not proven deployed capabilities.
+- RPO <= 5 دقائق وRTO <= 60 دقيقة أهداف أولية في وثيقة التشغيل، غير مقاسة وغير معتمدة بعد. / RPO <= 5 minutes and RTO <= 60 minutes are provisional targets in the operations document; they are not measured or approved.
+- توجد قيمة RTO مختلفة في وثائق النشر القديمة؛ يجب حسم التعارض واعتماد هدف واحد قبل الإنتاج. / Legacy deployment documentation contains a different RTO; resolve and approve one target before production.
+- لا failover تلقائي دون fencing واختبار منع split-brain. / No automatic failover without fencing and split-brain prevention tests.
+- اختبار استعادة معزول شهري وتمرين DR ربع سنوي بعد نشر البنية. / Monthly isolated restore and quarterly DR exercise after infrastructure deployment.
 
-## Current implementation status
+## 7. بوابات الإصدار | Release gates
 
-This branch adds the first BLS backend slice: specimen registry, shipment data, organization hierarchy fields, user organization assignment, workflow state rules, route allow-list model/API, versioned dynamic form templates/submissions, and an initial draft template catalogue. The offline queue, sector edge node, complete UI workflows, DR deployment automation, and production validation remain separate release gates; the presence of a design or model is not evidence that these functions are production-ready.
+- [ ] migrations تعمل من قاعدة فارغة ومن آخر إصدار مدعوم. / Migrations work from empty and last supported schemas.
+- [ ] CI الخلفي والأمامي واختبارات الواجهة والعميل القديم المتأثر خضراء. / Backend/frontend CI and affected client tests pass.
+- [ ] tenant/org isolation وIDOR واختبارات الصلاحيات ناجحة. / Organization isolation, IDOR and authorization tests pass.
+- [ ] idempotency والتزامن والاستلام الجزئي وإعادة المحاولة مختبرة. / Idempotency, concurrency, partial receipt and retry tested.
+- [ ] قائمة offline والتعارضات وفقد الجهاز مختبرة. / Offline queue, conflicts and device-loss scenarios tested.
+- [ ] append-only trigger وصلاحيات قاعدة البيانات مختبرة. / Append-only trigger and database privileges tested.
+- [ ] النسخ الاحتياطي والاستعادة وDR موثقة ومقاسة. / Backup, restore and DR demonstrated and measured.
+- [ ] أنواع العينات والنماذج والمسارات معتمدة من المختبر/الصحة العامة. / Specimen types, forms and routes approved by laboratory/public-health owners.
+- [ ] اختبار الطباعة والباركود والماسحات ميدانياً. / Printing, barcode and scanner field tests complete.
+- [ ] خطة تدريب وتراجع وموافقة تجربة محدودة معتمدة. / Training, rollback and controlled-pilot plans approved.
+
+## 8. الحالة الحالية | Current status
+
+تم تأهيل وثائق النطاق والعمارة والأمن، وتطوير أساس واجهة PWA ومسارات العينة والشحنة والنماذج. هذه التغييرات لا تثبت الجاهزية الإنتاجية. توجد فجوات مفتوحة في MFA والنسخ الاحتياطي وDR والتحقق الشامل والاعتماد الميداني.
+Scope, architecture and security documentation have been rehabilitated, and the PWA foundation plus specimen, shipment and form workflows are under development. These changes do not establish production readiness. MFA, backups, DR, full verification and field approval remain open gaps.
