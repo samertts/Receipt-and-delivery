@@ -41,14 +41,40 @@
         <textarea v-model="result.text" rows="7" class="mt-1 w-full rounded border bg-white p-3 text-sm leading-6" spellcheck="false"></textarea>
       </label>
       <p class="text-xs text-amber-700">OCR قد يخطئ في الأرقام والأسماء والتواريخ. لا تعتمد النص تلقائياً ولا تستخدمه لاتخاذ قرار قبول أو رفض عينة.</p>
+      <div v-if="suggestions.suggestions.length" class="rounded-lg border bg-white p-3 space-y-2">
+        <p class="text-sm font-semibold">حقول مقترحة من النص المسمّى</p>
+        <ul class="space-y-1 text-sm">
+          <li v-for="item in suggestions.suggestions" :key="item.key" class="flex flex-wrap justify-between gap-2">
+            <span>{{ item.label }}</span>
+            <span class="font-medium">{{ item.value }} <span class="text-xs text-slate-500">({{ Math.round(item.confidence * 100) }}%)</span></span>
+          </li>
+        </ul>
+        <p class="text-xs text-slate-500">النسبة تقدير لمطابقة قاعدة الحقل، وليست ضماناً لصحة قراءة OCR. لا تُستخرج أسماء المرضى أو أرقامهم الوطنية.</p>
+        <button type="button" @click="applySuggestions" class="rounded bg-emerald-700 px-3 py-2 text-sm text-white">تطبيق الحقول المقترحة للمراجعة</button>
+      </div>
     </div>
     <p class="text-xs text-slate-500">يتطلب تنزيل محرك ونماذج اللغة أول مرة. تُخزّن موارد OCR مؤقتاً على الجهاز لتقليل التنزيل وإتاحة الاستخدام دون اتصال بعد اكتمال التحميل الأول. لا يدعم PDF مباشرة؛ استخدم صورة للصفحة.</p>
   </section>
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { recognizeLocalImage } from '../services/localOcr'
+import { extractSpecimenSuggestions } from '../services/specimenOcrExtraction'
+
+const props = defineProps({
+  specimenTypes: { type: Array, default: () => [] },
+  organizations: { type: Array, default: () => [] },
+})
+const emit = defineEmits(['apply'])
+const suggestions = computed(() => extractSpecimenSuggestions(result.value?.text || '', {
+  specimenTypes: props.specimenTypes,
+  organizations: props.organizations,
+}))
+
+function applySuggestions() {
+  if (Object.keys(suggestions.value.values).length) emit('apply', suggestions.value.values)
+}
 
 const file = ref(null)
 const selectedName = ref('')
