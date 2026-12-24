@@ -47,6 +47,30 @@ def _enroll(client, username, token):
     return secret, step, _data(verified)["recovery_codes"], refreshed_token
 
 
+
+def test_mfa_enrollment_requires_current_password_reauthentication(client, db):
+    _create_admin(db, "mfa-reauth")
+    login = client.post(
+        "/api/v1/auth/login",
+        json={"username": "mfa-reauth", "password": "Admin@123"},
+    )
+    token = _data(login).get("access_token") or client.cookies.get("lab_access_token")
+
+    rejected = client.post(
+        "/api/v1/auth/mfa/enroll/start",
+        json={"current_password": "Wrong@123"},
+        headers=_bearer(token),
+    )
+    assert rejected.status_code == 401
+
+    accepted = client.post(
+        "/api/v1/auth/mfa/enroll/start",
+        json={"current_password": "Admin@123"},
+        headers=_bearer(token),
+    )
+    assert accepted.status_code == 200, accepted.text
+
+
 def test_admin_mfa_enrollment_then_login_requires_totp(client, db):
     _create_admin(db, "mfa-admin")
     first_login = client.post(
