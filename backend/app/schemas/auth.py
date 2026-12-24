@@ -60,7 +60,7 @@ class UserResponse(BaseModel):
 class MFALoginVerifyRequest(BaseModel):
     challenge_token: str = Field(..., min_length=32, max_length=128)
     code: Optional[str] = Field(None, min_length=6, max_length=6)
-    recovery_code: Optional[str] = Field(None, min_length=12, max_length=14)
+    recovery_code: Optional[str] = Field(None, min_length=32, max_length=39)
 
 
 class MFAEnrollmentVerifyRequest(BaseModel):
