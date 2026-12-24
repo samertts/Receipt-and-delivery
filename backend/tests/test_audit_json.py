@@ -61,7 +61,7 @@ class TestAuditChangesJson:
 
         response = client.delete(
             f"/api/transactions/{txn.id}",
-            headers={"Authorization": f"Bearer {admin_token}"},
+            headers={"Authorization": f"Bearer {transaction_supervisor_token}"},
         )
         assert response.status_code == 204
 
