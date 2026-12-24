@@ -60,6 +60,7 @@ services:
     container_name: bls_clamav
     networks:
       - data_net
+      - scanner_egress
     volumes:
       - clamav_db:/var/lib/clamav
     healthcheck:
@@ -164,6 +165,10 @@ networks:
   # PostgreSQL and Valkey are unreachable from the frontend network.
   data_net:
     internal: true
+  # ClamAV uses this isolated egress network only to refresh its signature database.
+  # The frontend is not attached; clamd remains reachable by the backend on data_net.
+  scanner_egress:
+    driver: bridge
   # Nginx and API share this network; API egress is needed for approved integrations.
   app_net:
     driver: bridge
