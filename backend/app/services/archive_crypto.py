@@ -10,6 +10,10 @@ from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 _MAGIC = b"BLSAEG1"
+
+
+def is_encrypted_archive(payload: bytes) -> bool:
+    return payload.startswith(_MAGIC)
 _NONCE_BYTES = 12
 _AAD_PREFIX = b"bls-track:administrative-order:v1:"
 
