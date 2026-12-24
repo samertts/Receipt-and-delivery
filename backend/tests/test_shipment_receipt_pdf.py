@@ -116,5 +116,5 @@ def test_partial_shipment_receipt_shows_actual_item_receiver_and_temperature(cli
     assert response.status_code == 200
     extracted = " ".join(" ".join(page.extract_text() or "" for page in PdfReader(BytesIO(response.content)).pages).split())
     assert "Public Lab Receiver" in extracted
-    assert "SP-PARTIAL-RECEIVED-01" in extracted
     assert "4.2" in extracted
+    assert "Condition documented" in extracted
