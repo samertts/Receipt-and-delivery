@@ -224,6 +224,9 @@ class UserService:
             update_kwargs["employment_status"] = employment_status
             if employment_status != user.employment_status:
                 changes["employment_status"] = {"old": user.employment_status, "new": employment_status}
+            if employment_status in {"retired", "terminated"} and user.status == "active" and status is None:
+                update_kwargs["status"] = "inactive"
+                changes["status"] = {"old": user.status, "new": "inactive"}
         if password:
             error = validate_password_strength(password)
             if error:
