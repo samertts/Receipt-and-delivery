@@ -277,10 +277,10 @@ def export_transactions_pdf(
     status: str = Query(""),
     transaction_type: str = Query(""),
     lang: str = Query("ar", pattern="^(ar|en)$"),
-    _: User = Depends(require_permission("view_reports")),
+    current_user: User = Depends(require_permission("view_reports")),
     db: Session = Depends(get_db),
 ):
-    report = _report_data(db, start_date, end_date, status, transaction_type)
+    report = _report_data(db, start_date, end_date, status, transaction_type, current_user)
     labels = _status_labels(lang)
     font_name = _register_pdf_font()
     output = BytesIO()
