@@ -84,7 +84,7 @@
             <b class="text-xl text-orange-900">{{ report.summary.exception_shipments_total ?? 0 }}</b>
           </div>
         </div>
-        <p v-if="report.summary.nbs_coverage_note" class="mt-3 text-xs text-slate-500">{{ report.summary.nbs_coverage_note }}</p>
+        <p v-if="nbsCoverageNote" class="mt-3 text-xs text-slate-500">{{ nbsCoverageNote }}</p>
       </section>
 
       <nav class="flex flex-wrap gap-2" :aria-label="copy.quickLinks">
@@ -125,6 +125,7 @@ const translations = {
     userManagement: 'إدارة الحسابات', organizations: 'المؤسسات', totalSpecimens: 'إجمالي العينات',
     totalShipments: 'إجمالي الشحنات', nbs: 'غربلة حديثي الولادة', phc: 'فحوصات الرعاية الأولية',
     rejected: 'عينات مرفوضة', loadError: 'تعذر تحميل مؤشرات لوحة القيادة',
+    nbsCoverageNote: 'لا يمكن حساب نسبة تغطية غربلة المواليد دون مقام موثوق لعدد الولادات أو المواليد المستهدفين.',
     statuses: { collected: 'مجمعة', ready_for_dispatch: 'جاهزة للإرسال', in_transit: 'قيد النقل', received: 'مستلمة', accepted: 'مقبولة', quarantined: 'بالحجر', rejected: 'مرفوضة', missing: 'مفقودة', processing: 'قيد الفحص', completed: 'مكتملة' },
     shipments: { dispatched: 'مرسلة', partially_received: 'استلام جزئي', received: 'مستلمة', exception: 'استثناء' },
     programs: { NBS: 'غربلة حديثي الولادة', PHC: 'الرعاية الصحية الأولية', CDS: 'الترصد الوبائي' },
@@ -141,12 +142,14 @@ const translations = {
     userManagement: 'User management', organizations: 'Organizations', totalSpecimens: 'Total specimens',
     totalShipments: 'Total shipments', nbs: 'Newborn screening', phc: 'Primary healthcare tests',
     rejected: 'Rejected specimens', loadError: 'Unable to load dashboard indicators',
+    nbsCoverageNote: 'Newborn screening coverage cannot be calculated without a reliable denominator for the number of births or target newborn population.',
     statuses: { collected: 'Collected', ready_for_dispatch: 'Ready for dispatch', in_transit: 'In transit', received: 'Received', accepted: 'Accepted', quarantined: 'Quarantined', rejected: 'Rejected', missing: 'Missing', processing: 'Processing', completed: 'Completed' },
     shipments: { dispatched: 'Dispatched', partially_received: 'Partially received', received: 'Received', exception: 'Exception' },
     programs: { NBS: 'Newborn screening', PHC: 'Primary healthcare', CDS: 'Communicable disease surveillance' },
   },
 }
 const copy = computed(() => translations[locale.value] || translations.ar)
+const nbsCoverageNote = computed(() => report.value?.summary?.nbs_coverage_note ? copy.value.nbsCoverageNote : '')
 const cards = computed(() => report.value ? [
   { key: 'total', label: copy.value.totalSpecimens, value: report.value.summary.specimens_total },
   { key: 'shipments', label: copy.value.totalShipments, value: report.value.summary.shipments_total },
