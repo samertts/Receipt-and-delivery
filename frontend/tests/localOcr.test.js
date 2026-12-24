@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { readImageDimensions, recognizeLocalImage } from '../src/services/localOcr'
+import { describe, expect, it, vi } from 'vitest'
+import { createProgressDispatcher, readImageDimensions, recognizeLocalImage } from '../src/services/localOcr'
 
 function pngHeader(width, height) {
   const bytes = new Uint8Array(24)
@@ -35,6 +35,34 @@ function webpHeader(width, height) {
   writeU24(27, height - 1)
   return new Blob([bytes], { type: 'image/webp' })
 }
+
+describe('device-local OCR progress dispatch', () => {
+  it('routes progress to the currently mounted panel callback', () => {
+    const dispatcher = createProgressDispatcher()
+    const firstPanel = vi.fn()
+    const secondPanel = vi.fn()
+
+    dispatcher.setCallback(firstPanel)
+    dispatcher.publish({ status: 'recognizing text', progress: 0.4 })
+    expect(firstPanel).toHaveBeenCalledWith({
+      status: 'recognizing text',
+      progress: 0.4,
+    })
+
+    // Worker remains alive across route changes; the callback is rebound.
+    dispatcher.setCallback(secondPanel)
+    dispatcher.publish({ status: 'recognizing text', progress: 0.7 })
+    expect(firstPanel).toHaveBeenCalledTimes(1)
+    expect(secondPanel).toHaveBeenCalledWith({
+      status: 'recognizing text',
+      progress: 0.7,
+    })
+
+    dispatcher.setCallback(null)
+    dispatcher.publish({ status: 'done', progress: 1 })
+    expect(secondPanel).toHaveBeenCalledTimes(1)
+  })
+})
 
 describe('device-local OCR input guards', () => {
   it('rejects non-image files before loading the OCR engine', async () => {
