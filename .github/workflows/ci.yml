@@ -242,6 +242,9 @@ jobs:
           alembic -c backend/alembic.ini current
           alembic -c backend/alembic.ini check
 
+      - name: Verify MFA administrative recovery database guards
+        run: python backend/scripts/verify_mfa_admin_recovery_guards.py
+
       - name: Verify FastAPI database role is least-privileged
         env:
           RUNTIME_PASSWORD: ${{ steps.db_roles.outputs.runtime_password }}
