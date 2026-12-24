@@ -6,7 +6,8 @@ PERMISSION_ROLES: dict[str, tuple[str, ...]] = {
     "create_transaction": ("admin", "supervisor", "user"),
     "edit_transaction": ("admin", "supervisor"),
     "delete_transaction": ("admin",),
-    "manage_users": ("admin",),
+    # Supervisors administer accounts only inside their assigned organization subtree.
+    "manage_users": ("admin", "supervisor"),
     "view_users": ("admin", "supervisor"),
     "view_audit_logs": ("admin", "auditor"),
     "manage_organizations": ("admin", "supervisor"),
