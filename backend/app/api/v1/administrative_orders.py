@@ -108,6 +108,18 @@ def _document_summary(document: AdministrativeOrderDocument) -> dict:
     }
 
 
+def _assert_archive_security_ready() -> None:
+    """Fail closed in deployed environments until malware scanning and encrypted storage exist."""
+    if settings.environment.lower() in {"prod", "production", "staging"}:
+        raise HTTPException(
+            status_code=503,
+            detail=(
+                "رفع الأوامر الإدارية معطل في بيئات النشر حتى تفعيل الفحص الخادمي للبرمجيات "
+                "الخبيثة والتخزين المشفر وإثبات نجاحهما"
+            ),
+        )
+
+
 async def _archive_order(
     *,
     target_type: str,
@@ -122,6 +134,7 @@ async def _archive_order(
     db: Session,
     request: Request,
 ) -> dict:
+    _assert_archive_security_ready()
     archive_service = AdministrativeOrderService(db)
     normalized_number = order_number.strip()
     normalized_authority = issuing_authority.strip()
