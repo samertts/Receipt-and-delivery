@@ -71,6 +71,8 @@ class Settings(BaseSettings):
     environment: str = "development"
 
     secret_key: str = ""
+    # Base64-encoded 32-byte key; provision independently from SECRET_KEY.
+    mfa_encryption_key: str = ""
     access_token_expire_minutes: int = 30
     refresh_token_expire_days: int = 7
     algorithm: str = "HS256"
