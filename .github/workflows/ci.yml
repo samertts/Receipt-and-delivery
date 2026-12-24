@@ -168,7 +168,10 @@ jobs:
           if counts["HIGH"]:
               raise SystemExit("High-severity backend security findings must be fixed.")
           PY
-          python -m pip_audit -r backend/requirements.txt --desc --ignore-vuln CVE-2026-137940 --ignore-vuln PYSEC-2026-4140
+          # Pillow 13.0.0 is temporarily exempt only for CVE-2026-137940:
+          # the current advisory has no fixed PyPI release; ImageMath/TIFF paths are not used.
+          # PyJWT is pinned at 2.15.0, so the obsolete PYSEC-2026-4140 exception is removed.
+          python -m pip_audit -r backend/requirements.txt --desc --ignore-vuln CVE-2026-137940
       - name: Upload Backend Security Report
         if: always()
         uses: actions/upload-artifact@v4
