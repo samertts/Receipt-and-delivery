@@ -120,6 +120,7 @@ docker compose up -d
 | [DEVICE_INTEGRATION.md](DEVICE_INTEGRATION.md) | تكامل الكاميرا والباركود وOCR وNFC والطباعة والجسر المحلي |
 | [docs/AUTO_UPDATER.md](docs/AUTO_UPDATER.md) | إعداد التحديثات الآلية الموقعة لتطبيق Windows |
 | [docs/WINDOWS_BUILD.md](docs/WINDOWS_BUILD.md) | بناء نسخة Windows EXE والمثبت |
+| [docs/GULA_INTEGRATION_CONTRACT.md](docs/GULA_INTEGRATION_CONTRACT.md) | عقد تكامل العينات وسلسلة الحيازة مع GULA LIS |
 
 ---
 
