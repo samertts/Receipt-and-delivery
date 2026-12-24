@@ -171,7 +171,9 @@ def update_organization(org_id: str, payload: OrganizationUpdate, request: Reque
         org_id, name=payload.name, code=payload.code, org_type=payload.org_type,
         governorate=payload.governorate, parent_organization_id=payload.parent_organization_id,
         facility_level=payload.facility_level, status=payload.status, address=payload.address,
-        phone=payload.phone, email=payload.email, request=request, current_user=current_user
+        phone=payload.phone, email=payload.email,
+        responsible_user_id=payload.responsible_user_id,
+        request=request, current_user=current_user
     )
 
 
