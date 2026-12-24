@@ -1,4 +1,6 @@
-# Contributing - نظام إدارة الاستلام المختبري
+# Contributing — BLS-Track and legacy desktop
+
+This repository contains two separate product tracks. BLS-Track is the active specimen tracking PWA/API. The PySide6/SQLite application is legacy and must not be presented as feature-equivalent. Read [repository governance](docs/REPOSITORY_GOVERNANCE.md) and [the documentation index](docs/README.md) before changing architecture or release policy.
 
 ## Development Setup
 
