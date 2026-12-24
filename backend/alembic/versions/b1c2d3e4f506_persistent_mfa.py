@@ -22,6 +22,7 @@ def upgrade() -> None:
         sa.Column("last_totp_step", sa.BigInteger(), nullable=True),
         sa.Column("enrollment_attempts", sa.Integer(), nullable=False, server_default="0"),
         sa.Column("enrollment_locked_until", sa.DateTime(timezone=True), nullable=True),
+        sa.Column("pending_enrollment_expires_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("login_failed_attempts", sa.Integer(), nullable=False, server_default="0"),
         sa.Column("login_locked_until", sa.DateTime(timezone=True), nullable=True),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),

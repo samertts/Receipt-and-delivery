@@ -1,6 +1,8 @@
 import time
+from datetime import timedelta
 
 from app.models.user import User
+from app.models.user_mfa import UserMFA
 from app.services.mfa_crypto import _totp_at
 from app.services.security import hash_password
 
@@ -256,3 +258,38 @@ def test_mfa_account_lockout_persists_across_new_challenges(client, db):
     )
     assert blocked.status_code == 401
     assert "مؤقتاً" in blocked.text
+
+
+def test_mfa_pending_enrollment_expires_after_ten_minutes(client, db):
+    _create_admin(db, "mfa-enrollment-expiry")
+    login = client.post(
+        "/api/v1/auth/login",
+        json={"username": "mfa-enrollment-expiry", "password": "Admin@123"},
+    )
+    token = _data(login)["access_token"]
+    started = client.post(
+        "/api/v1/auth/mfa/enroll/start",
+        json={"current_password": "Admin@123"},
+        headers=_bearer(token),
+    )
+    assert started.status_code == 200, started.text
+
+    credential = (
+        db.query(UserMFA)
+        .filter(UserMFA.user_id == _data(login)["user"]["id"])
+        .first()
+    )
+    assert credential is not None
+    assert credential.pending_enrollment_expires_at is not None
+    credential.pending_enrollment_expires_at -= timedelta(minutes=11)
+    db.commit()
+
+    expired = client.post(
+        "/api/v1/auth/mfa/enroll/verify",
+        json={"code": "123456"},
+        headers=_bearer(token),
+    )
+    assert expired.status_code == 409, expired.text
+    db.refresh(credential)
+    assert credential.secret_encrypted is None
+    assert credential.pending_enrollment_expires_at is None

@@ -163,6 +163,7 @@ class MFAService:
         )
         if credential and credential.enabled:
             raise ConflictError("المصادقة الثنائية مفعّلة بالفعل")
+        now = _utcnow()
         secret = generate_totp_secret()
         if credential is None:
             credential = UserMFA(user_id=str(user.id))
@@ -172,6 +173,7 @@ class MFAService:
         credential.last_totp_step = None
         credential.enrollment_attempts = 0
         credential.enrollment_locked_until = None
+        credential.pending_enrollment_expires_at = now + timedelta(minutes=10)
         self.db.query(MFARecoveryCode).filter(
             MFARecoveryCode.user_id == str(user.id)
         ).delete(synchronize_session=False)
@@ -194,6 +196,16 @@ class MFAService:
         if credential is None or credential.enabled or not credential.secret_encrypted:
             raise ConflictError("ابدأ إعداد المصادقة الثنائية أولاً")
         now = _utcnow()
+        if (
+            credential.pending_enrollment_expires_at is None
+            or _aware(credential.pending_enrollment_expires_at) <= now
+        ):
+            credential.secret_encrypted = None
+            credential.pending_enrollment_expires_at = None
+            credential.enrollment_attempts = 0
+            credential.enrollment_locked_until = None
+            self.db.commit()
+            raise ConflictError("انتهت صلاحية إعداد المصادقة؛ أعد بدء الإعداد بكلمة المرور الحالية")
         if credential.enrollment_locked_until and _aware(credential.enrollment_locked_until) > now:
             raise UnauthorizedError("تم إيقاف محاولة إعداد المصادقة مؤقتاً؛ حاول لاحقاً")
         try:
@@ -209,6 +221,7 @@ class MFAService:
             self.db.commit()
             raise UnauthorizedError("رمز المصادقة غير صحيح")
         credential.enabled = True
+        credential.pending_enrollment_expires_at = None
         user.token_version += 1
         credential.enrollment_attempts = 0
         credential.enrollment_locked_until = None

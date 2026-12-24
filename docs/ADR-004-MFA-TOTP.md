@@ -124,12 +124,13 @@ Implemented:
 - RFC 6238 TOTP verification, 160-bit secret generation, and RFC test-vector coverage.
 - Persistent MFA credential, login-challenge, and recovery-code tables with a forward-only Alembic migration.
 - Five-minute hashed login challenges, five-attempt limit, token_version binding, single-use TOTP step enforcement, and one-time hashed recovery codes.
-- Authenticated enrollment API, locally generated QR code, bilingual login challenge UI, and profile enrollment workflow.
+- Authenticated enrollment API requiring current-password re-authentication, locally generated QR code, bilingual login challenge UI, and profile enrollment workflow.
+- Pending enrollment secrets expire after 10 minutes and are cleared when expired or successfully activated.
+- Persistent per-account MFA login cooldown after repeated failed factors, plus audit events for failed MFA verification and enrollment initiation.
 - MFA enforcement for administrator/supervisor protected operations in production/staging.
 
 Not yet implemented / not accepted:
-- Recent password re-authentication for enrollment and factor changes.
-- MFA-specific distributed Valkey rate limits, challenge cleanup/retention, and operational monitoring.
+- MFA-specific distributed Valkey rate limits, challenge cleanup/retention, and operational monitoring; current per-account cooldown is persistent but not a substitute for distributed edge limits.
 - Recovery-code regeneration and controlled administrative reset workflow.
 - Dedicated bootstrap process for the first administrator.
 - Full security review, multi-worker concurrency tests on PostgreSQL, backup/restore validation, and field acceptance.

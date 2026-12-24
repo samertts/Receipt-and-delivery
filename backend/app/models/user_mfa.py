@@ -22,6 +22,7 @@ class UserMFA(UUIDMixin, Base):
     last_totp_step: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     enrollment_attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     enrollment_locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    pending_enrollment_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     login_failed_attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     login_locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
