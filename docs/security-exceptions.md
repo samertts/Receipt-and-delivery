@@ -24,3 +24,14 @@ This is a documented temporary exception, not a claim that the dependency is pat
 - **Exposure review:** Repository code search found no use of `PyJWKClient` or `PyJWKSet`. The backend validates locally issued HS256 tokens with a single configured algorithm and a server-held secret; it does not fetch external JWKS endpoints.
 - **CI handling:** Removed the stale `PYSEC-2026-4140` ignore from pip-audit. Any recurrence now fails the dependency audit.
 - **Reopening condition:** Reconsider only if JWKS client functionality is introduced or a new advisory affects the deployed PyJWT release.
+
+## Starlette 0.47.3 — 12 dependency advisories
+
+- **Status:** CLOSED on 2026-12-24 after dependency upgrade and clean audit.
+- **Affected dependency chain:** The device bridge's FastAPI 0.116.1 dependency resolved to Starlette 0.47.3, which triggered 12 pip-audit advisory findings.
+- **Remediation:** Upgraded the device bridge FastAPI requirement to 0.141.1, allowing the resolver to select a patched compatible Starlette release; no direct Starlette pin was added.
+- **Validation:** The device bridge dependency audit and `device_bridge/test_app.py` passed in GitHub Actions run `51611406417`.
+- **CI handling:** Device bridge dependency auditing is now part of the backend CI job. No Starlette advisory is ignored.
+- **Reopening condition:** Reopen if the dependency resolver selects an affected Starlette release or a future audit reports a new advisory.
+
+This closure is limited to the dependency set audited in the referenced CI run; it is not a blanket claim that all project dependencies are vulnerability-free.
