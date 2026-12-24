@@ -497,6 +497,15 @@ jobs:
           assert config["services"]["valkey"]["image"] == "valkey/valkey:9.2.2-alpine"
           assert backend["REDIS_URL"].startswith("redis://default:")
           assert "valkey" in config["services"]["backend"]["depends_on"]
+          assert backend["AV_SCAN_REQUIRED"] == "true"
+          assert backend["CLAMD_HOST"] == "clamav"
+          assert backend["CLAMD_PORT"] == "3310"
+          assert "clamav" in config["services"]["backend"]["depends_on"]
+          assert config["services"]["clamav"]["image"] == "clamav/clamav:1.5.5-debian-unprivileged"
+          assert set(config["services"]["clamav"]["networks"]) == {"av_net"}
+          assert "ports" not in config["services"]["clamav"]
+          assert "av_net" in config["services"]["backend"]["networks"]
+          assert "av_net" not in config["services"]["frontend"]["networks"]
           assert "VALKEY_PASSWORD" not in backend
           networks = config["networks"]
           assert networks["data_net"]["internal"] is True
