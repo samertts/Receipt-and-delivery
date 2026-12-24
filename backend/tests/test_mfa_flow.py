@@ -28,7 +28,7 @@ def _create_admin(db, username):
 
 
 def _enroll(client, username, token):
-    started = client.post("/api/v1/auth/mfa/enroll/start", headers=_bearer(token))
+    started = client.post("/api/v1/auth/mfa/enroll/start", json={"current_password": "Admin@123"}, headers=_bearer(token))
     assert started.status_code == 200, started.text
     assert started.headers["cache-control"] == "no-store"
     assert _data(started)["qr_data_url"].startswith("data:image/png;base64,")
@@ -160,7 +160,7 @@ def test_mfa_enrollment_verification_is_temporarily_locked_after_five_failures(c
         json={"username": "mfa-lockout", "password": "Admin@123"},
     )
     token = _data(login).get("access_token") or client.cookies.get("lab_access_token")
-    started = client.post("/api/v1/auth/mfa/enroll/start", headers=_bearer(token))
+    started = client.post("/api/v1/auth/mfa/enroll/start", json={"current_password": "Admin@123"}, headers=_bearer(token))
     assert started.status_code == 200
     for _ in range(5):
         failed = client.post(
