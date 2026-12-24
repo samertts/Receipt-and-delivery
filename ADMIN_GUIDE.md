@@ -1,5 +1,7 @@
 # Admin Guide - نظام إدارة الاستلام المختبري
 
+> **Production note:** This guide contains legacy desktop and administration steps. For production deployment, database roles, one-time administrator bootstrap and malware-scanner requirements, follow [DEPLOYMENT.md](DEPLOYMENT.md) and [ClamAV operations](docs/CLAMAV_OPERATIONS.md). Do not use shared/default credentials.
+
 ## Installation
 
 ### Desktop Application
@@ -36,8 +38,8 @@ uvicorn app.main:app --host 0.0.0.0 --port 8000
 # Development
 docker-compose up -d
 
-# Production
-docker-compose -f docker-compose.prod.yml up -d
+# Production: scanner profile is mandatory for administrative-order uploads
+docker compose --profile malware-scan -f docker-compose.prod.yml up -d
 ```
 
 ## Configuration

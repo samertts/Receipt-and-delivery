@@ -66,6 +66,12 @@ services:
       ENVIRONMENT: production
       SECRET_KEY: ${SECRET_KEY:?Must set a strong SECRET_KEY}
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:?Must set explicit HTTPS ALLOWED_ORIGINS}
+      CLAMAV_HOST: clamav
+      CLAMAV_PORT: "3310"
+      MALWARE_SCAN_REQUIRED: "true"
+      MALWARE_SCAN_TIMEOUT_SECONDS: "10"
+      MALWARE_SCAN_MAX_SIGNATURE_AGE_HOURS: "72"
+      REDIS_URL: "redis://default:${VALKEY_PASSWORD:?Must set VALKEY_PASSWORD}@valkey:6379/0"
       DATABASE_URL: "postgresql+psycopg://bls_migrator:${POSTGRES_MIGRATOR_PASSWORD:?Must set POSTGRES_MIGRATOR_PASSWORD}@db:5432/lab_txn"
     depends_on:
       db:
@@ -105,6 +111,11 @@ services:
       RATE_LIMIT_API_WINDOW: ${RATE_LIMIT_API_WINDOW:-60}
       PASSWORD_MIN_LENGTH: ${PASSWORD_MIN_LENGTH:-8}
       REDIS_URL: "redis://default:${VALKEY_PASSWORD:?Must set VALKEY_PASSWORD}@valkey:6379/0"
+      CLAMAV_HOST: clamav
+      CLAMAV_PORT: "3310"
+      MALWARE_SCAN_REQUIRED: "true"
+      MALWARE_SCAN_TIMEOUT_SECONDS: "10"
+      MALWARE_SCAN_MAX_SIGNATURE_AGE_HOURS: "72"
       GULA_BASE_URL: ${GULA_BASE_URL:-}
       GULA_ACCESS_TOKEN: ${GULA_ACCESS_TOKEN:-}
       GULA_TENANT_ID: ${GULA_TENANT_ID:-}
@@ -119,6 +130,26 @@ services:
         condition: service_healthy
     volumes:
       - lab_data:/app/storage
+    restart: unless-stopped
+    logging: *default-logging
+
+  clamav:
+    profiles: ["malware-scan"]
+    image: clamav/clamav:1.5
+    container_name: lab_clamav
+    networks:
+      - data_net
+      - scanner_egress
+    volumes:
+      - clamavdb:/var/lib/clamav
+    mem_limit: 3g
+    cpus: 2.0
+    healthcheck:
+      test: ["CMD-SHELL", "clamdscan --ping 3 >/dev/null 2>&1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 180s
     restart: unless-stopped
     logging: *default-logging
 
@@ -145,8 +176,13 @@ networks:
   # Nginx and API share this network; API egress is needed for approved integrations.
   app_net:
     driver: bridge
+  # Only ClamAV joins this egress-enabled network to refresh signatures.
+  # The scanner remains private to backend on data_net; no scanner port is published.
+  scanner_egress:
+    driver: bridge
 
 volumes:
   pgdata:
   valkeydata:
   lab_data:
+  clamavdb:

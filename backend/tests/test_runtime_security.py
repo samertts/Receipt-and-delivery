@@ -37,10 +37,39 @@ def test_production_accepts_explicit_https_origin_and_database():
         database_url="postgresql+psycopg://user:strong-pass@db:5432/lab_txn",
         allowed_origins="https://lab.example",
         redis_url="redis://default:strong-pass@valkey:6379/0",
+        clamav_host="clamav",
+        malware_scan_required=True,
     )
     settings.validate_runtime_security()
 
 
+
+
+def test_production_requires_malware_scanning():
+    settings = Settings(
+        environment="production",
+        secret_key=STRONG_SECRET,
+        database_url="postgresql+psycopg://user:strong-pass@db:5432/lab_txn",
+        allowed_origins="https://lab.example",
+        redis_url="redis://default:strong-pass@valkey:6379/0",
+        clamav_host="clamav",
+        malware_scan_required=False,
+    )
+    with pytest.raises(ValueError, match="MALWARE_SCAN_REQUIRED"):
+        settings.validate_runtime_security()
+
+
+def test_production_requires_clamav_host():
+    settings = Settings(
+        environment="production",
+        secret_key=STRONG_SECRET,
+        database_url="postgresql+psycopg://user:strong-pass@db:5432/lab_txn",
+        allowed_origins="https://lab.example",
+        redis_url="redis://default:strong-pass@valkey:6379/0",
+        malware_scan_required=True,
+    )
+    with pytest.raises(ValueError, match="CLAMAV_HOST"):
+        settings.validate_runtime_security()
 
 def test_production_rejects_short_jwt_secret():
     settings = Settings(

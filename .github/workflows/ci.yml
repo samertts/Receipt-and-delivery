@@ -478,7 +478,7 @@ jobs:
           sed -i 's/^SECRET_KEY=.*/SECRET_KEY=ci-test-secret-key-0123456789abcdef0123456789abcdef/' .env
           sed -i 's#^ALLOWED_ORIGINS=.*#ALLOWED_ORIGINS=https://bls.example.invalid#' .env
           docker compose -f docker-compose.prod.yml config --quiet
-          docker compose --profile migration -f docker-compose.prod.yml config --format json > compose-config.json
+          docker compose --profile migration --profile malware-scan -f docker-compose.prod.yml config --format json > compose-config.json
           python - <<'PY'
           import json
           config = json.load(open("compose-config.json", encoding="utf-8"))
@@ -498,7 +498,19 @@ jobs:
           assert backend["REDIS_URL"].startswith("redis://default:")
           assert "valkey" in config["services"]["backend"]["depends_on"]
           assert "VALKEY_PASSWORD" not in backend
+          assert backend["MALWARE_SCAN_REQUIRED"] == "true"
+          assert backend["CLAMAV_HOST"] == "clamav"
+          assert migrate["MALWARE_SCAN_REQUIRED"] == "true"
+          assert migrate["CLAMAV_HOST"] == "clamav"
+          assert migrate["REDIS_URL"].startswith("redis://default:")
+          clamav = config["services"]["clamav"]
+          assert clamav["image"] == "clamav/clamav:1.5"
+          assert "malware-scan" in clamav["profiles"]
+          assert set(clamav["networks"]) == {"data_net", "scanner_egress"}
+          assert not clamav.get("ports")
+          assert "clamavdb" in config["volumes"]
           networks = config["networks"]
+          assert networks["scanner_egress"].get("internal", False) is False
           assert networks["data_net"]["internal"] is True
           assert set(config["services"]["db"]["networks"]) == {"data_net"}
           assert set(config["services"]["valkey"]["networks"]) == {"data_net"}
