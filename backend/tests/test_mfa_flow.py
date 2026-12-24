@@ -159,7 +159,7 @@ def test_mfa_enrollment_verification_is_temporarily_locked_after_five_failures(c
     for _ in range(5):
         failed = client.post(
             "/api/v1/auth/mfa/enroll/verify",
-            json={"code": "000000"},
+            json={"code": "abcdef"},
             headers=_bearer(token),
         )
         assert failed.status_code == 401
