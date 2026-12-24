@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.api.container_deps import get_organization_service
 from app.api.deps import require_permission
+from app.core.audit import log_audit
 from app.core.config import settings
 from app.core.exceptions import NotFoundError, ValidationError
 from app.core.response_envelope import paginated_response
@@ -112,6 +113,15 @@ async def upload_organization_logo(
 ):
     service = get_organization_service(db)
     organization = service.get_organization(org_id, current_user=current_user)
+    locked_organization = (
+        db.query(Organization)
+        .filter(Organization.id == org_id)
+        .with_for_update()
+        .first()
+    )
+    if locked_organization is None:
+        raise NotFoundError("المؤسسة غير موجودة")
+    organization = locked_organization
     old_key = organization.logo_path or ""
     raw = await file.read(MAX_LOGO_BYTES + 1)
     normalized = _normalize_logo(raw)
@@ -166,6 +176,7 @@ async def upload_organization_logo(
 @router.get("/{org_id}/logo")
 def get_organization_logo(
     org_id: str,
+    request: Request,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_permission("view_organizations")),
 ):
@@ -175,9 +186,16 @@ def get_organization_logo(
     path = _safe_logo_path(organization.logo_path)
     if not path.is_file():
         raise NotFoundError("ملف شعار المؤسسة غير موجود على الخادم")
+    log_audit(
+        user_id=str(current_user.id),
+        action_type="organization_logo_downloaded",
+        request=request,
+        details=f"organization_id={org_id}",
+        db=db,
+    )
     return FileResponse(
         path, media_type="image/png", filename=f"organization-{org_id}-logo.png",
-        headers={"Cache-Control": "private, max-age=300", "X-Content-Type-Options": "nosniff"},
+        headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"},
     )
 
 
