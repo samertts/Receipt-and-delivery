@@ -32,7 +32,7 @@ function labeledValue(text, labels) {
     const normalizedLine = normalize(line);
     for (const label of wanted) {
       if (normalizedLine.startsWith(label + ' ')) {
-        const value = line.slice(line.toLowerCase().indexOf(label) + label.length).trim();
+        const value = line.slice(label.length).trim();
         if (value) return value;
       }
     }
@@ -63,10 +63,10 @@ function parseCollectionDate(value) {
 export function extractSpecimenSuggestions(text, { specimenTypes = [], organizations = [] } = {}) {
   const values = {};
   const suggestions = [];
-  const add = (key, label, value, confidence = 0.9) => {
+  const add = (key, label, value, confidence = 0.9, displayValue = value) => {
     if (!value) return;
     values[key] = value;
-    suggestions.push({ key, label, value, confidence });
+    suggestions.push({ key, label, value: displayValue, confidence });
   };
 
   const localRef = labeledValue(text, [
@@ -112,7 +112,7 @@ export function extractSpecimenSuggestions(text, { specimenTypes = [], organizat
     const match = specimenTypes.find((item) =>
       normalize(item.code) === normalize(typeRaw) || normalize(item.name) === normalize(typeRaw)
     );
-    if (match) add('specimen_type_id', 'نوع العينة', match.id, 0.95);
+    if (match) add('specimen_type_id', 'نوع العينة', match.id, 0.95, match.name || match.code);
   }
 
   const organizationRaw = labeledValue(text, [
@@ -120,7 +120,7 @@ export function extractSpecimenSuggestions(text, { specimenTypes = [], organizat
   ]);
   if (organizationRaw) {
     const match = organizations.find((item) => normalize(item.name) === normalize(organizationRaw));
-    if (match) add('origin_organization_id', 'المؤسسة الجامعة', match.id, 0.95);
+    if (match) add('origin_organization_id', 'المؤسسة الجامعة', match.id, 0.95, match.name);
   }
 
   return { values, suggestions };
