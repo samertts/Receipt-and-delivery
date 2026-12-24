@@ -248,8 +248,10 @@ class UserService:
         if formal_change_keys.intersection(changes):
             if not (
                 administrative_order_number
+                and administrative_order_number.strip()
                 and administrative_order_date
                 and administrative_issuing_authority
+                and administrative_issuing_authority.strip()
             ):
                 raise ValidationError("تغيير العنوان أو الدرجة أو المؤسسة أو الحالة الوظيفية يتطلب رقم الأمر الإداري وتاريخه والجهة المصدرة")
             changes["administrative_order"] = {
