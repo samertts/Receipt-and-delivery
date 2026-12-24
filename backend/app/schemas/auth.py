@@ -89,7 +89,7 @@ class MFAAdminRecoveryCreateRequest(BaseModel):
         max_length=500,
         description="سبب إداري إلزامي؛ يمنع إدخال بيانات المرضى أو تفاصيل سريرية",
     )
-    ticket_reference: str = Field(default="", max_length=120)
+    ticket_reference: str = Field(default="", max_length=120, description="Non-PHI incident/ticket reference only.")
 
 
 class MFAAdminRecoveryDecisionRequest(BaseModel):
@@ -104,4 +104,4 @@ class MFAAdminRecoveryNotificationOutcomeRequest(BaseModel):
     code: Optional[str] = Field(None, min_length=6, max_length=6, pattern="^[0-9]{6}$")
     recovery_code: Optional[str] = Field(None, min_length=32, max_length=39)
     outcome: str = Field(..., pattern="^(delivered|failed)$")
-    note: str = Field(..., min_length=10, max_length=500)
+    note: str = Field(..., min_length=10, max_length=500, description="Administrative delivery evidence only; do not include patient or clinical information.")
