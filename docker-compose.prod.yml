@@ -28,6 +28,25 @@ services:
     restart: unless-stopped
     logging: *default-logging
 
+  valkey:
+    image: valkey/valkey:9.2.2-alpine
+    container_name: lab_valkey
+    environment:
+      VALKEY_PASSWORD: ${VALKEY_PASSWORD:?Must set VALKEY_PASSWORD}
+    command:
+      - sh
+      - -c
+      - exec valkey-server --appendonly yes --appendfsync everysec --requirepass "$VALKEY_PASSWORD"
+    volumes:
+      - valkeydata:/data
+    healthcheck:
+      test: ["CMD-SHELL", "valkey-cli --no-auth-warning -a \"$VALKEY_PASSWORD\" ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    logging: *default-logging
+
   migrate:
     profiles: ["migration"]
     build:
@@ -72,7 +91,7 @@ services:
       RATE_LIMIT_API_MAX: ${RATE_LIMIT_API_MAX:-100}
       RATE_LIMIT_API_WINDOW: ${RATE_LIMIT_API_WINDOW:-60}
       PASSWORD_MIN_LENGTH: ${PASSWORD_MIN_LENGTH:-8}
-      REDIS_URL: ${REDIS_URL:-}
+      REDIS_URL: "redis://default:${VALKEY_PASSWORD:?Must set VALKEY_PASSWORD}@valkey:6379/0"
       GULA_BASE_URL: ${GULA_BASE_URL:-}
       GULA_ACCESS_TOKEN: ${GULA_ACCESS_TOKEN:-}
       GULA_TENANT_ID: ${GULA_TENANT_ID:-}
@@ -82,6 +101,8 @@ services:
       AUTO_BACKUP_ENABLED: "false"
     depends_on:
       db:
+        condition: service_healthy
+      valkey:
         condition: service_healthy
     volumes:
       - lab_data:/app/storage
@@ -104,4 +125,5 @@ services:
 
 volumes:
   pgdata:
+  valkeydata:
   lab_data:
