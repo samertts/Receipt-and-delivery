@@ -51,6 +51,7 @@
           </button>
         </form>
         <form v-if="mfaChallenge" @submit.prevent="handleMfaVerify" class="space-y-5">
+          <div v-if="error" role="alert" class="bg-red-50 border border-red-200 text-red-700 text-sm p-3 rounded-lg">{{ error }}</div>
           <div class="rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">
             {{ locale === 'ar' ? 'أدخل رمز المصادقة من تطبيقك لإكمال تسجيل الدخول.' : 'Enter the code from your authenticator app to complete sign-in.' }}
           </div>
