@@ -122,6 +122,7 @@ async def _archive_order(
     db: Session,
     request: Request,
 ) -> dict:
+    archive_service = AdministrativeOrderService(db)
     normalized_number = order_number.strip()
     normalized_authority = issuing_authority.strip()
     if not normalized_number or not normalized_authority:
@@ -169,7 +170,6 @@ async def _archive_order(
             path=storage_name,
             uploaded_by_user_id=str(current_user.id),
         )
-        archive_service = AdministrativeOrderService(db)
         archive_service.add(document)
         archive_service.flush()
         log_audit(
@@ -197,10 +197,7 @@ async def _archive_order(
         return _document_summary(document)
     except Exception:
         target.unlink(missing_ok=True)
-        if 'archive_service' in locals():
-            archive_service.rollback()
-        else:
-            db.rollback()
+        archive_service.rollback()
         raise
     finally:
         temporary.unlink(missing_ok=True)
