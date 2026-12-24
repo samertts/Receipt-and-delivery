@@ -10,6 +10,32 @@ function pngHeader(width, height) {
   return new Blob([bytes], { type: 'image/png' })
 }
 
+function jpegHeader(width, height) {
+  const bytes = new Uint8Array(21)
+  bytes.set([0xff, 0xd8, 0xff, 0xc0], 0)
+  const view = new DataView(bytes.buffer)
+  view.setUint16(4, 17)
+  bytes[6] = 8
+  view.setUint16(7, height)
+  view.setUint16(9, width)
+  return new Blob([bytes], { type: 'image/jpeg' })
+}
+
+function webpHeader(width, height) {
+  const bytes = new Uint8Array(30)
+  bytes.set([...('RIFF')].map((x) => x.charCodeAt(0)), 0)
+  bytes.set([...('WEBP')].map((x) => x.charCodeAt(0)), 8)
+  bytes.set([...('VP8X')].map((x) => x.charCodeAt(0)), 12)
+  const writeU24 = (offset, value) => {
+    bytes[offset] = value & 0xff
+    bytes[offset + 1] = (value >> 8) & 0xff
+    bytes[offset + 2] = (value >> 16) & 0xff
+  }
+  writeU24(24, width - 1)
+  writeU24(27, height - 1)
+  return new Blob([bytes], { type: 'image/webp' })
+}
+
 describe('device-local OCR input guards', () => {
   it('rejects non-image files before loading the OCR engine', async () => {
     const file = new Blob(['not an image'], { type: 'application/pdf' })
