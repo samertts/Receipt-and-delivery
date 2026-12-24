@@ -73,7 +73,7 @@ These are acceptance targets, not current service guarantees. The Directorate mu
 - Keep PostgreSQL on a private subnet; permit connections only from application and backup hosts.
 - Enforce role permissions and organization-subtree scope on every list, detail and mutation route.
 - Require MFA for privileged accounts and prohibit shared staff accounts.
-- **Implementation status:** MFA (TOTP/WebAuthn) is not implemented in this branch as of 2026-12-24. This is a production-blocking gap; do not activate privileged production accounts until the MFA implementation and recovery/lockout tests pass.
+- **Implementation status (development branch):** TOTP MFA is implemented for enrollment, login challenge, recovery codes and privileged-role enforcement, using encrypted secrets and token-version session revocation. It is not production-approved. Distributed MFA-specific throttling, administrative reset, bootstrap, key rotation/recovery procedures, multi-worker security testing and field acceptance remain open. WebAuthn/passkeys are not implemented.
 - Use managed secrets or protected environment injection; never commit production secrets.
 - Keep audit and custody events append-only. Corrections are new events with reason and actor.
 - QR contains only an opaque token; Code 128 contains the specimen reference. Neither contains patient name, national ID, phone number or diagnosis.
@@ -115,7 +115,7 @@ The current Vue PWA is the only client in this branch with the BLS individual-sp
 
 The secondary site, database replication, production backups, automated failover, sector-local servers and field-device acceptance tests are operational deployment work and are **not** claimed as completed by source-code changes alone.
 
-MFA is also absent from the current authentication implementation even though it is a mandatory production security requirement. Track and close this gap before approving privileged production accounts.
+The earlier statement that MFA is absent is superseded by the current development implementation. TOTP MFA exists on the feature branch, but must not be described as production-certified until the exact release head passes CI and the remaining security, operational and recovery gates are closed.
 
 
 ## 9. Container deployment safeguards
@@ -210,15 +210,21 @@ The Compose database port binds to loopback by default. If a separate standby si
 
 ## 18. Rate-limiting deployment gate
 
-Login attempts now use an atomic PostgreSQL-backed fixed-window counter shared by application workers and the replicated database. Client addresses are HMAC-hashed before storage; raw IP addresses are not persisted. If the shared counter store is unavailable, login requests fail closed with HTTP 503 rather than falling back to per-process memory.
+The current development branch implements two distinct shared controls:
 
-The general API limiter remains process-local unless Redis is explicitly configured and healthy; the current Redis adapter falls back to process-local memory if Redis is unavailable. It is a secondary per-process control, not a guaranteed distributed limit across workers or sites. Therefore:
-- Keep one Uvicorn worker per application container (`WEB_CONCURRENCY=1`) until gateway limits are verified.
-- Enforce shared API request limits at the approved central reverse proxy/API gateway, consistently across all backend replicas.
-- Do not treat the in-process API limiter as the sole defense against request floods.
-- Verify gateway limits, forwarded-client-IP trust, and failover behavior during security acceptance testing.
+- **Login attempts:** an atomic PostgreSQL-backed fixed-window counter shared by API workers. Client addresses are HMAC-hashed before storage; raw IP addresses are not persisted. If the database-backed counter cannot be checked, login fails closed with HTTP 503.
+- **General API requests (including MFA endpoints):** an atomic Redis-protocol sliding-window limiter backed by the private Valkey service in production Compose. A Lua script uses the Valkey server clock and an atomic sorted-set operation. Client keys are HMAC-SHA-256 pseudonymized using the shared application secret. Production requires an authenticated REDIS_URL, checks the shared store at startup, and returns HTTP 503 if the limiter becomes unavailable; it does not fall back to per-process memory.
 
-Login counters use fixed windows (default 5 attempts per 60 seconds) and stale hashed keys are periodically cleaned. The shared database is required for login rate-limit decisions; loss of that database already prevents normal authentication and is surfaced explicitly as a 503.
+The Valkey Compose service uses AOF persistence and is isolated on the internal data network. It is currently a single node, not a highly available multi-site service. The login limiter is database-backed and separate from the general API limiter.
+
+Remaining acceptance work:
+- Test Valkey persistence across restart and recovery from corrupted/unavailable state.
+- Provision and test redundant Valkey service for site failover before multi-site production.
+- Validate forwarded client IP handling at the real ingress. Do not trust client-supplied X-Forwarded-For or X-Real-IP headers; sanitize/overwrite them at the trusted proxy and narrow Uvicorn's forwarded-allowlist to the actual proxy identity.
+- Test limits across multiple API replicas and during a Valkey outage.
+- Retain one Uvicorn worker per container until ingress and distributed behavior are accepted.
+
+Login counters use fixed windows (default 5 attempts per 60 seconds) and stale hashed keys are periodically cleaned. A successful CI integration test is necessary but does not replace production network, persistence, failover or security acceptance.
 
 
 ## 19. Automated backup status
@@ -231,3 +237,19 @@ The current Compose stack does not install or schedule a PostgreSQL backup agent
 The legacy receipt/transaction tables and their records are retained. The BLS-Track specimen module does not automatically convert old aggregate `TransactionItem` quantities into individual `Specimen` records: aggregate counts do not prove the identity, collection time, custody chain, or handling history of each physical sample. Converting them into synthetic specimens would create false traceability.
 
 The pilot begins with individually registered specimens. Historical backfill is permitted only when source records provide a verifiable per-specimen identity and custody evidence, and after a reviewed, reversible import plan has been tested on a sanitized copy. Until then, legacy records remain historical records and are not mixed into live specimen counts or chain-of-custody metrics.
+
+
+## 21. MFA encryption-key rotation procedure
+
+The application supports a bounded temporary key ring: one active MFA_ENCRYPTION_KEY plus up to two comma-separated previous keys in MFA_ENCRYPTION_KEY_PREVIOUS. New enrollment always uses the active key. Previous keys are decryption-only.
+
+Use the exact staged procedure in BACKUP_AND_RECOVERY_GUIDE.md. The operator must:
+
+- Verify a restorable database backup and independent key escrow before rotation.
+- Upgrade all application instances to key-ring-capable code before changing active key material.
+- Configure the new active key and old previous key consistently on all nodes.
+- Run the read-only verification command for all stored TOTP secrets, including pending enrollments, before the explicit --apply operation.
+- Re-run read-only verification after re-encryption, remove the old key from runtime configuration, and verify TOTP login on controlled accounts.
+- Record the maintenance window, operator, approval, backup ID, before/after key fingerprints (never key values), number of re-encrypted credentials, and verification result in the controlled operations log.
+
+Do not run multiple rotation jobs concurrently. This procedure is implemented in the development branch but has not yet been rehearsed on a sanitized production-like PostgreSQL copy; production acceptance remains blocked.

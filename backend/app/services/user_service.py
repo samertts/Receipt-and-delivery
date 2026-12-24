@@ -85,6 +85,11 @@ class UserService:
             raise ValidationError(error)
         if role != "admin" and organization_id is None:
             raise ValidationError("يجب ربط حساب الموظف بمؤسسة قبل إنشاء الحساب")
+        if current_user is not None and current_user.role == "admin" and role != "admin":
+            raise ForbiddenError(
+                "لا يجوز لمسؤول النظام إنشاء حسابات تشغيلية أو اختيار كلمات مرورها؛ "
+                "يجب أن ينشئها مشرف المؤسسة ضمن نطاقه"
+            )
         if current_user is not None and current_user.role == "supervisor":
             if role not in {"user", "auditor"}:
                 raise ForbiddenError("يمكن للمشرف إنشاء حساب موظف أو مدقق ضمن نطاق مؤسسته فقط")

@@ -1,13 +1,17 @@
+import hashlib
 import io
+import json
 import zipfile
 from pathlib import PurePosixPath
 
 from fastapi import APIRouter, Depends, File, Query, Request, UploadFile
 from sqlalchemy.orm import Session
 from openpyxl.utils.exceptions import InvalidFileException
+from xml.etree.ElementTree import ParseError
 
 from app.api.container_deps import get_user_service
 from app.api.deps import require_permission
+from app.core.audit import log_audit
 from app.core.exceptions import ValidationError
 from app.core.response_envelope import paginated_response
 from app.db.session import get_db
@@ -65,7 +69,9 @@ def create_user(
 
 @router.post("/import/analysis")
 async def analyze_staff_import_file(
+    request: Request,
     file: UploadFile = File(...),
+    db: Session = Depends(get_db),
     current_user: User = Depends(require_permission("manage_users")),
 ):
     """Analyze XLSX structure in-process; never creates accounts or calls external AI."""
@@ -106,10 +112,26 @@ async def analyze_staff_import_file(
         analysis = analyze_staff_workbook(io.BytesIO(payload))
     except ValidationError:
         raise
-    except (zipfile.BadZipFile, InvalidFileException, KeyError, OSError, TypeError, ValueError) as exc:
+    except (zipfile.BadZipFile, InvalidFileException, ParseError, KeyError, OSError, TypeError, ValueError) as exc:
         raise ValidationError("تعذر قراءة ملف Excel؛ تحقق من سلامة المصنف والعناوين") from exc
     analysis["account_creation_performed"] = False
     analysis["approval_required"] = True
+    log_audit(
+        user_id=str(current_user.id),
+        action_type="staff_workbook_analysis",
+        request=request,
+        details=json.dumps(
+            {
+                "file_size_bytes": len(payload),
+                "sha256": hashlib.sha256(payload).hexdigest(),
+                "data_rows": int(analysis.get("data_rows", 0)),
+                "account_creation_performed": False,
+                "approval_required": True,
+            },
+            sort_keys=True,
+        ),
+        db=db,
+    )
     return analysis
 
 
