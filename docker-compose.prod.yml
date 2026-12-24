@@ -34,13 +34,17 @@ services:
     environment:
       VALKEY_PASSWORD: ${VALKEY_PASSWORD:?Must set VALKEY_PASSWORD}
     command:
-      - sh
-      - -c
-      - exec valkey-server --appendonly yes --appendfsync everysec --requirepass "$VALKEY_PASSWORD"
+      - valkey-server
+      - --appendonly
+      - "yes"
+      - --appendfsync
+      - everysec
+      - --requirepass
+      - "${VALKEY_PASSWORD:?Must set VALKEY_PASSWORD}"
     volumes:
       - valkeydata:/data
     healthcheck:
-      test: ["CMD-SHELL", "valkey-cli --no-auth-warning -a \"$VALKEY_PASSWORD\" ping | grep -q PONG"]
+      test: ["CMD", "valkey-cli", "--no-auth-warning", "-a", "${VALKEY_PASSWORD:?Must set VALKEY_PASSWORD}", "ping"]
       interval: 10s
       timeout: 5s
       retries: 5
