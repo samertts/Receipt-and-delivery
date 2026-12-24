@@ -251,7 +251,10 @@ class UserService:
             user_id=str(current_user.id) if current_user else "system",
             action_type="user_updated",
             request=request,
-            details=f"تحديث ملف موظف/حساب: {user.username}",
+            details=(
+                f"تحديث ملف موظف/حساب: {user.username}; "
+                f"changes={json.dumps(changes, ensure_ascii=False, sort_keys=True)}"
+            ),
             changes_json=json.dumps(changes, ensure_ascii=False, sort_keys=True),
             db=self.db,
         )
