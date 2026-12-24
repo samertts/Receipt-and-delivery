@@ -71,13 +71,13 @@ jobs:
             --junitxml=test-results.xml
 
       - name: Upload Test Results
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: test-results
           path: test-results.xml
 
       - name: Upload Coverage Report
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: coverage-report
           path: coverage.xml
@@ -171,7 +171,7 @@ jobs:
           python -m pip_audit -r backend/requirements.txt --desc --ignore-vuln CVE-2026-137940
       - name: Upload Backend Security Report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: backend-bandit-report
           path: backend-bandit-results.json
@@ -449,7 +449,7 @@ jobs:
             --cov=app --cov-config=/dev/null --cov-report=term --cov-report=xml:backend-coverage.xml \
             --cov-fail-under=40
       - name: Upload Backend Coverage
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: backend-coverage
           path: backend-coverage.xml
@@ -624,7 +624,7 @@ jobs:
 
       - name: Upload Desktop Bandit Report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: desktop-bandit-report
           path: bandit.json
