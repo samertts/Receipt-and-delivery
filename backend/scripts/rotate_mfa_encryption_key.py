@@ -26,7 +26,7 @@ def rotate_mfa_encryption_key(*, apply: bool = False) -> int:
 
     db = SessionLocal()
     try:
-        credentials = db.execute(
+        statement = (
             select(UserMFA)
             .where(UserMFA.secret_encrypted.is_not(None))
             .order_by(UserMFA.user_id)
