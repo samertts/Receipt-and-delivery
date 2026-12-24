@@ -320,7 +320,15 @@ class MFAAdminRecoveryService:
         )
         self._require_pending(row, request)
         requester, target = self._require_distinct_people(requester, target, approver)
-        requester_credential = (\n            self.db.query(UserMFA)\n            .filter(UserMFA.user_id == str(requester.id), UserMFA.enabled.is_(True))\n            .first()\n        )\n        if requester_credential is None or not requester_credential.secret_encrypted:\n            raise ConflictError("لم تعد مصادقة مقدم الطلب مفعلة؛ يجب إنشاء طلب جديد من مدير مفعل")\n        self._reauthenticate_admin(
+        requester_credential = (
+            self.db.query(UserMFA)
+            .filter(
+                UserMFA.user_id == str(requester.id),
+                UserMFA.enabled.is_(True),
+            )
+            .first()
+        )
+        if requester_credential is None or not requester_credential.secret_encrypted:\n            raise ConflictError("لم تعد مصادقة مقدم الطلب مفعلة؛ يجب إنشاء طلب جديد من مدير مفعل")\n        self._reauthenticate_admin(
             approver,
             current_password=current_password,
             code=code,
