@@ -97,6 +97,27 @@ class SpecimenService:
         self.specimens = SpecimenRepository(db)
         self.events = CustodyEventRepository(db)
 
+    def list_specimens(
+        self, *, scope: set[str], status: str, search: str, page: int, limit: int
+    ) -> tuple[list[Specimen], int]:
+        return self.specimens.list_visible(
+            scope=scope, status=status, search=search, page=page, limit=limit
+        )
+
+    def get_specimen_by_barcode(self, barcode_value: str, scope: set[str]) -> Specimen:
+        specimen = self.specimens.get_visible_by_barcode(barcode_value, scope)
+        if not specimen:
+            raise NotFoundError("رمز العينة غير موجود")
+        return specimen
+
+    def get_specimen_detail(
+        self, specimen_id: str, scope: set[str]
+    ) -> tuple[Specimen, list[Any]]:
+        specimen = self.specimens.get_visible(specimen_id, scope)
+        if not specimen:
+            raise NotFoundError("العينة غير موجودة")
+        return specimen, self.events.list_for_specimen(str(specimen.id))
+
     def register(
         self,
         *,
