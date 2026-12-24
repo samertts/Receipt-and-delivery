@@ -36,6 +36,7 @@ class TransactionRepository(BaseRepository[Transaction]):
         status: str = "",
         search: str = "",
         institution_id: str = "",
+        institution_ids: set[str] | None = None,
     ) -> tuple[list[Transaction], int]:
         query = self.db.query(Transaction)
         if status:
@@ -45,8 +46,15 @@ class TransactionRepository(BaseRepository[Transaction]):
             query = query.filter(
                 Transaction.transaction_no.ilike(search_term, escape="\\")
             )
-        if institution_id:
-            # Filter by institution through organization relationships
+        if institution_ids is not None:
+            if not institution_ids:
+                query = query.filter(False)
+            else:
+                query = query.filter(
+                    (Transaction.sender_organization_id.in_(institution_ids))
+                    | (Transaction.receiver_organization_id.in_(institution_ids))
+                )
+        elif institution_id:
             query = query.filter(
                 (Transaction.sender_organization_id == institution_id)
                 | (Transaction.receiver_organization_id == institution_id)
