@@ -229,7 +229,7 @@ def test_target_cannot_approve_and_requester_cannot_target_self(client, db):
     )
     assert self_target.status_code == 422
 
-    target, _, target_token, _ = _enroll_admin(client, db, "recovery-target-approval")
+    target, target_secret, target_token, target_step = _enroll_admin(client, db, "recovery-target-approval")
     requested = client.post(
         "/api/v1/auth/mfa/admin-recovery/requests",
         json=_request_payload(target, requester_secret, requester_step + 1),
@@ -240,7 +240,7 @@ def test_target_cannot_approve_and_requester_cannot_target_self(client, db):
 
     denied = client.post(
         f"/api/v1/auth/mfa/admin-recovery/requests/{request_id}/approve",
-        json=_decision_payload("invalid-secret", 0),
+        json=_decision_payload(target_secret, target_step),
         headers=_bearer(target_token),
     )
     assert denied.status_code == 403
