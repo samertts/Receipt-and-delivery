@@ -454,7 +454,7 @@ def download_administrative_order(
             encrypted_payload,
             document_id=str(document.id),
             target_type=document.target_type,
-            target_id=document.employee_id or document.organization_id or "",
+            target_id=str(document.employee_id or document.organization_id or ""),
             serialized_keys=settings.admin_order_encryption_keys,
             active_key_id=settings.admin_order_encryption_active_key_id,
         )
