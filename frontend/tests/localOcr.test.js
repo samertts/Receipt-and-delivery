@@ -28,6 +28,20 @@ describe('device-local OCR input guards', () => {
     })
   })
 
+  it('reads JPEG dimensions before pixel decode', async () => {
+    await expect(readImageDimensions(jpegHeader(1920, 1080))).resolves.toEqual({
+      width: 1920,
+      height: 1080,
+    })
+  })
+
+  it('reads WebP extended dimensions before pixel decode', async () => {
+    await expect(readImageDimensions(webpHeader(1280, 720))).resolves.toEqual({
+      width: 1280,
+      height: 720,
+    })
+  })
+
   it('rejects malformed image headers', async () => {
     const file = new Blob([new Uint8Array(32)], { type: 'image/webp' })
     await expect(readImageDimensions(file)).rejects.toThrow('تعذر قراءة أبعاد الصورة')
