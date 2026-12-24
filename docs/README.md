@@ -69,3 +69,4 @@ See [Historical report policy](archive/README.md).
 4. Do not claim certification, production readiness or completion without reproducible evidence and an identified approver.
 5. Keep Arabic operational guidance where it benefits Iraqi public-sector users; retain precise technical identifiers and commands.
 6. Update this index whenever a maintained document is added, renamed or retired.
+7. Run `python scripts/check_docs_links.py` and `python -m pytest tests/test_docs_links.py -q` before submitting documentation changes.
