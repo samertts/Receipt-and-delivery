@@ -60,6 +60,8 @@ def get_current_user(
         raise UnauthorizedError("المستخدم غير موجود")
     if user.status != "active":
         raise ForbiddenError("الحساب غير نشط")
+    if payload.get("tv", 0) != user.token_version:
+        raise UnauthorizedError("تم إبطال جلسة الدخول")
     return user
 
 
