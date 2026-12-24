@@ -67,7 +67,7 @@ def test_archive_employee_order_upload_list_download_and_hash(
     document = db.query(AdministrativeOrderDocument).filter(
         AdministrativeOrderDocument.id == record["id"]
     ).one()
-    Path(document.path).write_bytes(b"tampered")
+    (tmp_path / "administrative-orders" / document.path).write_bytes(b"tampered")
     tampered = client.get(
         f"/api/v1/administrative-orders/documents/{record['id']}/download",
         headers={"Authorization": f"Bearer {admin_token}"},
