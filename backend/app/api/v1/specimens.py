@@ -50,6 +50,7 @@ from app.services.organization_access import (
     organization_ancestors,
     organization_descendants,
     organization_scope as _organization_scope,
+    data_access_scope as _data_access_scope,
     require_organization_access as _require_org_access,
 )
 from app.core.rbac import has_permission
@@ -322,7 +323,7 @@ def _shipment_dict(db: Session, shipment: SpecimenShipment) -> dict[str, Any]:
 @router.get("/specimen-types")
 def list_specimen_types(
     db: Session = Depends(get_db),
-    _: User = Depends(require_permission("view_specimens")),
+    _: User = Depends(require_permission("view_specimen_catalog")),
 ):
     rows = db.query(SpecimenType).order_by(
         SpecimenType.category, SpecimenType.name
@@ -513,7 +514,7 @@ def list_specimens(
     current_user: User = Depends(require_permission("view_specimens")),
 ):
     query = db.query(Specimen)
-    scope = _organization_scope(db, current_user)
+    scope = _data_access_scope(db, current_user)
     if scope is not None:
         query = query.filter(_specimen_scope_clause(db, scope))
     if status:
@@ -542,7 +543,7 @@ def get_specimen_by_barcode(
     ).first()
     if not specimen:
         raise NotFoundError("رمز العينة غير موجود")
-    scope = _organization_scope(db, current_user)
+    scope = _data_access_scope(db, current_user)
     if scope is not None and not db.query(Specimen.id).filter(
         Specimen.id == str(specimen.id), _specimen_scope_clause(db, scope)
     ).first():
@@ -559,7 +560,7 @@ def specimen_label_pdf(
     specimen = db.query(Specimen).filter(Specimen.id == specimen_id).first()
     if not specimen:
         raise NotFoundError("العينة غير موجودة")
-    scope = _organization_scope(db, current_user)
+    scope = _data_access_scope(db, current_user)
     if scope is not None and specimen.origin_organization_id not in scope and specimen.current_organization_id not in scope:
         raise ForbiddenError("لا تملك صلاحية طباعة ملصق هذه العينة")
     specimen_type = db.query(SpecimenType).filter(SpecimenType.id == specimen.specimen_type_id).first()
@@ -604,7 +605,7 @@ def get_specimen(
     specimen = db.query(Specimen).filter(Specimen.id == specimen_id).first()
     if not specimen:
         raise NotFoundError("العينة غير موجودة")
-    scope = _organization_scope(db, current_user)
+    scope = _data_access_scope(db, current_user)
     if scope is not None and not db.query(Specimen.id).filter(
         Specimen.id == str(specimen.id), _specimen_scope_clause(db, scope)
     ).first():
@@ -636,7 +637,7 @@ def get_specimen(
 @router.get("/routes")
 def list_specimen_routes(
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_permission("view_specimens")),
+    current_user: User = Depends(require_permission("view_specimen_routes")),
 ):
     scope = _organization_scope(db, current_user)
     query = db.query(SpecimenRoute).filter(SpecimenRoute.is_active.is_(True))
@@ -858,7 +859,7 @@ def list_shipments(
     current_user: User = Depends(require_permission("view_specimens")),
 ):
     query = db.query(SpecimenShipment)
-    scope = _organization_scope(db, current_user)
+    scope = _data_access_scope(db, current_user)
     if scope is not None:
         query = query.filter(
             or_(
@@ -888,7 +889,7 @@ def shipment_receipt_pdf(
     if not shipment:
         raise NotFoundError("الشحنة غير موجودة")
 
-    scope = _organization_scope(db, current_user)
+    scope = _data_access_scope(db, current_user)
     if scope is not None and (
         shipment.sender_organization_id not in scope
         and shipment.receiver_organization_id not in scope
@@ -1309,7 +1310,7 @@ def specimen_report_summary(
         specimen_query = specimen_query.filter(Specimen.collected_at < upper)
         shipment_query = shipment_query.filter(SpecimenShipment.dispatched_at < upper)
 
-    allowed = _organization_scope(db, current_user)
+    allowed = _data_access_scope(db, current_user)
     if allowed is not None:
         specimen_query = specimen_query.filter(_specimen_scope_clause(db, allowed))
         shipment_query = shipment_query.filter(
@@ -1402,7 +1403,7 @@ def specimen_report_summary(
 def list_form_templates(
     status: str = Query("published", pattern=r"^(draft|published|retired)?$"),
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_permission("view_specimens")),
+    current_user: User = Depends(require_permission("view_form_templates")),
 ):
     if status in {"draft", "retired"} and not has_permission(current_user.role, "manage_form_templates"):
         raise ForbiddenError("عرض المسودات والنماذج المؤرشفة يتطلب صلاحية إدارة النماذج")
@@ -1541,7 +1542,7 @@ def list_form_submissions(
     query = db.query(FormSubmission, FormTemplate).join(
         FormTemplate, FormSubmission.template_id == FormTemplate.id
     )
-    allowed = _organization_scope(db, current_user)
+    allowed = _data_access_scope(db, current_user)
     if allowed is not None:
         query = query.filter(FormSubmission.organization_id.in_(allowed))
     if organization_id:
