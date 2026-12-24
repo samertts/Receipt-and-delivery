@@ -48,7 +48,6 @@ def seed_default_users():
         log_action(
             None, "admin_seeded", "Default admin account created on first startup"
         )
-        logger.debug(f"Admin password generated: {admin_password}")
     return created
 
 
