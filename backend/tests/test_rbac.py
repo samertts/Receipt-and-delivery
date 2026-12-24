@@ -67,8 +67,11 @@ class TestRBAC:
         db.refresh(target)
         assert target.status == "active"
 
+        profile_after_denial = client.get("/api/v1/auth/me", headers=headers)
+        assert profile_after_denial.status_code == 200, profile_after_denial.text
+
         filtered = client.get("/api/users?status=inactive", headers=headers)
-        assert filtered.status_code == 200
+        assert filtered.status_code == 200, filtered.text
         assert all(item["username"] != "inactive-target" for item in filtered.json()["data"])
 
     def test_admin_cannot_deactivate_themselves(self, client, admin_token, db):
