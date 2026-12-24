@@ -125,3 +125,34 @@ A future optional online helper may be enabled only by an administrator and only
 6. Keep every stage reversible and preserve existing user accounts, shipment data, custody events and the stable branch.
 
 Do not merge this branch into the stable branch or deploy it to production until CI, security tests, RTL print checks and operational sign-off pass.
+
+
+## 4. Staff lifecycle and organization responsibility
+
+The isolated follow-up branch `feature/bls-staff-lifecycle-2026` adds the first implementation slice for continuous staff movement and management turnover.
+
+### Employee profile fields
+
+The user record now includes:
+- `employee_code`: employee/service number; non-empty values are protected by a partial unique database index, while legacy empty values remain valid.
+- `job_title`: administrative/professional job title. This is not an application permission.
+- `grade`: civil-service grade/step text. The field is intentionally text because Iraqi institutions may provide different grade/step notations and the system must not invent a universal numeric mapping.
+- `employment_status`: `active`, `transferred`, `seconded`, `leave`, `retired` or `terminated`.
+
+The account's login `status` and application `role` remain separate. Retirement or termination automatically disables login unless an explicit status is already supplied in the same update. A job title such as “مسؤول مختبر” does not grant supervisor or administrator permissions.
+
+### Transfers and responsibility handover
+
+- User records can be moved to another organization through the existing user update API and Users screen.
+- Each profile change records old/new values in the existing hash-chained audit log, including organization names for transfers.
+- Each organization has an optional `responsible_user_id`. The Organizations screen can assign, replace or clear the responsible person.
+- Only active staff whose employment status is active and whose current organization matches the institution can be selected as its responsible person.
+- The API provides a scoped staff-options endpoint; it returns only eligible staff from the requested organization, with a bounded result size.
+- A current responsible person cannot be transferred, deactivated or marked as non-active employment until a replacement is assigned. This prevents an organization from silently losing its recorded responsible person.
+- Replacing a responsible person records old/new IDs and names in the audit chain. The previous employee account and historical custody records are retained.
+
+### Migration and rollout
+
+Migration `a9b8c7d6e5f4` adds employee profile columns and the nullable organization-to-responsible-user reference. Existing staff are backfilled with safe defaults (blank employee code/title/grade and active employment status); no existing login roles or custody records are rewritten.
+
+This implementation slice does not yet provide a full dated appointment/transfer document workflow, bulk roster activation, employee self-service, or supervisor approval. Those remain separate features. The audit log provides traceability of edits, but HR should still retain the signed administrative order/document reference when recording a formal transfer or grade/title change.
