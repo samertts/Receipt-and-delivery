@@ -1,5 +1,6 @@
 """User service tests."""
 
+import logging
 import os
 import sys
 
@@ -9,6 +10,21 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 
 ADMIN_USER = {"id": 1, "username": "admin", "role": "Admin", "status": "Active"}
+
+
+class TestDefaultAdminSeeding:
+    def test_generated_admin_password_is_never_logged(
+        self, fresh_db, monkeypatch, caplog
+    ):
+        from lab_system.app.services.user_service import seed_default_users
+
+        secret = "OnlyForThisTest!9"
+        monkeypatch.setenv("LAB_ADMIN_PASSWORD", secret)
+        caplog.set_level(logging.DEBUG, logger="lab_system.app.services.user_service")
+
+        assert seed_default_users() is True
+        assert secret not in caplog.text
+        assert "Admin password generated" not in caplog.text
 
 
 class TestAuthenticate:
