@@ -78,6 +78,7 @@ class MFAAdminRecoveryService:
         code: str | None,
         recovery_code: str | None,
         request: Any = None,
+        context_details: str = "",
     ) -> None:
         if bool(code) == bool(recovery_code):
             raise ValidationError("أدخل رمز المصادقة أو رمز استرداد واحداً فقط")
@@ -143,7 +144,10 @@ class MFAAdminRecoveryService:
                 user_id=str(user.id),
                 action_type="mfa_admin_recovery_reauthentication_failed",
                 request=request,
-                details="فشل إعادة التحقق قبل إجراء استرداد MFA الإداري؛ لم يتم تنفيذ أي تغيير.",
+                details=(
+                    "فشل إعادة التحقق قبل إجراء استرداد MFA الإداري؛ لم يتم تنفيذ أي تغيير. "
+                    + context_details
+                ),
                 db=self.db,
             )
             raise UnauthorizedError("تعذر إعادة التحقق من هوية مدير النظام")
@@ -234,6 +238,10 @@ class MFAAdminRecoveryService:
             code=code,
             recovery_code=recovery_code,
             request=request,
+            context_details=(
+                "expired_pending_request_ids="
+                + ",".join(expired_request_ids)
+            ),
         )
         row = MFAAdminRecoveryRequest(
             requester_user_id=requester_id,
@@ -246,21 +254,14 @@ class MFAAdminRecoveryService:
         )
         self.db.add(row)
         self.db.flush()
-        for expired_request_id in expired_request_ids:
-            log_audit(
-                user_id="system",
-                action_type="mfa_admin_recovery_expired",
-                request=request,
-                details=f"انتهت صلاحية طلب استرداد MFA الإداري؛ request_id={expired_request_id}",
-                db=self.db,
-            )
         log_audit(
             user_id=requester_id,
             action_type="mfa_admin_recovery_requested",
             request=request,
             details=(
                 f"طلب استرداد MFA؛ request_id={row.id}; target_user_id={target_user_id}; "
-                "التفاصيل المبررة محفوظة في سجل الطلب المرتبط بالمعرف."
+                "التفاصيل المبررة محفوظة في سجل الطلب المرتبط بالمعرف؛ "
+                f"expired_pending_request_ids={','.join(expired_request_ids)}"
             ),
             db=self.db,
         )
