@@ -130,3 +130,9 @@ class TestRBAC:
             headers={"Authorization": f"Bearer {admin_token}"},
         )
         assert response.status_code == 422
+    def test_system_admin_has_no_operational_patient_data_scope(self, admin_token, db):
+        from app.services.organization_access import data_access_scope
+
+        admin = db.query(User).filter(User.username == "admin").one()
+        assert data_access_scope(db, admin) == set()
+
