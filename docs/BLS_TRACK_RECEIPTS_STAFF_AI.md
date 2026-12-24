@@ -1,6 +1,7 @@
 # BLS-Track — Official Receipts, Staff Import and Lightweight Data Assistant
 
 Status: implementation in progress on `feature/bls-receipts-staff-ai-2026`.
+Arabic companion: [BLS_TRACK_RECEIPTS_STAFF_AI.ar.md](BLS_TRACK_RECEIPTS_STAFF_AI.ar.md). Keep both versions synchronized.
 This document separates shipped code in this branch from the staff onboarding design that still requires a database migration and explicit verification rules.
 
 ## 1. Institutional branding
@@ -49,15 +50,15 @@ The web client provides explicit **Download PDF** and **Open for printing** cont
 
 ### Current implementation in this branch
 
-`backend/app/services/staff_excel_assistant.py` is an offline, deterministic spreadsheet assistant, exposed to authorized administrators/supervisors through `POST /api/users/import/analysis` and the Users page preview panel. It:
+`backend/app/services/staff_excel_assistant.py` is a deterministic, CPU-only spreadsheet assistant executed inside the BLS application server. The XLSX file is uploaded to the authorized BLS API over the institution's protected connection for in-memory analysis; it is not processed solely in the browser. The service is exposed through `POST /api/users/import/analysis` and the Users page preview panel. It:
 - Normalizes common Arabic and English column headings.
 - Suggests mappings for full name, employee code, job designation, laboratory specialty, organization code and username.
 - Uses exact synonym matching and fuzzy string similarity with conservative confidence thresholds.
 - Flags ambiguous duplicate columns and sensitive headers such as national ID, personal phone and date of birth.
-- Reads workbooks in read-only/data-only mode, detects a likely header row and enforces a row cap.
+- Reads workbooks in read-only/data-only mode, detects a likely header row and enforces file, ZIP-entry, compression-ratio, worksheet, column, cell and row limits. It rejects hidden/unknown selected sheets, malformed packages, duplicate ZIP paths, external links, embedded/active content and encrypted ZIP entries.
 - Returns workbook structure and mapping suggestions only. It does not return staff rows, create accounts or grant permissions.
 
-There is no large language model, GPU requirement, paid API, network call or remote transmission of workbook content. Processing is CPU-only and uses the existing `openpyxl` dependency plus Python's standard library. Human confirmation remains mandatory.
+There is no large language model, GPU requirement, paid API or third-party AI call. The file is transmitted only to the BLS application server for this authorized request; no external AI provider receives workbook bytes. Processing is CPU-only and uses the existing `openpyxl` dependency plus Python's standard library. The analysis response omits staff rows and the original filename; the application does not persist the uploaded workbook. Human confirmation remains mandatory.
 
 ### Recommended account lifecycle
 
@@ -82,6 +83,10 @@ The current `User` entity has no employee code, activation request state, one-ti
 - An explicit link from an approved roster entry to its user account.
 
 The import endpoint must be idempotent by batch/file hash and employee key; duplicates must be surfaced, not silently overwritten. The database must enforce uniqueness, token single-use, scoped supervisor approval and inactive-by-default accounts. This migration and lifecycle are not enabled in this branch yet; only the safe offline mapping/analysis component is implemented.
+
+Decision record: [ADR-005 — Local deterministic staff spreadsheet analysis](ADR-005-STAFF-SPREADSHEET-ANALYSIS.md).
+
+Decision record: [ADR-005 — Local deterministic staff spreadsheet analysis](ADR-005-STAFF-SPREADSHEET-ANALYSIS.md).
 
 ## 4. Lightweight intelligence inside BLS-Track
 
@@ -108,7 +113,7 @@ A future optional online helper may be enabled only by an administrator and only
 - The shipment receipt endpoint does not mutate custody state or shipment status.
 
 ### Staff import
-- XLSX analysis rejects unsupported/oversized workbooks, detects ambiguous mappings and reports invalid rows.
+- XLSX analysis rejects unsupported, malformed, externally linked, active-content and oversized workbooks; it enforces row/column/cell/sheet limits and detects ambiguous mappings.
 - A spreadsheet cannot set passwords, roles, active status or supervisor approval.
 - No imported account can log in before one-time employee activation and supervisor approval.
 - Activation tokens are random, hashed at rest, expiring, single-use and never logged.
@@ -125,7 +130,6 @@ A future optional online helper may be enabled only by an administrator and only
 6. Keep every stage reversible and preserve existing user accounts, shipment data, custody events and the stable branch.
 
 Do not merge this branch into the stable branch or deploy it to production until CI, security tests, RTL print checks and operational sign-off pass.
-
 
 ## 4. Staff lifecycle and organization responsibility
 
