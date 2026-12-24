@@ -123,14 +123,12 @@ def admin_token(client, db: Session) -> str:
 
 @pytest.fixture
 def transaction_supervisor_token(client, db: Session) -> str:
-    from uuid import UUID
-
     from app.models.organization import Organization
     from app.models.user import User
     from app.services.security import hash_password
 
     organization = Organization(
-        id=UUID("00000000-0000-0000-0000-000000000001"),
+        id="00000000-0000-0000-0000-000000000001",
         name="Transaction Test Facility",
         code="TRANSACTION-TEST-001",
         org_type="health_center",
