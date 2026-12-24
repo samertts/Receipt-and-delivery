@@ -23,7 +23,8 @@
     <section v-if="canManage" class="rounded-xl border border-slate-200 bg-white p-4">
       <details>
         <summary class="cursor-pointer font-semibold text-slate-800">مساعد تحليل ملف ملاكات المختبرات | Staff Roster Spreadsheet Assistant</summary>
-        <p class="mt-2 text-sm text-slate-600">يعالج الملف داخل خادم BLS-Track ويحلل عناوين الأعمدة فقط؛ لا تُرسل البيانات إلى خدمات ذكاء اصطناعي خارجية ولا تُحفظ صفوف الموظفين. لا ينشئ حسابات ولا يفعّل أي موظف. الحد الحالي 5 ميغابايت و20 ألف سجل و200 عمود.\n        The file is analyzed inside the BLS-Track server. Only column headings are mapped; no third-party AI service receives the workbook and staff rows are not stored or returned. No accounts are created or activated. Current limits: 5 MB, 20,000 rows and 200 columns.</p>
+        <p class="mt-2 text-sm text-slate-600">يعالج الملف داخل خادم BLS-Track ويحلل عناوين الأعمدة فقط؛ لا تُرسل البيانات إلى خدمات ذكاء اصطناعي خارجية ولا تُحفظ صفوف الموظفين. لا ينشئ حسابات ولا يفعّل أي موظف. الحد الحالي 5 ميغابايت و20 ألف سجل و200 عمود.
+        The file is analyzed inside the BLS-Track server. Only column headings are mapped; no third-party AI service receives the workbook and staff rows are not stored or returned. No accounts are created or activated. Current limits: 5 MB, 20,000 rows and 200 columns.</p>
         <form class="mt-3 flex flex-wrap items-center gap-2" @submit.prevent="analyzeStaffFile">
           <input type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" @change="selectStaffFile" class="min-w-0 flex-1 text-sm"/>
           <button type="submit" :disabled="!staffFile || analyzingImport" class="rounded-lg bg-slate-800 px-4 py-2 text-sm text-white disabled:opacity-50">{{analyzingImport?'جارٍ التحليل...':'تحليل الملف | Analyze workbook'}}</button>
@@ -38,7 +39,8 @@
           </div>
           <p v-if="importAnalysis.mapping.missing_required_fields.length" class="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">حقول أساسية تحتاج إلى مطابقة يدوية: {{importAnalysis.mapping.missing_required_fields.map(staffFieldLabel).join('، ')}}</p>
           <p v-else class="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">تم التعرف على الحقول الأساسية مبدئياً؛ يجب مراجعة المطابقة قبل أي استيراد.</p>
-          <p class="text-xs text-slate-500">لم تُعرض بيانات الموظفين في نتيجة التحليل ولم تُنشأ حسابات. الاستيراد والتفعيل والموافقة الإدارية مراحل منفصلة تتطلب اعتماداً وتحققاً مستقلاً.\n        Staff row values are not returned and no accounts are created. Import, activation and supervisor approval are separate workflows requiring independent authorization and verification.</p>
+          <p class="text-xs text-slate-500">لم تُعرض بيانات الموظفين في نتيجة التحليل ولم تُنشأ حسابات. الاستيراد والتفعيل والموافقة الإدارية مراحل منفصلة تتطلب اعتماداً وتحققاً مستقلاً.
+        Staff row values are not returned and no accounts are created. Import, activation and supervisor approval are separate workflows requiring independent authorization and verification.</p>
         </div>
       </details>
     </section>
