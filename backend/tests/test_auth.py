@@ -216,6 +216,7 @@ class TestChangePassword:
             headers=headers,
         )
         assert changed.status_code == 200
+        db.refresh(user)
         assert user.must_change_password is False
 
         relogin = client.post(
