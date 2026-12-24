@@ -2,6 +2,13 @@ import client from './client'
 export const authApi={login:d=>client.post('/auth/login',d),me:()=>client.get('/auth/me'),refresh:d=>client.post('/auth/refresh',d),logout:()=>client.post('/auth/logout'),changePassword:d=>client.post('/auth/change-password',d)}
 export const transactionsApi={list:p=>client.get('/transactions',{params:p}),get:id=>client.get(`/transactions/${id}`),create:d=>client.post('/transactions',d),update:(id,d)=>client.put(`/transactions/${id}`,d),delete:id=>client.delete(`/transactions/${id}`)}
 export const usersApi={list:p=>client.get('/users',{params:p}),get:id=>client.get(`/users/${id}`),create:d=>client.post('/users',d),update:(id,d)=>client.put(`/users/${id}`,d),analyzeImport:file=>{const form=new FormData();form.append('file',file);return client.post('/users/import/analysis',form)},delete:id=>client.delete(`/users/${id}`)}
+export const administrativeOrdersApi={
+ listEmployee:id=>client.get(`/administrative-orders/employees/${id}`),
+ listOrganization:id=>client.get(`/administrative-orders/organizations/${id}`),
+ uploadEmployee:(id,data,file)=>{const form=new FormData();Object.entries(data).forEach(([key,value])=>{if(value!==''&&value!==null&&value!==undefined)form.append(key,value)});form.append('file',file);return client.post(`/administrative-orders/employees/${id}`,form)},
+ uploadOrganization:(id,data,file)=>{const form=new FormData();Object.entries(data).forEach(([key,value])=>{if(value!==''&&value!==null&&value!==undefined)form.append(key,value)});form.append('file',file);return client.post(`/administrative-orders/organizations/${id}`,form)},
+ download:id=>client.get(`/administrative-orders/documents/${id}/download`,{responseType:'blob'})
+}
 export const organizationsApi={list:p=>client.get('/organizations',{params:p}),get:id=>client.get(`/organizations/${id}`),create:d=>client.post('/organizations',d),update:(id,d)=>client.put(`/organizations/${id}`,d),uploadLogo:(id,file)=>{const form=new FormData();form.append('file',file);return client.post(`/organizations/${id}/logo`,form)},logo:id=>client.get(`/organizations/${id}/logo`,{responseType:'blob'}),staffOptions:id=>client.get(`/organizations/${id}/staff-options`),delete:id=>client.delete(`/organizations/${id}`)}
 export const blsApi={
  specimenTypes:()=>client.get('/bls/specimen-types'),
