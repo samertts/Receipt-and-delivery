@@ -64,3 +64,79 @@ def test_pdf_export_returns_a_readable_pdf(client, admin_token):
     assert response.headers['content-type'] == 'application/pdf'
     reader = PdfReader(BytesIO(response.content))
     assert len(reader.pages) == 1
+
+
+def test_reports_are_scoped_to_supervisor_organization(client, db):
+    from app.models.organization import Organization
+    from app.models.transaction import Transaction
+    from app.models.user import User
+    from app.services.security import hash_password
+
+    permitted = Organization(
+        name="Permitted Report Facility",
+        code="REPORT-PERMITTED",
+        governorate="Babil",
+        status="active",
+    )
+    outside = Organization(
+        name="Outside Report Facility",
+        code="REPORT-OUTSIDE",
+        governorate="Babil",
+        status="active",
+    )
+    db.add_all([permitted, outside])
+    db.flush()
+    db.add_all([
+        Transaction(
+            transaction_no="RPT-SCOPED-001",
+            transaction_type="Specimen",
+            sender_organization_id=str(permitted.id),
+            receiver_organization_id=str(permitted.id),
+            sender_name="Permitted Sender",
+            receiver_name="Permitted Receiver",
+            transaction_date="2026-12-24",
+            status="draft",
+        ),
+        Transaction(
+            transaction_no="RPT-OUTSIDE-001",
+            transaction_type="Specimen",
+            sender_organization_id=str(outside.id),
+            receiver_organization_id=str(outside.id),
+            sender_name="Outside Sender",
+            receiver_name="Outside Receiver",
+            transaction_date="2026-12-24",
+            status="draft",
+        ),
+    ])
+    supervisor = User(
+        username="report-scope-supervisor",
+        full_name="Report Scope Supervisor",
+        password_hash=hash_password("ReportScope@123"),
+        role="supervisor",
+        status="active",
+        organization_id=str(permitted.id),
+    )
+    db.add(supervisor)
+    db.commit()
+
+    login = client.post(
+        "/api/v1/auth/login",
+        json={"username": "report-scope-supervisor", "password": "ReportScope@123"},
+    )
+    assert login.status_code == 200
+    token = login.json().get("data", login.json())["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+
+    summary = client.get("/api/reports/summary", headers=headers)
+    assert summary.status_code == 200
+    rows = summary.json()["data"]["transactions"]
+    assert [row["transaction_no"] for row in rows] == ["RPT-SCOPED-001"]
+
+    governorate = client.get(
+        "/api/reports/governorate/Babil",
+        params={"start_date": "2026-12-01", "end_date": "2026-12-31"},
+        headers=headers,
+    )
+    assert governorate.status_code == 200
+    institution_codes = {row["code"] for row in governorate.json()["institutions"]}
+    assert institution_codes == {"REPORT-PERMITTED"}
