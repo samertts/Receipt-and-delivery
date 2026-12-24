@@ -25,6 +25,7 @@ from app.schemas.auth import (
     TokenResponse,
     MFALoginVerifyRequest,
     MFAEnrollmentVerifyRequest,
+    MFAEnrollmentStartRequest,
 )
 
 router = APIRouter(prefix="/auth", tags=["المصادقة"])
@@ -184,6 +185,8 @@ def mfa_status(current_user: User = Depends(get_current_user), db: Session = Dep
 
 @router.post("/mfa/enroll/start")
 def start_mfa_enrollment(
+    payload: MFAEnrollmentStartRequest,
+    request: Request,
     response: Response,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -191,10 +194,30 @@ def start_mfa_enrollment(
     if current_user.must_change_password:
         from app.core.exceptions import ForbiddenError
         raise ForbiddenError("يجب تغيير كلمة المرور قبل إعداد المصادقة الثنائية")
+    from app.services.security import verify_password
+    from app.core.exceptions import UnauthorizedError
+    if not verify_password(payload.current_password, current_user.password_hash):
+        from app.core.audit import log_audit
+        log_audit(
+            user_id=str(current_user.id),
+            action_type="mfa_enrollment_reauth_failed",
+            request=request,
+            details="فشل إعادة التحقق من كلمة المرور قبل إعداد المصادقة الثنائية",
+            db=db,
+        )
+        raise UnauthorizedError("كلمة المرور الحالية غير صحيحة")
     response.headers["Cache-Control"] = "no-store"
     response.headers["Pragma"] = "no-cache"
     response.headers["Referrer-Policy"] = "no-referrer"
     result = MFAService(db).start_enrollment(current_user)
+    from app.core.audit import log_audit
+    log_audit(
+        user_id=str(current_user.id),
+        action_type="mfa_enrollment_started",
+        request=request,
+        details="بدء إعداد المصادقة الثنائية بعد إعادة التحقق من كلمة المرور",
+        db=db,
+    )
     import base64
     from io import BytesIO
     import qrcode
