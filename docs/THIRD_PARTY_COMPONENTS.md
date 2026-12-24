@@ -9,7 +9,7 @@ Last reviewed: 2026-12-24.
 | Tesseract.js | https://github.com/naptha/tesseract.js | 7.0.0 | Apache-2.0 | Device-local Arabic/English OCR in the browser | Worker is self-hosted from the installed package; no image/text upload is required by the OCR path. |
 | Tesseract.js Core | https://github.com/naptha/tesseract.js-core | 7.0.0 | Apache-2.0 | WebAssembly OCR engine variants | Required SIMD/non-SIMD core assets are copied from the locked package to same-origin static assets. |
 | ZXing Browser | https://github.com/zxing-js/browser | 0.1.5 (lockfile) | MIT | Browser camera and barcode/QR decoding | Existing project dependency. Upstream package metadata currently advertises 0.2.1; this is outside the existing ^0.1.5 range and requires a deliberate package + lockfile update and regression testing before adoption. |
-| Workbox | https://github.com/GoogleChrome/workbox | 7.4.1 (upstream package metadata checked) | MIT | PWA service worker, precaching and runtime caching through vite-plugin-pwa | Used for lazy OCR asset caching; authenticated API responses are excluded from shared runtime caches. |
+| Workbox | https://github.com/GoogleChrome/workbox | 7.4.1 (lockfile) | MIT | PWA service worker, precaching and runtime caching through vite-plugin-pwa | Used for lazy OCR asset caching; authenticated API responses are excluded from shared runtime caches. |
 
 ## License and redistribution handling
 
