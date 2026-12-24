@@ -428,7 +428,9 @@ jobs:
       - name: Validate production Compose configuration
         run: |
           cp .env.example .env
-          sed -i 's/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=ci-test-password-123456789/' .env
+          sed -i 's/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=ci-test-admin-password-123456789/' .env
+          sed -i 's/^POSTGRES_MIGRATOR_PASSWORD=.*/POSTGRES_MIGRATOR_PASSWORD=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/' .env
+          sed -i 's/^POSTGRES_RUNTIME_PASSWORD=.*/POSTGRES_RUNTIME_PASSWORD=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/' .env
           sed -i 's/^SECRET_KEY=.*/SECRET_KEY=ci-test-secret-key-0123456789abcdef0123456789abcdef/' .env
           sed -i 's#^ALLOWED_ORIGINS=.*#ALLOWED_ORIGINS=https://bls.example.invalid#' .env
           docker compose -f docker-compose.prod.yml config --quiet
