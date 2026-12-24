@@ -43,11 +43,12 @@ Do not disclose vulnerabilities publicly until they are resolved.
 
 ## Production Deployment Checklist
 
-- [ ] Change default admin password (`Admin@123`)
+- [ ] Set a unique `LAB_ADMIN_PASSWORD` before first initialization; do not use or rely on `Admin@123` (stale documentation value).
 - [ ] Set strong `SECRET_KEY` in `.env`
 - [ ] Restrict CORS origins to specific domains
 - [ ] Enable HTTPS (reverse proxy: nginx/caddy)
 - [ ] Configure proper database credentials
 - [ ] Enable auto-backup
 - [ ] Set log level to `WARNING` in production
+- [ ] Verify first-admin credential delivery and confirm no secrets appear in logs (tracked in [issue #48](https://github.com/samertts/Receipt-and-delivery/issues/48))
 - [ ] Regular security audits
