@@ -246,6 +246,17 @@ def upgrade() -> None:
                     USING ERRCODE = 'P0001';
             END IF;
 
+            IF NEW.status = 'approved'
+               AND NEW.notification_status NOT IN ('manual_required', 'delivered', 'failed') THEN
+                RAISE EXCEPTION 'Approved MFA recovery request requires a notification state'
+                    USING ERRCODE = 'P0001';
+            END IF;
+
+            IF NEW.notification_status = 'pending' AND NEW.status <> 'pending' THEN
+                RAISE EXCEPTION 'Pending notification is only valid for pending requests'
+                    USING ERRCODE = 'P0001';
+            END IF;
+
             IF NEW.notification_status IN ('delivered', 'failed') THEN
                 IF NEW.status <> 'approved'
                    OR NEW.notification_attempts <> OLD.notification_attempts + 1
