@@ -476,6 +476,7 @@ jobs:
           sed -i 's/^POSTGRES_RUNTIME_PASSWORD=.*/POSTGRES_RUNTIME_PASSWORD=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/' .env
           sed -i 's/^VALKEY_PASSWORD=.*/VALKEY_PASSWORD=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc/' .env
           sed -i 's/^SECRET_KEY=.*/SECRET_KEY=ci-test-secret-key-0123456789abcdef0123456789abcdef/' .env
+          sed -i 's/^ARCHIVE_ENCRYPTION_KEY=.*/ARCHIVE_ENCRYPTION_KEY=Y2ktdGVzdC1hcmNoaXZlLWtleS0zMmJ5dGVzLXNob3VsZC1ub3QtYmUtcmVhbA==/' .env
           sed -i 's#^ALLOWED_ORIGINS=.*#ALLOWED_ORIGINS=https://bls.example.invalid#' .env
           docker compose -f docker-compose.prod.yml config --quiet
           docker compose --profile migration -f docker-compose.prod.yml config --format json > compose-config.json
@@ -497,6 +498,11 @@ jobs:
           assert config["services"]["valkey"]["image"] == "valkey/valkey:9.2.2-alpine"
           assert backend["REDIS_URL"].startswith("redis://default:")
           assert "valkey" in config["services"]["backend"]["depends_on"]
+          assert "clamav" in config["services"]["backend"]["depends_on"]
+          assert backend["ARCHIVE_ENCRYPTION_KEY"] == "Y2ktdGVzdC1hcmNoaXZlLWtleS0zMmJ5dGVzLXNob3VsZC1ub3QtYmUtcmVhbA=="
+          assert config["services"]["clamav"]["image"] == "clamav/clamav:1.5.5-debian-unprivileged"
+          assert set(config["services"]["clamav"]["networks"]) == {"data_net"}
+          assert not config["services"]["clamav"].get("ports")
           assert "VALKEY_PASSWORD" not in backend
           networks = config["networks"]
           assert networks["data_net"]["internal"] is True
