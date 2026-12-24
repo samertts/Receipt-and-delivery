@@ -96,9 +96,19 @@ class AuthService:
         recovery_code: str | None = None,
         request: Any = None,
     ) -> dict[str, Any]:
-        user = MFAService(self.db).verify_login_challenge(
-            challenge_token, code=code, recovery_code=recovery_code
-        )
+        try:
+            user = MFAService(self.db).verify_login_challenge(
+                challenge_token, code=code, recovery_code=recovery_code
+            )
+        except UnauthorizedError:
+            log_audit(
+                user_id="unknown",
+                action_type="mfa_login_failed",
+                request=request,
+                details="فشل التحقق من تحدي المصادقة الثنائية",
+                db=self.db,
+            )
+            raise
         access_token = create_access_token(
             sub=user.username, role=user.role, token_version=user.token_version
         )
