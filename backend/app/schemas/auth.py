@@ -34,6 +34,9 @@ class UserCreate(BaseModel):
         description="الصلاحية: admin, supervisor, user, auditor",
     )
     organization_id: Optional[str] = None
+    employee_code: str = Field(default="", max_length=80)
+    job_title: str = Field(default="", max_length=180)
+    grade: str = Field(default="", max_length=40)
 
 
 class UserUpdate(BaseModel):
@@ -42,6 +45,12 @@ class UserUpdate(BaseModel):
     status: Optional[str] = Field(None, pattern="^(active|inactive)$")
     password: Optional[str] = Field(None, min_length=8, max_length=128)
     organization_id: Optional[str] = None
+    employee_code: Optional[str] = Field(None, max_length=80)
+    job_title: Optional[str] = Field(None, max_length=180)
+    grade: Optional[str] = Field(None, max_length=40)
+    employment_status: Optional[str] = Field(
+        None, pattern="^(active|transferred|seconded|leave|retired|terminated)$"
+    )
 
 
 class UserResponse(BaseModel):
@@ -51,6 +60,10 @@ class UserResponse(BaseModel):
     role: str
     status: str
     organization_id: Optional[str] = None
+    employee_code: str = ""
+    job_title: str = ""
+    grade: str = ""
+    employment_status: str = "active"
     created_at: Optional[datetime] = None
     updated_at: Optional[datetime] = None
 
