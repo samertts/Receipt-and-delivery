@@ -1,7 +1,7 @@
 <template>
   <aside
     class="bls-sidebar bg-slate-900 text-white flex flex-col transition-all duration-300 shrink-0"
-    :class="[mobileOpen ? 'fixed inset-y-0 z-50 w-72 shadow-2xl' : 'hidden lg:flex', collapsed ? 'lg:w-16' : 'lg:w-64']"
+    :class="[mobileOpen ? 'fixed inset-y-0 start-0 z-50 w-72 shadow-2xl' : 'hidden lg:flex', collapsed ? 'lg:w-16' : 'lg:w-64']"
     :dir="locale === 'ar' ? 'rtl' : 'ltr'"
   >
     <div class="h-16 flex items-center justify-between px-4 border-b border-slate-800">
