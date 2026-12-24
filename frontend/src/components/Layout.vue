@@ -6,7 +6,7 @@
       <NotificationCenter />
       <Sidebar
         id="bls-primary-sidebar"
-        :collapsed="ui.sidebarCollapsed"
+        :collapsed="mobileOpen ? false : ui.sidebarCollapsed"
         :mobile-open="mobileOpen"
         @toggle="ui.toggleSidebar"
         @close="closeMobileSidebar"
