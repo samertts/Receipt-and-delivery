@@ -53,9 +53,9 @@ def _normalize_logo(payload: bytes) -> bytes:
                     raise ValidationError("صيغة الشعار المسموحة PNG أو JPEG أو WEBP")
                 if getattr(image, "n_frames", 1) != 1:
                     raise ValidationError("لا تقبل الصور المتحركة كشعار")
-                image.load()
-                if image.width > MAX_LOGO_DIMENSION or image.height > MAX_LOGO_DIMENSION:
+                if image.width > MAX_LOGO_DIMENSION or image.height > MAX_LOGO_DIMENSION or image.width * image.height > MAX_LOGO_DIMENSION * MAX_LOGO_DIMENSION:
                     raise ValidationError("أبعاد الشعار يجب ألا تتجاوز 2048×2048 بكسل")
+                image.load()
                 normalized = image.convert("RGBA")
                 normalized.thumbnail((MAX_LOGO_DIMENSION, MAX_LOGO_DIMENSION), Image.Resampling.LANCZOS)
                 output = io.BytesIO()
@@ -111,6 +111,7 @@ async def upload_organization_logo(
 ):
     service = get_organization_service(db)
     organization = service.get_organization(org_id, current_user=current_user)
+    old_key = organization.logo_path or ""
     raw = await file.read(MAX_LOGO_BYTES + 1)
     normalized = _normalize_logo(raw)
     storage_dir = _logo_storage_dir()
@@ -136,7 +137,6 @@ async def upload_organization_logo(
     finally:
         temporary.unlink(missing_ok=True)
 
-    old_key = organization.logo_path or ""
     if old_key and old_key != new_key:
         try:
             _safe_logo_path(old_key).unlink(missing_ok=True)
