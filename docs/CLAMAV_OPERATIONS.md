@@ -45,6 +45,7 @@ For facilities with restricted internet access, deploy an approved internal Fres
 - Upstream latest release checked 2026-12-24: ClamAV 1.5.5.
 - ClamAV is GPL-2.0. Keep it as a separate service and preserve upstream license/source notices when redistributing the image or deployment bundle.
 - The service has a 3 GiB memory limit and 2 CPU limit. Measure actual use and adjust to the central server capacity before production.
+- The backend rejects ClamAV engines older than 1.5.5 and refuses scan results when the signature database is older than 72 hours.
 - No scanner logs should contain patient identifiers, specimen identifiers or document contents.
 
 ## Failure handling
