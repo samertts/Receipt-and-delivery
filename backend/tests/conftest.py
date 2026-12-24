@@ -122,6 +122,40 @@ def admin_token(client, db: Session) -> str:
 
 
 @pytest.fixture
+def transaction_supervisor_token(client, db: Session) -> str:
+    from uuid import UUID
+
+    from app.models.organization import Organization
+    from app.models.user import User
+    from app.services.security import hash_password
+
+    organization = Organization(
+        id=UUID("00000000-0000-0000-0000-000000000001"),
+        name="Transaction Test Facility",
+        code="TRANSACTION-TEST-001",
+        org_type="health_center",
+        facility_level="primary",
+        status="active",
+    )
+    user = User(
+        username="transaction_supervisor",
+        full_name="Transaction Test Supervisor",
+        password_hash=hash_password("Transaction@123"),
+        role="supervisor",
+        status="active",
+        organization_id=str(organization.id),
+    )
+    db.add_all([organization, user])
+    db.commit()
+
+    response = client.post(
+        "/api/v1/auth/login",
+        json={"username": "transaction_supervisor", "password": "Transaction@123"},
+    )
+    return _extract_token(response.json())
+
+
+@pytest.fixture
 def user_token(client, db: Session) -> str:
     from app.models.user import User
     from app.services.security import hash_password
