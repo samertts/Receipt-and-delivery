@@ -29,6 +29,12 @@
 - [BACKUP_AND_RECOVERY_GUIDE.md](BACKUP_AND_RECOVERY_GUIDE.md): دليل متقاعد لنسخ SQLite القديمة. / Retired guide for legacy SQLite backups.
 - تقارير التقييم القديمة لا تثبت جاهزية BLS-Track الحالية ما لم ترتبط بالـcommit الحالي وتغطي نطاقه. / Historical assessment reports do not prove current BLS-Track readiness unless tied to the current commit and scope.
 
+## تقارير التقييم القديمة | Historical assessment reports
+
+توجد في جذر المستودع تقارير كثيرة بأسماء مثل `*_certification_report.md` و`*_readiness_report.md` و`*_deployment_report.md` و`*_validation_report.md`، إضافة إلى تقارير مثل `SOVEREIGN_PLATFORM_CERTIFICATION_REPORT.md` و`ULTIMATE_CERTIFICATION_V4_REPORT.md`. هذه الملفات لقطات تاريخية من مراحل سابقة ونطاقات مختلفة؛ لا تثبت أن BLS-Track الحالي معتمد أو جاهز للإنتاج. لا تستخدمها للموافقة أو النشر إلا بعد إعادة التحقق منها على commit الإصدار الحالي وبنطاق BLS المحدد.
+
+The repository root contains many files named `*_certification_report.md`, `*_readiness_report.md`, `*_deployment_report.md` and `*_validation_report.md`, plus reports such as `SOVEREIGN_PLATFORM_CERTIFICATION_REPORT.md` and `ULTIMATE_CERTIFICATION_V4_REPORT.md`. These are historical snapshots from earlier phases and different scopes; they do not prove that current BLS-Track is certified or production-ready. Do not use them for approval or deployment unless revalidated against the exact release commit and BLS scope.
+
 ## قاعدة اللغة | Language rule
 
 كل وثيقة تشغيلية أو فنية مرجعية يجب أن تقدم المحتوى نفسه بالعربية والإنجليزية. الوثائق التاريخية تحفظ كسجل أرشيفي ولا تعد تعليمات تشغيل حالية.
