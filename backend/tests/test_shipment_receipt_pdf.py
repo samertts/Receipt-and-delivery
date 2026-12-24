@@ -118,3 +118,5 @@ def test_partial_shipment_receipt_shows_actual_item_receiver_and_temperature(cli
     assert "Public Lab Receiver" in extracted
     assert "4.2" in extracted
     assert "Condition documented" in extracted
+    assert "12:00" in extracted
+    assert "LOCAL-REF-01" not in extracted
