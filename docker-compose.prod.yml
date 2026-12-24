@@ -55,6 +55,27 @@ services:
     restart: unless-stopped
     logging: *default-logging
 
+  clamav:
+    image: clamav/clamav:1.5.5-debian-unprivileged
+    container_name: lab_clamav
+    networks:
+      - av_net
+    volumes:
+      - clamav_db:/var/lib/clamav
+    mem_limit: 4g
+    cpus: 2.0
+    pids_limit: 256
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD-SHELL", "clamdscan --ping 2"]
+      interval: 30s
+      timeout: 10s
+      retries: 10
+      start_period: 180s
+    restart: unless-stopped
+    logging: *default-logging
+
   migrate:
     profiles: ["migration"]
     networks:
@@ -66,6 +87,10 @@ services:
       ENVIRONMENT: production
       SECRET_KEY: ${SECRET_KEY:?Must set a strong SECRET_KEY}
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:?Must set explicit HTTPS ALLOWED_ORIGINS}
+      AV_SCAN_REQUIRED: "true"
+      CLAMD_HOST: clamav
+      CLAMD_PORT: "3310"
+      CLAMD_TIMEOUT_SECONDS: "20"
       DATABASE_URL: "postgresql+psycopg://bls_migrator:${POSTGRES_MIGRATOR_PASSWORD:?Must set POSTGRES_MIGRATOR_PASSWORD}@db:5432/lab_txn"
     depends_on:
       db:
@@ -81,11 +106,16 @@ services:
     networks:
       - data_net
       - app_net
+      - av_net
     environment:
       ENVIRONMENT: production
       DEBUG: "false"
       SECRET_KEY: ${SECRET_KEY:?Must set a strong SECRET_KEY}
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:?Must set explicit HTTPS ALLOWED_ORIGINS}
+      AV_SCAN_REQUIRED: "true"
+      CLAMD_HOST: clamav
+      CLAMD_PORT: "3310"
+      CLAMD_TIMEOUT_SECONDS: "20"
       RUN_MIGRATIONS: "false"
       FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-172.16.0.0/12}
       DATABASE_URL: "postgresql+psycopg://bls_runtime:${POSTGRES_RUNTIME_PASSWORD:?Must set POSTGRES_RUNTIME_PASSWORD}@db:5432/lab_txn"
@@ -117,6 +147,8 @@ services:
         condition: service_healthy
       valkey:
         condition: service_healthy
+      clamav:
+        condition: service_healthy
     volumes:
       - lab_data:/app/storage
     restart: unless-stopped
@@ -145,8 +177,12 @@ networks:
   # Nginx and API share this network; API egress is needed for approved integrations.
   app_net:
     driver: bridge
+  # Only the API and ClamAV scanner can reach the malware-scanning daemon.
+  av_net:
+    driver: bridge
 
 volumes:
   pgdata:
   valkeydata:
   lab_data:
+  clamav_db:
