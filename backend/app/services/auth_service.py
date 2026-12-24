@@ -124,6 +124,7 @@ class AuthService:
             raise ValidationError(pwd_error)
 
         current_user.password_hash = hash_password(new_password)
+        current_user.must_change_password = False
 
         if token:
             self._blacklist_token(token)
