@@ -188,6 +188,14 @@ The SQLite backup instructions above apply only to the legacy desktop applicatio
 - Monitor backup completion, archive continuity, storage capacity, and replication lag.
 - Retain at least one immutable/offline recovery copy to reduce ransomware and administrator-error risk.
 
+### MFA encryption key protection and recovery
+
+- `MFA_ENCRYPTION_KEY` is a separate 256-bit Base64 key used to decrypt enrolled TOTP secrets. It is not part of the PostgreSQL backup and must never be committed to Git or stored in the database.
+- Store it in the deployment secret manager and maintain a separately controlled, encrypted recovery copy under dual custody. The primary and standby BLS-Track sites must receive the same approved key through the secret-management process before failover.
+- Include a key-retrieval check in every disaster-recovery rehearsal. A database restore without the matching MFA key restores encrypted values but cannot restore users' TOTP access.
+- Do not rotate or replace the key by simply changing the environment variable: that makes existing MFA secrets undecryptable. Key rotation requires a reviewed re-encryption migration with the old and new keys available in a controlled window, followed by verification and secure retirement of the old key.
+- Loss of the key requires a controlled MFA reset/re-enrollment process. Do not bypass MFA or invent a universal recovery credential.
+
 ### Restore verification
 
 A backup is not accepted merely because the command succeeded. On a clean isolated recovery host:
