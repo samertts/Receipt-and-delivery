@@ -14,6 +14,9 @@ class AdministrativeOrderRepository:
     def add(self, document: AdministrativeOrderDocument) -> None:
         self.db.add(document)
 
+    def flush(self) -> None:
+        self.db.flush()
+
     def commit(self) -> None:
         self.db.commit()
 
