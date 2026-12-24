@@ -138,5 +138,9 @@ def test_reports_are_scoped_to_supervisor_organization(client, db):
         headers=headers,
     )
     assert governorate.status_code == 200
-    institution_codes = {row["code"] for row in governorate.json()["institutions"]}
+    governorate_body = governorate.json()
+    governorate_data = governorate_body.get("data", governorate_body)
+    institution_codes = {
+        row["code"] for row in governorate_data["institutions"]
+    }
     assert institution_codes == {"REPORT-PERMITTED"}
