@@ -148,6 +148,7 @@ class OrganizationUpdate(BaseModel):
     phone: Optional[str] = Field(None, max_length=50)
     email: Optional[str] = Field(None, max_length=150)
     status: Optional[str] = Field(None, pattern="^(active|inactive)$")
+    responsible_user_id: Optional[str] = None
 
 
 class OrganizationResponse(BaseModel):
