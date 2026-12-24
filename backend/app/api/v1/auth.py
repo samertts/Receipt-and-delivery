@@ -188,6 +188,16 @@ def start_mfa_enrollment(
         from app.core.exceptions import ForbiddenError
         raise ForbiddenError("يجب تغيير كلمة المرور قبل إعداد المصادقة الثنائية")
     result = MFAService(db).start_enrollment(current_user)
+    import base64
+    from io import BytesIO
+    import qrcode
+
+    qr_buffer = BytesIO()
+    qrcode.make(result["otpauth_uri"]).save(qr_buffer, format="PNG")
+    result["qr_data_url"] = (
+        "data:image/png;base64,"
+        + base64.b64encode(qr_buffer.getvalue()).decode("ascii")
+    )
     return wrap_response(
         data=result,
         message="امسح رمز QR في تطبيق المصادقة ثم أدخل الرمز للتحقق",
