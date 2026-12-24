@@ -18,11 +18,9 @@ This is a documented temporary exception, not a claim that the dependency is pat
 
 ## PYSEC-2026-4140 — PyJWT JWKS unknown-key refresh amplification
 
-- **Status:** Temporarily accepted for an unused library feature; reassess on every PyJWT upgrade.
-- **Observed:** 2026-12-23 in the backend dependency audit of PyJWT 2.13.0.
-- **Affected component:** `PyJWKClient` refresh behavior for unknown `kid` values.
+- **Status:** CLOSED on 2026-12-24.
+- **Original affected component:** `PyJWKClient` refresh behavior for unknown `kid` values.
+- **Upstream fix:** PyJWT 2.14.0 added a refresh cooldown; the project now pins PyJWT 2.15.1.
 - **Exposure review:** Repository code search found no use of `PyJWKClient` or `PyJWKSet`. The backend validates locally issued HS256 tokens with a single configured algorithm and a server-held secret; it does not fetch external JWKS endpoints.
-- **Compensating controls:** Production now rejects any JWT algorithm other than HS256 and requires a secret of at least 32 UTF-8 bytes. Do not add JWKS client functionality without a separate threat review and removal of this exception.
-- **CI handling:** pip-audit ignores only this advisory ID until a PyJWT release with a confirmed fix is available.
-- **Review deadline:** 2027-01-23, or immediately when upstream publishes a fix.
-- **Exit condition:** Upgrade to a fixed PyJWT release and remove this ignore entry.
+- **CI handling:** Removed the stale `PYSEC-2026-4140` ignore from pip-audit. Any recurrence now fails the dependency audit.
+- **Reopening condition:** Reconsider only if JWKS client functionality is introduced or a new advisory affects the deployed PyJWT release.

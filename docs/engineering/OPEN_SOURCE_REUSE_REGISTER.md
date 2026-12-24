@@ -62,3 +62,39 @@ Some security features are controlled by repository or organization settings and
 ## Adoption record
 
 No upstream clinical application code was copied as part of this initial review. The CodeQL workflow pins verified upstream action commit SHAs rather than mutable version tags. The CI workflow also pins checkout, setup-python, setup-node, and upload-artifact to verified release commit SHAs; artifact upload was moved to v7 to avoid the deprecated Node 20 runtime. OpenSSF Scorecard is pinned to its verified v2.6.0 commit. Dependabot configuration enables automated update proposals; updates remain subject to CI, compatibility review, and human approval before merge.
+
+
+## Existing barcode and QR libraries already used by BLS-Track
+
+These are existing dependencies in the repository, not newly copied source files:
+
+| Upstream project | Project dependency | License observed | Role |
+|---|---|---|---|
+| [python-barcode](https://github.com/WhyNotHugo/python-barcode) | `python-barcode==0.15.1` | MIT | Linear barcode generation |
+| [python-qrcode](https://github.com/lincolnloop/python-qrcode) | `qrcode==8.2` | BSD-3-Clause | QR generation |
+| [zxing-js/browser](https://github.com/zxing-js/browser) | `@zxing/browser ^0.1.5` | MIT | Browser camera decoding |
+
+The MIT/BSD terms are compatible with the repository's MIT distribution model when required notices are retained. Keep regression tests for barcode readability, Arabic labels, print quality, low-end Android cameras, and offline operation before upgrading these libraries.
+
+## Additional GitHub security automation and provenance
+
+| Upstream action | Pinned release | License / provenance | Use |
+|---|---|---|---|
+| [actions/checkout](https://github.com/actions/checkout) | v7.0.1 | MIT; verified commit SHA | CI and release checkout |
+| [actions/setup-python](https://github.com/actions/setup-python) | v7.1.0 | MIT; verified commit SHA | Reproducible Python setup |
+| [actions/setup-node](https://github.com/actions/setup-node) | v7.2.0 | MIT; verified commit SHA | Frontend CI |
+| [actions/upload-artifact](https://github.com/actions/upload-artifact) | v7.0.2 | MIT; verified commit SHA | CI and release artifacts; Node 24 runtime |
+| [github/codeql-action](https://github.com/github/codeql-action) | v4.39.7 | MIT; verified commit SHA | CodeQL analysis and SARIF upload |
+| [ossf/scorecard-action](https://github.com/ossf/scorecard-action) | v2.6.0 | Apache-2.0; verified commit SHA | Repository supply-chain posture |
+| [anchore/sbom-action](https://github.com/anchore/sbom-action) | v0.24.4 | Apache-2.0; verified commit SHA | CycloneDX SBOM and dependency snapshot |
+| [actions/attest](https://github.com/actions/attest) | v4.2.2 | MIT; verified commit SHA | Signed release provenance and SBOM attestations |
+
+### Branch protection boundary
+
+The connected GitHub integration returned HTTP 403 when reading the `main` branch-protection endpoint. This work did **not** verify or change repository rulesets. The repository owner must confirm a ruleset for `main` that requires pull requests and the CI/CodeQL checks, blocks force-pushes and branch deletion, and limits bypass rights. If a second maintainer is available, require an independent approval; do not configure a review rule that makes a single-maintainer repository permanently unmergeable.
+
+### Workflow cleanup
+
+- Removed the lock-refresh workflow that granted `contents: write` and pushed generated lockfile changes directly into `feature/bls-track-specimen-v2`. Dependabot now proposes dependency changes as reviewable pull requests rather than writing into another developer's branch.
+- Removed two unused GitHub Pages starter workflows. One uploaded the repository root as a Pages site, while the other deployed a Jekyll site; neither was an approved BLS-Track deployment path.
+- The Windows release workflow now pins its actions, audits the documented Pillow exception only, generates a CycloneDX SBOM, and attaches signed provenance/SBOM attestations to tagged releases.

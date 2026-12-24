@@ -51,12 +51,29 @@ updates:
           - minor
           - patch
 
+  - package-ecosystem: pip
+    directory: "/device_bridge"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "07:00"
+      timezone: Asia/Baghdad
+    open-pull-requests-limit: 5
+    labels:
+      - dependencies
+      - device-bridge
+    groups:
+      device-bridge-minor-and-patch:
+        update-types:
+          - minor
+          - patch
+
   - package-ecosystem: docker
     directory: "/"
     schedule:
       interval: weekly
       day: monday
-      time: "07:00"
+      time: "07:20"
       timezone: Asia/Baghdad
     open-pull-requests-limit: 5
     labels:
@@ -68,7 +85,7 @@ updates:
     schedule:
       interval: weekly
       day: monday
-      time: "07:20"
+      time: "07:40"
       timezone: Asia/Baghdad
     open-pull-requests-limit: 5
     labels:

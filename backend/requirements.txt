@@ -3,7 +3,7 @@ uvicorn[standard]==0.35.0
 sqlalchemy==2.0.41
 psycopg[binary]==3.2.9
 alembic==1.16.2
-PyJWT==2.15.0
+PyJWT==2.15.1
 passlib[bcrypt]==1.7.4
 pydantic-settings==2.10.1
 tzdata>=2025.2,<2027
