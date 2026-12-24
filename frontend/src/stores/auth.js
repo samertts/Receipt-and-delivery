@@ -102,6 +102,7 @@ export const useAuthStore = defineStore('auth', () => {
 
   async function changePassword(currentPassword, newPassword) {
     await authApi.changePassword({ current_password: currentPassword, new_password: newPassword })
+    await loadProfile(true)
   }
 
   return { user, token, refreshToken, permissions, roles, sessionLoaded, isAuthenticated, isAdmin, userRole, hasPermission, hasAnyPermission, loadProfile, login, refresh, logout, changePassword }
