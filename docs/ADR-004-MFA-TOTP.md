@@ -39,6 +39,19 @@ This ADR records the target contract and the actual implementation state. A back
 - Refresh must not bypass MFA; refresh tokens are issued only after successful MFA.
 - Never trust client-supplied role, organization, MFA state, or challenge identity.
 
+### Controlled administrative MFA recovery (required before production)
+
+Administrative reset is a two-person workflow, not a direct reset endpoint:
+
+1. An authenticated administrator with MFA enabled requests recovery for a different target account. Require recent password re-authentication and a fresh TOTP or unused recovery code, a mandatory reason, and a ticket/incident reference where available.
+2. Persist a pending request with requester, target, reason, created/expiry timestamps and immutable request ID. Expire it after 30 minutes; do not expose the target's secret, recovery-code state or challenge material.
+3. A second, distinct administrator with MFA enabled and recent re-authentication reviews and approves or rejects the request. The requester, target user, and approver must all be distinct. Self-approval and approval by the target account are forbidden.
+4. Approval atomically disables and clears the target's old TOTP factor, pending enrollment secret and all unused recovery codes; consumes outstanding MFA challenges; increments `token_version`; and records the approval/execution audit event. The target must enroll a new factor before accessing privileged operations.
+5. Notify the target through an approved channel and record delivery outcome. Do not send recovery codes or provisioning secrets to administrators.
+6. Both request and approval are append-only audited with actor IDs, target ID, reason, request ID, timestamps, client address and outcome. Never log OTP values, recovery codes, provisioning URIs, encrypted/plain secrets or raw challenge tokens.
+
+A break-glass exception must be a separate offline, sealed, dual-custodian process with a short expiry, incident declaration and mandatory retrospective review. It must not become a permanent API bypass or shared credential.
+
 ### Recovery and backup codes
 
 - Generate 10 one-time recovery codes using a cryptographically secure random source.
@@ -69,6 +82,7 @@ This ADR records the target contract and the actual implementation state. A back
 - user_mfa (one row per user: encrypted secret, enabled flag, last accepted TOTP step, enrollment attempt/lockout state)
 - mfa_challenges (user, hashed login challenge, expiry, attempts, consumed_at, token_version)
 - mfa_recovery_codes (user, password hash, used_at, created_at)
+- mfa_admin_recovery_requests (requester, target, independent approver, reason, ticket reference, status, 30-minute expiry, decision, and manual notification outcome)
 
 Use foreign keys, indexes on lookup/expiry columns, bounded retention/cleanup, and transactional single-use enforcement. Prefer separate tables over JSON blobs.
 
@@ -78,7 +92,13 @@ Use foreign keys, indexes on lookup/expiry columns, bounded retention/cleanup, a
 - POST /api/v1/auth/mfa/enroll/verify — confirm TOTP and issue one-time recovery codes.
 - POST /api/v1/auth/mfa/verify-login — complete login MFA challenge and issue session.
 - GET /api/v1/auth/mfa/status — return enabled/required state only.
-- MFA disable and controlled privileged administrative reset endpoints are not implemented. Administrative recovery/reset remains a production blocker.
+- POST /api/v1/auth/mfa/admin-recovery/requests — create a 30-minute pending recovery request after password plus TOTP/recovery-code re-authentication.
+- GET /api/v1/auth/mfa/admin-recovery/requests — list bounded request metadata for MFA-enabled system administrators.
+- POST /api/v1/auth/mfa/admin-recovery/requests/{id}/approve — independent administrator approval; clears the target factor/recovery codes, consumes outstanding challenges and increments token_version atomically.
+- POST /api/v1/auth/mfa/admin-recovery/requests/{id}/reject — independent rejection with a mandatory reason.
+- POST /api/v1/auth/mfa/admin-recovery/requests/{id}/notification-outcome — records a manually completed target notification as delivered or failed; automatic SMS/email/push delivery is not configured.
+
+The two-person workflow is implemented on the isolated branch `security/mfa-admin-recovery-2026-12`; exact-head CI, security review and operational acceptance are pending. MFA disable/re-enrollment remains controlled by the target's own enrollment flow.
 
 Routes and schemas must follow the existing router prefix and must not leak normal access tokens before MFA completion.
 
@@ -95,7 +115,9 @@ MFA enrollment, factor reset, password reset, account disablement, and recovery 
 - TOTP time-step replay rejected across concurrent workers.
 - Recovery codes are hashed, single-use, and atomically consumed.
 - Admin/supervisor enforcement covers every protected API route, not only frontend navigation.
-- Reset requires permission, re-authentication, reason, audit, and session revocation.
+- Administrative recovery requires three distinct identities (requester, target and approver), active admin accounts, recent password plus fresh TOTP/unused recovery-code verification, 30-minute expiry, immutable audit, and target session/challenge revocation.
+- Requester self-approval, target approval, duplicate pending requests, expired requests and replayed factors are rejected.
+- Notification remains manual; the system must not report delivery until a separately authenticated administrator records an outcome.
 - Rate limiting works across API replicas and fails closed on Valkey outage.
 - CSRF, CORS, cookie flags, and bearer-client behavior remain correct.
 - Existing non-MFA users can sign in during staged rollout; privileged users cannot bypass required enrollment.
@@ -105,7 +127,7 @@ MFA enrollment, factor reset, password reset, account disablement, and recovery 
 
 1. Implement schema and crypto primitives behind a feature flag; test with synthetic data.
 2. Implement enrollment and login challenge endpoints, then UI.
-3. Enforce MFA for admin/supervisor in staging and conduct recovery drills.
+3. Enforce MFA for admin/supervisor in staging and conduct recovery drills, including two-person reset and manual target-notification recording.
 4. Obtain security-owner approval and train institutional administrators.
 5. Enable only after backup/restore rehearsal and documented recovery ownership.
 6. Remove the time-limited bootstrap mechanism after first admin enrollment.
@@ -117,7 +139,7 @@ MFA enrollment, factor reset, password reset, account disablement, and recovery 
 - This ADR does not authorize production deployment, live-data migration, or a permanent MFA bypass.
 - TOTP alone is not phishing-resistant; evaluate WebAuthn/passkeys later.
 
-## Current implementation status (development branch only)
+## Current implementation status (development branches only)
 
 Implemented:
 - AES-256-GCM secret encryption with a dedicated Base64 32-byte MFA_ENCRYPTION_KEY; production/staging configuration rejects a missing or malformed key.
@@ -133,7 +155,8 @@ Implemented:
 
 Not yet implemented / not accepted:
 - MFA-specific distributed Valkey rate limits, challenge cleanup/retention, and operational monitoring; current per-account cooldown is persistent but not a substitute for distributed edge limits.
-- Controlled administrative MFA reset workflow with independent approval and recovery ownership.
+- Exact-head CI and independent security review for the new two-person administrative recovery implementation.
+- Automatic target notification integration; current workflow explicitly records `manual_required` until an approved channel is configured and verified.
 - Dedicated bootstrap process for the first administrator.
 - Execute and rehearse the key-rotation procedure against a sanitized PostgreSQL copy; full security review, multi-worker concurrency tests on PostgreSQL, backup/restore validation, and field acceptance.
 - UI modernization branch parity and deployment verification remain to be completed.

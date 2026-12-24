@@ -60,8 +60,27 @@ Production and staging require an independent `MFA_ENCRYPTION_KEY`: Base64-encod
 python3 -c "import base64,secrets; print(base64.b64encode(secrets.token_bytes(32)).decode())"
 ```
 
-The current implementation does not yet provide factor reset, recovery-code regeneration, or a first-administrator break-glass workflow. MFA remains under security and operational validation and is not a production approval.
+The controlled two-person administrative MFA recovery workflow is implemented on the isolated branch `security/mfa-admin-recovery-2026-12`; it is not yet production-approved. It does not provide a direct reset endpoint or a permanent bypass. Automatic SMS/email/push delivery is not configured; the workflow requires a manual notification through an approved channel and records the outcome. A first-administrator break-glass procedure remains an offline dual-custodian process, not an API endpoint.
 
+### Two-person administrative MFA recovery (development branch)
+
+These endpoints are mounted under `/api/v1/auth` in the current BLS API. They are restricted to active system administrators with MFA enabled.
+
+| Method | Path | Purpose |
+|---|---|---|
+| POST | `/mfa/admin-recovery/requests` | Create a 30-minute request for a different privileged account; requires current password plus a fresh TOTP or unused recovery code, reason and optional incident reference |
+| GET | `/mfa/admin-recovery/requests?status=pending` | List bounded recovery request metadata; optional status filter |
+| POST | `/mfa/admin-recovery/requests/{request_id}/approve` | Independent administrator approval with fresh re-authentication |
+| POST | `/mfa/admin-recovery/requests/{request_id}/reject` | Independent administrator rejection with a mandatory reason |
+| POST | `/mfa/admin-recovery/requests/{request_id}/notification-outcome` | Record manual target notification as `delivered` or `failed` |
+
+The requester, target and approver must be three distinct people. The target cannot request or approve their own reset. Approval atomically clears the old TOTP secret, removes recovery codes, consumes outstanding MFA challenges, increments the target token version and requires the target to enroll a new factor. Requests cannot be approved after expiry or approved twice.
+
+Do not include patient identifiers, specimen barcodes or clinical details in the reason, incident reference or notification note. OTPs, recovery codes, passwords, encrypted secrets and challenge tokens are never returned in these responses or written to audit details. The audit event references the immutable request ID; the justification remains in the request record.
+
+The notification endpoint records an administrator's attestation after the target has been contacted through a separately approved channel. It does not send messages itself and does not imply delivery unless the outcome is recorded as delivered. Exact-head CI, security review, notification-channel ownership, distributed rate limiting and operational recovery drills remain required before production acceptance.
+
+---
 ---
 
 ## BLS-Track specimen workflow API
