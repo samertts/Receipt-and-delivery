@@ -78,7 +78,9 @@ The requester, target and approver must be three distinct people. The target can
 
 Do not include patient identifiers, specimen barcodes or clinical details in the reason, incident reference or notification note. OTPs, recovery codes, passwords, encrypted secrets and challenge tokens are never returned in these responses or written to audit details. The audit event references the immutable request ID; the justification remains in the request record.
 
-The notification endpoint records an administrator's attestation after the target has been contacted through a separately approved channel. It does not send messages itself and does not imply delivery unless the outcome is recorded as delivered. Exact-head CI, security review, notification-channel ownership, distributed rate limiting and operational recovery drills remain required before production acceptance.
+The notification endpoint records an administrator's attestation after the target has been contacted through a separately approved channel. It does not send messages itself and does not imply delivery unless the outcome is recorded as delivered.
+
+Implementation details and remaining release gates: [Administrative MFA recovery status](docs/security/MFA_ADMIN_RECOVERY_IMPLEMENTATION.md). Exact-head CI, security review, notification-channel ownership, distributed rate limiting and operational recovery drills remain required before production acceptance.
 
 ---
 ---
