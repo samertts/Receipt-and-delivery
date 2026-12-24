@@ -30,6 +30,7 @@ def _create_admin(db, username):
 def _enroll(client, username, token):
     started = client.post("/api/v1/auth/mfa/enroll/start", headers=_bearer(token))
     assert started.status_code == 200, started.text
+    assert _data(started)["qr_data_url"].startswith("data:image/png;base64,")
     secret = _data(started)["secret"]
     step = int(time.time() // 30)
     code = _totp_at(secret, step)
@@ -39,6 +40,8 @@ def _enroll(client, username, token):
         headers=_bearer(token),
     )
     assert verified.status_code == 200, verified.text
+    stale = client.get("/api/v1/auth/me", headers=_bearer(token))
+    assert stale.status_code == 401
     refreshed_token = _data(verified).get("session", {}).get("access_token") or client.cookies.get("lab_access_token")
     return secret, step, _data(verified)["recovery_codes"], refreshed_token
 
@@ -170,5 +173,30 @@ def test_mfa_enrollment_verification_is_temporarily_locked_after_five_failures(c
         "/api/v1/auth/mfa/enroll/verify",
         json={"code": current_code},
         headers=_bearer(token),
+    )
+    assert locked.status_code == 401
+
+def test_login_mfa_challenge_locks_after_five_invalid_codes(client, db):
+    _create_admin(db, "mfa-attempts")
+    first = client.post(
+        "/api/v1/auth/login",
+        json={"username": "mfa-attempts", "password": "Admin@123"},
+    )
+    token = _data(first)["access_token"]
+    _enroll(client, "mfa-attempts", token)
+    login = client.post(
+        "/api/v1/auth/login",
+        json={"username": "mfa-attempts", "password": "Admin@123"},
+    )
+    challenge = _data(login)["challenge_token"]
+    for _ in range(5):
+        failed = client.post(
+            "/api/v1/auth/mfa/verify-login",
+            json={"challenge_token": challenge, "code": "abcdef"},
+        )
+        assert failed.status_code == 401
+    locked = client.post(
+        "/api/v1/auth/mfa/verify-login",
+        json={"challenge_token": challenge, "code": "abcdef"},
     )
     assert locked.status_code == 401
