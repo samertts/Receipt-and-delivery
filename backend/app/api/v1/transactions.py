@@ -149,7 +149,7 @@ def delete_transaction(
     current_user: User = Depends(require_permission("delete_transaction")),
 ):
     svc = get_transaction_service(db)
-    transaction = svc.get_transaction(txn_id)
+    transaction = svc.get_transaction(txn_id, current_user=current_user)
     svc.delete_transaction(txn_id, request=request, current_user=current_user)
     background_tasks.add_task(
         notification_manager.publish,
