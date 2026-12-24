@@ -146,7 +146,7 @@ def test_cannot_deactivate_parent_with_active_grandchild_under_inactive_child(db
     assert root.status == "active"
 
 
-def test_admin_can_upload_and_retrieve_organization_logo(client, admin_token, db, tmp_path, monkeypatch):
+def test_admin_can_upload_and_retrieve_organization_logo(client, admin_token, db):
     import io
     from pathlib import Path
 
