@@ -101,6 +101,38 @@ def get_organization(org_id: str, db: Session = Depends(get_db),
     return get_organization_service(db).get_organization(org_id, current_user=current_user)
 
 
+@router.get("/{org_id}/staff-options")
+def list_organization_staff_options(
+    org_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("manage_organizations")),
+):
+    """Return only eligible staff in the requested organization for responsible assignment."""
+    service = get_organization_service(db)
+    service.get_organization(org_id, current_user=current_user)
+    rows = (
+        db.query(User)
+        .filter(
+            User.organization_id == org_id,
+            User.status == "active",
+            User.employment_status == "active",
+        )
+        .order_by(User.full_name.asc())
+        .limit(250)
+        .all()
+    )
+    return [
+        {
+            "id": str(user.id),
+            "full_name": user.full_name,
+            "job_title": user.job_title,
+            "grade": user.grade,
+            "role": user.role,
+        }
+        for user in rows
+    ]
+
+
 @router.post("/{org_id}/logo")
 async def upload_organization_logo(
     org_id: str,
