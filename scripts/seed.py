@@ -95,6 +95,16 @@ GOVERNORATES = [
 ]
 
 
+def _ensure_non_production_seed() -> None:
+    """Prevent synthetic/demo seed records from entering controlled environments."""
+    environment = os.environ.get("ENVIRONMENT", "development").strip().lower()
+    if environment in {"prod", "production", "staging"}:
+        raise RuntimeError(
+            "Refusing to run synthetic seed data in a controlled environment. "
+            "Use the audited administrator bootstrap and approved organization import."
+        )
+
+
 def seed_organizations(db):
     count = 0
     for i, name in enumerate(ORG_NAMES):
@@ -136,7 +146,8 @@ def seed_admin(db):
 
 
 def seed_desktop():
-    """Seed the desktop app SQLite database."""
+    """Seed the desktop app SQLite database (development only)."""
+    _ensure_non_production_seed()
     from lab_system.app.services.catalog_service import seed_defaults
     from lab_system.app.services.seed_service import seed_organizations as seed_orgs
     from lab_system.app.services.user_service import seed_default_users
@@ -148,6 +159,7 @@ def seed_desktop():
 
 
 def main():
+    _ensure_non_production_seed()
     if "--desktop" in sys.argv:
         seed_desktop()
         return
