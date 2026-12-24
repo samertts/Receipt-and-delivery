@@ -74,6 +74,14 @@ class MFAAdminRecoveryRequest(UUIDMixin, Base):
             "notification_attempts >= 0",
             name="ck_mfa_admin_recovery_notification_attempts",
         ),
+        CheckConstraint(
+            "requester_user_id <> target_user_id",
+            name="ck_mfa_admin_recovery_distinct_requester_target",
+        ),
+        CheckConstraint(
+            "expires_at > created_at",
+            name="ck_mfa_admin_recovery_expiry_after_creation",
+        ),
         Index(
             "ix_mfa_admin_recovery_target_status",
             "target_user_id",
