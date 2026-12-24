@@ -29,7 +29,7 @@ describe('login page UI/API integration', () => {
   it('submits credentials through the API and navigates after success', async () => {
     vi.spyOn(authApi, 'login').mockResolvedValue({ data: { authenticated: true } })
     vi.spyOn(authApi, 'me').mockResolvedValue({
-      data: { username: 'admin', role: 'admin', permissions: [], roles: [], role_permissions: {} },
+      data: { username: 'admin', role: 'admin', mfa_enabled: true, permissions: [], roles: [], role_permissions: {} },
     })
 
     const wrapper = mountLogin()
