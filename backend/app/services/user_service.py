@@ -203,7 +203,14 @@ class UserService:
         if organization_id is not None:
             update_kwargs["organization_id"] = organization_id
             if organization_id != user.organization_id:
-                changes["organization_id"] = {"old": user.organization_id or "", "new": organization_id}
+                old_org = self.db.get(Organization, user.organization_id) if user.organization_id else None
+                new_org = self.db.get(Organization, organization_id) if organization_id else None
+                changes["organization_id"] = {
+                    "old": user.organization_id or "",
+                    "old_name": old_org.name if old_org else "",
+                    "new": organization_id,
+                    "new_name": new_org.name if new_org else "",
+                }
         if employee_code is not None:
             normalized_code = employee_code.strip()
             duplicate = self.db.query(User).filter(User.employee_code == normalized_code, User.id != user.id).first() if normalized_code else None
