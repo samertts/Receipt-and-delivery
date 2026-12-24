@@ -153,24 +153,26 @@ def test_archive_metadata_is_append_only(db, admin_token):
     db.add(document)
     db.commit()
 
-    with pytest.raises(IntegrityError):
-        db.execute(
-            text(
-                "UPDATE administrative_order_documents "
-                "SET order_number = 'MUTATED' WHERE id = :document_id"
-            ),
-            {"document_id": str(document.id)},
-        )
-        db.commit()
-    db.rollback()
+    # Execute through the exact DBAPI connection held by this session so
+    # the SQLite trigger assertions cannot silently run on a different bind.
+    connection = db.connection()
+    assert connection.exec_driver_sql(
+        "SELECT COUNT(*) FROM administrative_order_documents WHERE id = ?",
+        (str(document.id),),
+    ).scalar_one() == 1
 
     with pytest.raises(IntegrityError):
-        db.execute(
-            text(
-                "DELETE FROM administrative_order_documents "
-                "WHERE id = :document_id"
-            ),
-            {"document_id": str(document.id)},
+        connection.exec_driver_sql(
+            "UPDATE administrative_order_documents "
+            "SET order_number = 'MUTATED' WHERE id = ?",
+            (str(document.id),),
         )
-        db.commit()
+    db.rollback()
+
+    connection = db.connection()
+    with pytest.raises(IntegrityError):
+        connection.exec_driver_sql(
+            "DELETE FROM administrative_order_documents WHERE id = ?",
+            (str(document.id),),
+        )
     db.rollback()
