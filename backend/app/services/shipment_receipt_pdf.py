@@ -287,6 +287,7 @@ def generate_shipment_receipt_pdf(
         "pending": "لم تستلم",
         "received": "مستلمة",
         "damaged": "متضررة / حجر",
+        "quarantined": "محجورة / إحالة للمختبر",
         "rejected": "مرفوضة مختبرياً",
         "missing": "مفقودة",
     }
@@ -325,7 +326,8 @@ def generate_shipment_receipt_pdf(
     summary_text = (
         f"الإجمالي: {len(items)}  |  مستلمة: {counts.get('received', 0)}"
         f"  |  معلقة: {counts.get('pending', 0)}"
-        f"  |  متضررة/محجورة: {counts.get('damaged', 0)}"
+        f"  |  متضررة: {counts.get('damaged', 0)}"
+        f"  |  محجورة: {counts.get('quarantined', 0)}"
         f"  |  مرفوضة: {counts.get('rejected', 0)}"
         f"  |  مفقودة: {counts.get('missing', 0)}"
     )
