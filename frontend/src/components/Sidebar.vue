@@ -108,29 +108,29 @@ const navGroups = computed(() => [
   {
     title: L.nav.operations,
     items: [
-      { path: '/dashboard', label: locale === 'ar' ? 'لوحة القيادة' : 'Dashboard', icon: ICONS.dashboard, permission: 'view_dashboard' },
-      { path: '/specimens', label: locale === 'ar' ? 'العينات والشحنات' : 'Specimens & shipments', icon: ICONS.transactions, permission: 'view_specimens' },
+      { path: '/dashboard', label: locale.value === 'ar' ? 'لوحة القيادة' : 'Dashboard', icon: ICONS.dashboard, permission: 'view_dashboard' },
+      { path: '/specimens', label: locale.value === 'ar' ? 'العينات والشحنات' : 'Specimens & shipments', icon: ICONS.transactions, permission: 'view_specimens' },
     ],
   },
   {
     title: L.nav.admin,
     items: [
       { path: '/organizations', label: L.nav.organizations, icon: ICONS.organizations, permission: 'view_organizations' },
-      { path: '/users', label: locale === 'ar' ? 'إدارة المستخدمين' : 'User management', icon: ICONS.users, permission: 'view_users' },
-      { path: '/form-templates', label: locale === 'ar' ? 'مكتبة النماذج' : 'Form library', icon: ICONS.doc, permission: 'view_specimens' },
+      { path: '/users', label: locale.value === 'ar' ? 'إدارة المستخدمين' : 'User management', icon: ICONS.users, permission: 'view_users' },
+      { path: '/form-templates', label: locale.value === 'ar' ? 'مكتبة النماذج' : 'Form library', icon: ICONS.doc, permission: 'view_specimens' },
       { path: '/auditlogs', label: L.nav.auditLogs, icon: ICONS.auditLogs, permission: 'view_audit_logs' },
     ],
   },
   {
     title: L.nav.reports,
     items: [
-      { path: '/specimen-reports', label: locale === 'ar' ? 'تقارير العينات' : 'Specimen reports', icon: ICONS.reports, permission: 'view_specimens' },
+      { path: '/specimen-reports', label: locale.value === 'ar' ? 'تقارير العينات' : 'Specimen reports', icon: ICONS.reports, permission: 'view_specimens' },
     ],
   },
   {
     title: L.nav.system,
     items: [
-      { path: '/profile', label: locale === 'ar' ? 'الملف الشخصي وأمان الحساب' : 'Profile & account security', icon: ICONS.user },
+      { path: '/profile', label: locale.value === 'ar' ? 'الملف الشخصي وأمان الحساب' : 'Profile & account security', icon: ICONS.user },
       { path: '/devices', label: L.nav.devices, icon: ICONS.settings, permission: 'use_devices' },
     ],
   },
