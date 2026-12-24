@@ -38,9 +38,14 @@
    <span class="rounded-full px-3 py-1 text-xs font-medium" :class="mfaEnabled?'bg-emerald-100 text-emerald-800':'bg-amber-100 text-amber-800'">{{mfaEnabled?(locale==='ar'?'مفعّلة':'Enabled'):(locale==='ar'?'غير مفعّلة':'Not enabled')}}</span>
   </div>
   <p v-if="mfaError" role="alert" class="rounded bg-red-50 p-3 text-sm text-red-700">{{mfaError}}</p>
-  <button v-if="!mfaEnabled && !enrollment" type="button" @click="startEnrollment" :disabled="mfaLoading || auth.user?.must_change_password" class="rounded-lg bg-blue-700 px-4 py-2 text-sm text-white disabled:opacity-50">
-   {{mfaLoading?(locale==='ar'?'جارٍ الإعداد...':'Preparing...'):(locale==='ar'?'إعداد المصادقة الثنائية':'Set up two-factor authentication')}}
-  </button>
+  <div v-if="!mfaEnabled && !enrollment" class="grid max-w-md gap-2">
+   <label class="text-sm">{{ locale==='ar'?'أعد إدخال كلمة المرور الحالية لتأكيد هويتك':'Re-enter your current password to confirm your identity' }}
+    <input v-model="mfaCurrentPassword" type="password" autocomplete="current-password" required maxlength="128" class="mt-1 w-full rounded border p-2"/>
+   </label>
+   <button type="button" @click="startEnrollment" :disabled="mfaLoading || auth.user?.must_change_password || !mfaCurrentPassword" class="w-fit rounded-lg bg-blue-700 px-4 py-2 text-sm text-white disabled:opacity-50">
+    {{mfaLoading?(locale==='ar'?'جارٍ الإعداد...':'Preparing...'):(locale==='ar'?'تأكيد كلمة المرور وبدء الإعداد':'Verify password and begin setup')}}
+   </button>
+  </div>
   <div v-if="enrollment" class="grid gap-4 sm:grid-cols-[180px_1fr]">
    <img :src="enrollment.qr_data_url" alt="TOTP enrollment QR code" class="h-44 w-44 border bg-white p-2"/>
    <div class="space-y-2 text-sm">
@@ -72,11 +77,11 @@ import {useLocale} from '../composables/useLocale'
 const auth=useAuthStore(),router=useRouter()
 const {locale,direction}=useLocale()
 const current=ref(''),next=ref(''),confirm=ref(''),saving=ref(false),error=ref(''),notice=ref('')
-const mfaEnabled=ref(false),mfaLoading=ref(false),mfaError=ref(''),enrollment=ref(null),mfaCode=ref(''),recoveryCodes=ref([])
+const mfaEnabled=ref(false),mfaLoading=ref(false),mfaError=ref(''),enrollment=ref(null),mfaCode=ref(''),mfaCurrentPassword=ref(''),recoveryCodes=ref([])
 function roleLabel(r){return ({admin:locale.value==='ar'?'مدير النظام':'Administrator',supervisor:locale.value==='ar'?'مشرف':'Supervisor',user:locale.value==='ar'?'موظف تشغيل':'Operator',auditor:locale.value==='ar'?'مدقق':'Auditor'})[r]||'—'}
 async function change(){error.value='';notice.value='';if(next.value!==confirm.value){error.value=locale.value==='ar'?'كلمتا المرور الجديدتان غير متطابقتين.':'New passwords do not match.';return}if(current.value===next.value){error.value=locale.value==='ar'?'يجب اختيار كلمة مرور مختلفة عن الحالية.':'Choose a password different from the current one.';return}saving.value=true;try{await auth.changePassword(current.value,next.value);current.value='';next.value='';confirm.value='';notice.value=locale.value==='ar'?'تم تغيير كلمة المرور. سجّل الدخول مجدداً.':'Password changed. Please sign in again.';await router.replace('/')}catch(e){error.value=e.apiMessage|| (locale.value==='ar'?'تعذر تغيير كلمة المرور.':'Could not change password.')}finally{saving.value=false}}
 async function loadMfaStatus(){try{const response=await authApi.mfaStatus();mfaEnabled.value=!!response.data?.enabled}catch(e){mfaError.value=e.apiMessage||'Unable to load MFA status'}}
-async function startEnrollment(){mfaLoading.value=true;mfaError.value='';try{const response=await authApi.mfaEnrollStart();enrollment.value=response.data;mfaCode.value=''}catch(e){mfaError.value=e.apiMessage||'Could not start MFA enrollment'}finally{mfaLoading.value=false}}
+async function startEnrollment(){mfaLoading.value=true;mfaError.value='';try{const response=await authApi.mfaEnrollStart({current_password:mfaCurrentPassword.value});enrollment.value=response.data;mfaCode.value='';mfaCurrentPassword.value=''}catch(e){mfaError.value=e.apiMessage||'Could not start MFA enrollment'}finally{mfaLoading.value=false}}
 async function verifyEnrollment(){mfaLoading.value=true;mfaError.value='';try{const response=await authApi.mfaEnrollVerify({code:mfaCode.value});mfaEnabled.value=true;recoveryCodes.value=response.data?.recovery_codes||[];enrollment.value=null;mfaCode.value='';await auth.loadProfile(true)}catch(e){mfaError.value=e.apiMessage||'MFA verification failed'}finally{mfaLoading.value=false}}
 async function copyRecoveryCodes(){try{await navigator.clipboard.writeText(recoveryCodes.value.join('\n'))}catch{mfaError.value=locale.value==='ar'?'تعذر النسخ؛ انسخ الرموز يدوياً.':'Copy failed; copy the codes manually.'}}
 onMounted(loadMfaStatus)
