@@ -2,6 +2,14 @@ name: ClamAV Integration
 
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - "backend/app/services/malware_scanner.py"
+      - "backend/app/services/archive_crypto.py"
+      - "backend/app/api/v1/administrative_orders.py"
+      - "backend/tests/test_malware_scanner.py"
+      - "docker-compose.prod.yml"
+      - ".github/workflows/clamav-integration.yml"
   pull_request:
     paths:
       - "backend/app/services/malware_scanner.py"
