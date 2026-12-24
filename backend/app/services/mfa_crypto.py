@@ -129,6 +129,6 @@ def verify_recovery_code(code: str, hashed_code: str) -> bool:
     from app.services.security import verify_password
 
     normalized = code.replace("-", "").replace(" ", "").upper()
-    if len(normalized) != 12 or any(ch not in "0123456789ABCDEF" for ch in normalized):
+    if len(normalized) != 32 or any(ch not in "0123456789ABCDEF" for ch in normalized):
         return False
     return verify_password(normalized, hashed_code)
