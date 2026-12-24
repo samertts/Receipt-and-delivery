@@ -249,6 +249,7 @@ async def archive_organization_order(
 def list_employee_orders(
     user_id: str,
     request: Request,
+    response: Response,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_permission("view_users")),
 ):
@@ -271,6 +272,7 @@ def list_employee_orders(
         ),
         db=db,
     )
+    response.headers["Cache-Control"] = "private, no-store"
     return [_document_summary(row) for row in rows]
 
 
@@ -278,6 +280,7 @@ def list_employee_orders(
 def list_organization_orders(
     org_id: str,
     request: Request,
+    response: Response,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_permission("manage_organizations")),
 ):
