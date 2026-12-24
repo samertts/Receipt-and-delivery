@@ -1,6 +1,6 @@
 # BLS-Track — Official Receipts, Staff Import and Lightweight Data Assistant
 
-Status: implementation in progress on `feature/bls-receipts-staff-ai-2026`.
+Status: implementation in progress on `feature/bls-receipts-staff-ai-2026`.\nArabic companion: [BLS_TRACK_RECEIPTS_STAFF_AI.ar.md](BLS_TRACK_RECEIPTS_STAFF_AI.ar.md). Keep both versions synchronized.
 This document separates shipped code in this branch from the staff onboarding design that still requires a database migration and explicit verification rules.
 
 ## 1. Institutional branding
