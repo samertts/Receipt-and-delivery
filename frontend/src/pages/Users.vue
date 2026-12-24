@@ -61,17 +61,42 @@
           <tr v-for="u in filteredUsers" :key="u.id" class="border-t border-slate-100">
             <td class="p-3 font-medium">{{u.full_name}}</td><td class="p-3"><input v-if="canManage" :value="u.employee_code || ''" maxlength="80" class="w-28 rounded border p-1" @change="changeUser(u,{employee_code:$event.target.value})"/><span v-else>{{u.employee_code || '—'}}</span></td><td class="p-3 font-mono">{{u.username}}</td>
             <td class="p-3"><select v-if="canManage && u.id!==auth.user?.id && (auth.isAdmin || ['user','auditor'].includes(u.role))" :value="u.role" class="rounded border p-1" @change="changeUser(u,{role:$event.target.value})"><option value="user">موظف</option><option v-if="auth.isAdmin" value="supervisor">مشرف</option><option value="auditor">مدقق</option><option v-if="auth.isAdmin" value="admin">مدير نظام</option></select><span v-else>{{roleLabel(u.role)}}</span></td>
-            <td class="p-3"><select v-if="canManage" :value="u.organization_id || ''" class="max-w-44 rounded border p-1" @change="changeUser(u,{organization_id:$event.target.value})"><option v-if="u.role==='admin'" value="">غير مربوط</option><option v-if="u.organization_id && !organizations.some(o=>o.id===u.organization_id)" :value="u.organization_id">{{organizationName(u.organization_id)}}</option><option v-for="o in organizations" :key="o.id" :value="o.id">{{o.name}}</option></select><span v-else>{{organizationName(u.organization_id)}}</span></td>
-            <td class="p-3"><input v-if="canManage" :value="u.job_title || ''" maxlength="180" class="w-40 rounded border p-1" @change="changeUser(u,{job_title:$event.target.value})"/><span v-else>{{u.job_title || '—'}}</span></td>
-            <td class="p-3"><input v-if="canManage" :value="u.grade || ''" maxlength="40" class="w-28 rounded border p-1" @change="changeUser(u,{grade:$event.target.value})"/><span v-else>{{u.grade || '—'}}</span></td>
-            <td class="p-3"><select v-if="canManage" :value="u.employment_status || 'active'" class="rounded border p-1" @change="changeUser(u,{employment_status:$event.target.value})"><option value="active">على الملاك</option><option value="transferred">منقول</option><option value="seconded">منتدب</option><option value="leave">إجازة</option><option value="retired">متقاعد</option><option value="terminated">منتهي الخدمة</option></select><span v-else>{{u.employment_status || '—'}}</span></td>
+            <td class="p-3">{{organizationName(u.organization_id)}}</td>
+            <td class="p-3">{{u.job_title || '—'}}</td>
+            <td class="p-3">{{u.grade || '—'}}</td>
+            <td class="p-3">{{employmentStatusLabel(u.employment_status)}}</td>
             <td class="p-3"><span :class="u.status==='active'?'text-emerald-700':'text-red-700'">{{u.status==='active'?'فعال':'معطل'}}</span></td>
-            <td v-if="canManage" class="p-3"><button v-if="u.id!==auth.user?.id && (auth.isAdmin || ['user','auditor'].includes(u.role))" @click="changeUser(u,{status:u.status==='active'?'inactive':'active'})" class="rounded border px-2 py-1 text-xs" :class="u.status==='active'?'border-red-200 text-red-700':'border-emerald-200 text-emerald-700'">{{u.status==='active'?'تعطيل الحساب':'إعادة التفعيل'}}</button><span v-else class="text-xs text-slate-400">{{u.id===auth.user?.id?'الحساب الحالي':'إدارة المدير فقط'}}</span></td>
+            <td v-if="canManage" class="p-3 space-y-1">
+              <button v-if="u.id!==auth.user?.id && (auth.isAdmin || ['user','auditor'].includes(u.role))" @click="openStaffChange(u)" class="block rounded border border-blue-200 px-2 py-1 text-xs text-blue-700">تغيير إداري</button>
+              <button v-if="u.id!==auth.user?.id && (auth.isAdmin || ['user','auditor'].includes(u.role))" @click="changeUser(u,{status:u.status==='active'?'inactive':'active'})" class="block rounded border px-2 py-1 text-xs" :class="u.status==='active'?'border-red-200 text-red-700':'border-emerald-200 text-emerald-700'">{{u.status==='active'?'تعطيل الحساب':'إعادة التفعيل'}}</button>
+              <span v-if="u.id===auth.user?.id || (!auth.isAdmin && !['user','auditor'].includes(u.role))" class="text-xs text-slate-400">{{u.id===auth.user?.id?'الحساب الحالي':'إدارة المدير فقط'}}</span>
+            </td>
           </tr>
           <tr v-if="!filteredUsers.length"><td :colspan="canManage?10:9" class="p-8 text-center text-slate-400">لا توجد حسابات مطابقة.</td></tr>
         </tbody>
       </table>
     </section>
+
+    <div v-if="staffChangeUser" class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-3" @click.self="staffChangeUser=null">
+      <section class="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl bg-white p-5 shadow-xl" dir="rtl">
+        <div class="mb-4 flex items-center justify-between"><h2 class="text-lg font-bold">تسجيل تغيير إداري — {{staffChangeUser.full_name}}</h2><button type="button" class="rounded border px-3 py-1" @click="staffChangeUser=null">إغلاق</button></div>
+        <p class="mb-3 text-sm text-slate-600">لا يُحفظ نقل الموظف أو تغيير عنوانه أو درجته أو حالته الوظيفية دون بيانات الأمر الإداري.</p>
+        <form class="grid gap-3 sm:grid-cols-2" @submit.prevent="submitStaffChange">
+          <label class="text-sm">المؤسسة<input :value="organizationName(staffChangeUser.organization_id)" disabled class="mt-1 w-full rounded border bg-slate-100 p-2"/></label>
+          <label class="text-sm">المؤسسة الجديدة<select v-model="staffChangeForm.organization_id" class="mt-1 w-full rounded border p-2"><option v-for="o in organizations" :key="o.id" :value="o.id">{{o.name}} — {{o.code}}</option></select></label>
+          <label class="text-sm">العنوان الوظيفي الجديد<input v-model.trim="staffChangeForm.job_title" maxlength="180" class="mt-1 w-full rounded border p-2"/></label>
+          <label class="text-sm">الدرجة / المرحلة الجديدة<input v-model.trim="staffChangeForm.grade" maxlength="40" class="mt-1 w-full rounded border p-2"/></label>
+          <label class="text-sm">الحالة الوظيفية<select v-model="staffChangeForm.employment_status" class="mt-1 w-full rounded border p-2"><option value="active">على الملاك</option><option value="transferred">منقول</option><option value="seconded">منتدب</option><option value="leave">إجازة</option><option value="retired">متقاعد</option><option value="terminated">منتهي الخدمة</option></select></label>
+          <label class="text-sm">رقم الأمر الإداري<input v-model.trim="staffChangeForm.administrative_order_number" required maxlength="100" class="mt-1 w-full rounded border p-2"/></label>
+          <label class="text-sm">تاريخ الأمر الإداري<input v-model="staffChangeForm.administrative_order_date" type="date" required class="mt-1 w-full rounded border p-2"/></label>
+          <label class="text-sm">الجهة المصدرة للأمر<input v-model.trim="staffChangeForm.administrative_issuing_authority" required maxlength="180" placeholder="مثال: دائرة صحة بابل / قسم الموارد البشرية" class="mt-1 w-full rounded border p-2"/></label>
+          <label class="text-sm">تاريخ نفاذ القرار<input v-model="staffChangeForm.administrative_effective_date" type="date" class="mt-1 w-full rounded border p-2"/></label>
+          <label class="text-sm sm:col-span-2">ملاحظات / مرجع المستند<input v-model.trim="staffChangeForm.administrative_notes" maxlength="2000" class="mt-1 w-full rounded border p-2"/></label>
+          <div class="sm:col-span-2 flex justify-end gap-2"><button type="button" class="rounded border px-4 py-2" @click="staffChangeUser=null">إلغاء</button><button :disabled="saving" class="rounded bg-blue-700 px-5 py-2 text-white disabled:opacity-50">{{saving?'جارٍ التسجيل...':'حفظ التغيير والأمر الإداري'}}</button></div>
+        </form>
+      </section>
+    </div>
+
     <footer class="flex flex-wrap items-center justify-between gap-3 text-sm text-slate-600">
       <span>عدد الحسابات: {{totalUsers}} — الصفحة {{currentPage}} من {{pageCount}}</span>
       <div class="flex gap-2"><button :disabled="currentPage<=1" @click="loadUsers(currentPage-1)" class="rounded border px-3 py-1.5 disabled:opacity-40">السابق</button><button :disabled="currentPage>=pageCount" @click="loadUsers(currentPage+1)" class="rounded border px-3 py-1.5 disabled:opacity-40">التالي</button></div>
@@ -105,9 +130,16 @@ const importAnalysis = ref(null)
 const analyzingImport = ref(false)
 const canManage = computed(() => auth.hasPermission('manage_users'))
 const form = reactive({ username:'', full_name:'', password:'', role:'user', organization_id:'', employee_code:'', job_title:'', grade:'' })
+const staffChangeUser = ref(null)
+const staffChangeForm = reactive({organization_id:'',job_title:'',grade:'',employment_status:'active',administrative_order_number:'',administrative_order_date:'',administrative_issuing_authority:'',administrative_effective_date:'',administrative_notes:''})
 const filteredUsers = computed(() => users.value)
 function roleLabel(role) { return ({admin:'مدير نظام',supervisor:'مشرف',user:'موظف تشغيل',auditor:'مدقق'})[role] || role }
 function organizationName(id) { return organizations.value.find(o=>o.id===id)?.name || (id?'مؤسسة غير معروفة':'غير مربوط') }
+function employmentStatusLabel(status) { return ({active:'على الملاك',transferred:'منقول',seconded:'منتدب',leave:'إجازة',retired:'متقاعد',terminated:'منتهي الخدمة'})[status] || 'غير محدد' }
+function openStaffChange(user) {
+  staffChangeUser.value=user
+  Object.assign(staffChangeForm,{organization_id:user.organization_id || '',job_title:user.job_title || '',grade:user.grade || '',employment_status:user.employment_status || 'active',administrative_order_number:'',administrative_order_date:'',administrative_issuing_authority:'',administrative_effective_date:'',administrative_notes:''})
+}
 async function loadUsers(page = 1) {
   error.value=''
   const response=await usersApi.list({
@@ -152,6 +184,17 @@ async function changeUser(user, patch) {
   error.value='';notice.value=''
   try { await usersApi.update(user.id,patch);notice.value='تم تحديث الحساب.';await loadUsers() }
   catch(e) { error.value=e.apiMessage || 'تعذر تحديث الحساب.';await loadUsers().catch(()=>{}) }
+}
+async function submitStaffChange() {
+  if (!staffChangeUser.value) return
+  saving.value=true;error.value='';notice.value=''
+  try {
+    await usersApi.update(staffChangeUser.value.id,{...staffChangeForm,organization_id:staffChangeForm.organization_id || null})
+    notice.value='تم تسجيل التغيير الإداري وربطه ببيانات الأمر.'
+    staffChangeUser.value=null
+    await loadUsers(currentPage.value)
+  } catch(e) { error.value=e.apiMessage || 'تعذر تسجيل التغيير الإداري.' }
+  finally { saving.value=false }
 }
 onMounted(async()=>{try{await Promise.all([loadUsers(),loadOrganizations()])}catch(e){error.value=e.apiMessage||'تعذر تحميل بيانات المستخدمين والمؤسسات.'}})
 </script>
