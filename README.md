@@ -58,6 +58,8 @@ BLS-Track نظام متخصص لتسجيل وتتبع **العينات المخ�
 
 ### الوثائق الأساسية
 
+- [فهرس الوثائق المرجعية | Documentation index](DOCUMENTATION_INDEX.md)
+
 - [العمارة التقنية | Architecture](ARCHITECTURE.md)
 - [سياسة الأمن | Security](SECURITY.md)
 - [ضوابط التشغيل والإصدار | Operations](docs/BLS_TRACK_OPERATIONS.md)
@@ -120,5 +122,7 @@ The target is a central service in an approved Iraqi public-sector/health enviro
 Do not use real patient/specimen data or claim production readiness until every blocker is closed with documented evidence.
 
 ### Repository documentation
+
+- [Documentation index | فهرس الوثائق المرجعية](DOCUMENTATION_INDEX.md)
 
 See the links in the Arabic section above. The same documents contain the corresponding English requirements and instructions.
