@@ -38,7 +38,7 @@ The following items exist in source code on the development branch. Their presen
 
 | Area | Current state | Production evidence still required |
 |---|---|---|
-| MFA administrative recovery | Two-person API implemented on isolated branch `security/mfa-admin-recovery-2026-12`; not merged or accepted | Exact-head CI, independent security review, three-person recovery drill, approved target-notification channel and distributed endpoint rate limits |
+| MFA administrative recovery | Two-person API implemented in Draft PR #49; not merged or accepted. See [implementation status](security/MFA_ADMIN_RECOVERY_IMPLEMENTATION.md). | Exact-head CI, independent security review, three-person recovery drill, approved target-notification channel and distributed endpoint rate limits |
 | MFA key lifecycle | Dedicated key required; staged rotation procedure is documented, but operational key escrow/recovery drill is not evidenced | Test rotation and recovery with independent escrow custodians; record evidence |
 | MFA security acceptance | TOTP implemented in development | Exact-head CI, concurrency, threat review and field recovery drill |
 | Tenant/facility isolation | Organization-subtree checks exist; full national tenant isolation not certified | Negative IDOR tests for all APIs, exports, attachments, jobs, sync and WebSockets |
