@@ -14,6 +14,8 @@ from app.core.exceptions import UnauthorizedError, ValidationError
 from app.core.security import validate_password_strength
 from app.models.blacklisted_token import BlacklistedToken
 from app.models.user import User
+from app.models.user_mfa import UserMFA
+from app.services.mfa_service import MFAService
 from app.repositories import UserRepository
 from app.services.security import (
     create_access_token,
@@ -52,6 +54,22 @@ class AuthService:
             )
             raise UnauthorizedError("الحساب غير نشط")
 
+        mfa_credential = (
+            self.db.query(UserMFA)
+            .filter(UserMFA.user_id == str(user.id))
+            .first()
+        )
+        if mfa_credential and mfa_credential.enabled:
+            challenge_token = MFAService(self.db).create_login_challenge(user)
+            log_audit(
+                user_id=str(user.id),
+                action_type="mfa_challenge_created",
+                request=request,
+                details=f"إنشاء تحدي مصادقة ثنائية للمستخدم: {user.username}",
+                db=self.db,
+            )
+            return {"mfa_required": True, "challenge_token": challenge_token}
+
         access_token = create_access_token(
             sub=user.username, role=user.role, token_version=user.token_version
         )
@@ -63,6 +81,35 @@ class AuthService:
             action_type="login_success",
             request=request,
             details=f"تسجيل دخول ناجح: {user.username} ({user.role})",
+            db=self.db,
+        )
+        return {
+            "access_token": access_token,
+            "refresh_token": refresh_token,
+            "mfa_enrollment_required": MFAService.is_mandatory_role(user),
+        }
+
+    def verify_mfa_login(
+        self,
+        challenge_token: str,
+        code: str | None = None,
+        recovery_code: str | None = None,
+        request: Any = None,
+    ) -> dict[str, Any]:
+        user = MFAService(self.db).verify_login_challenge(
+            challenge_token, code=code, recovery_code=recovery_code
+        )
+        access_token = create_access_token(
+            sub=user.username, role=user.role, token_version=user.token_version
+        )
+        refresh_token = create_refresh_token(
+            sub=user.username, token_version=user.token_version
+        )
+        log_audit(
+            user_id=str(user.id),
+            action_type="mfa_login_success",
+            request=request,
+            details=f"تسجيل دخول ناجح بالمصادقة الثنائية: {user.username}",
             db=self.db,
         )
         return {"access_token": access_token, "refresh_token": refresh_token}
