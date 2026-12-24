@@ -49,7 +49,7 @@ The web client provides explicit **Download PDF** and **Open for printing** cont
 
 ### Current implementation in this branch
 
-`backend/app/services/staff_excel_assistant.py` is an offline, deterministic spreadsheet assistant. It:
+`backend/app/services/staff_excel_assistant.py` is an offline, deterministic spreadsheet assistant, exposed to authorized administrators/supervisors through `POST /api/users/import/analysis` and the Users page preview panel. It:
 - Normalizes common Arabic and English column headings.
 - Suggests mappings for full name, employee code, job designation, laboratory specialty, organization code and username.
 - Uses exact synonym matching and fuzzy string similarity with conservative confidence thresholds.
