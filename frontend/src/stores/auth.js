@@ -22,6 +22,7 @@ export const useAuthStore = defineStore('auth', () => {
     user.value = profile
     permissions.value = profile?.permissions || []
     roles.value = profile?.roles || []
+    mfaEnrollmentRequired.value = ['admin', 'supervisor'].includes(profile?.role) && profile?.mfa_enabled !== true
     setSession({ user: user.value })
     if (persistOffline) cacheOfflineProfile(profile).catch(() => {})
     return profile
@@ -30,6 +31,7 @@ export const useAuthStore = defineStore('auth', () => {
   async function login(username, password) {
     const response = await authApi.login({ username, password })
     if (response.data?.mfa_required) {
+      mfaEnrollmentRequired.value = false
       return { mfaRequired: true, challengeToken: response.data.challenge_token }
     }
     mfaEnrollmentRequired.value = !!response.data?.mfa_enrollment_required
@@ -107,6 +109,7 @@ export const useAuthStore = defineStore('auth', () => {
     token.value = ''
     refreshToken.value = ''
     sessionLoaded.value = true
+    mfaEnrollmentRequired.value = false
     clearSession()
     await clearOfflineProfile().catch(() => {})
   }
