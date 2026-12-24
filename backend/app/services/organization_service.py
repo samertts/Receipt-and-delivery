@@ -101,6 +101,7 @@ class OrganizationService:
                             parent_organization_id: str | None = None,
                             facility_level: str | None = None, status: str | None = None,
                             logo_path: str | None = None,
+                            responsible_user_id: str | None = None,
                             request: Any = None, current_user: User | None = None) -> Organization:
         org = self.repo.get(org_id)
         if not org:
@@ -108,6 +109,19 @@ class OrganizationService:
         if current_user is not None:
             require_organization_access(self.db, current_user, org_id, active_only=False)
         updates: dict[str, Any] = {}
+        changes: dict[str, dict[str, str]] = {}
+        if responsible_user_id is not None:
+            responsible = self.db.query(User).filter(
+                User.id == responsible_user_id, User.status == "active",
+                User.employment_status == "active", User.organization_id == org_id,
+            ).first()
+            if not responsible:
+                raise ValidationError("المسؤول المحدد يجب أن يكون موظفاً فعالاً تابعاً للمؤسسة نفسها")
+            if org.responsible_user_id != responsible_user_id:
+                changes["responsible_user_id"] = {
+                    "old": org.responsible_user_id or "", "new": responsible_user_id
+                }
+            updates["responsible_user_id"] = responsible_user_id
         for key, value in (("name", name), ("address", address), ("phone", phone),
                            ("email", email), ("org_type", org_type),
                            ("governorate", governorate), ("facility_level", facility_level),
@@ -140,7 +154,9 @@ class OrganizationService:
             org = self.repo.update(org_id, **updates)
         log_audit(user_id=str(current_user.id) if current_user else "system",
                   action_type="org_updated", request=request,
-                  details=f"تحديث مؤسسة: {org.name}", db=self.db)
+                  details=f"تحديث مؤسسة: {org.name}",
+                  changes_json=__import__("json").dumps(changes, ensure_ascii=False, sort_keys=True),
+                  db=self.db)
         return org
 
     def delete_organization(self, org_id: str, request: Any = None,
