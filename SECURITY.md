@@ -1,4 +1,4 @@
-# Security Policy - نظام إدارة الاستلام المختبري
+# Security Policy — BLS-Track
 
 ## Authentication
 
