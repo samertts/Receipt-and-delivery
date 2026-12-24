@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import io
 import os
 import re
@@ -174,10 +175,17 @@ async def _archive_order(
                 f"أرشفة أمر إداري: type={target_type}; target={target_id}; "
                 f"order={normalized_number}; sha256={digest}"
             ),
-            changes_json=(
-                '{"target_type":"' + target_type + '","target_id":"' + target_id
-                + '","order_number":"' + normalized_number.replace('"', "") 
-                + '","sha256":"' + digest + '"}'
+            changes_json=json.dumps(
+                {
+                    "target_type": target_type,
+                    "target_id": target_id,
+                    "order_number": normalized_number,
+                    "sha256": digest,
+                    "size_bytes": len(normalized),
+                    "content_type": content_type,
+                },
+                ensure_ascii=False,
+                sort_keys=True,
             ),
             db=db,
         )
