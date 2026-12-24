@@ -103,7 +103,8 @@ def update_transaction(
         current_user=current_user,
     )
     background_tasks.add_task(
-        notification_manager.publish,
+        notification_manager.publish_to_users,
+        transaction_notification_recipients(db, transaction),
         build_transaction_notification(
             event="status_changed" if "status" in update_data else "updated",
             transaction_id=str(transaction.id),
@@ -133,7 +134,8 @@ def transition_custody(
     )
     transaction = svc.get_transaction(txn_id, current_user=current_user)
     background_tasks.add_task(
-        notification_manager.publish,
+        notification_manager.publish_to_users,
+        transaction_notification_recipients(db, transaction),
         build_transaction_notification(
             event="status_changed",
             transaction_id=str(transaction.id),
@@ -157,7 +159,8 @@ def delete_transaction(
     transaction = svc.get_transaction(txn_id, current_user=current_user)
     svc.delete_transaction(txn_id, request=request, current_user=current_user)
     background_tasks.add_task(
-        notification_manager.publish,
+        notification_manager.publish_to_users,
+        transaction_notification_recipients(db, transaction),
         build_transaction_notification(
             event="deleted",
             transaction_id=str(transaction.id),
