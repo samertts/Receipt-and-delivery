@@ -5,10 +5,10 @@
       <div class="flex items-center gap-2"><span class="text-xs text-slate-500">آخر 30 يوماً</span><button @click="load" :disabled="loading" class="rounded-lg border px-3 py-2 text-sm">تحديث البيانات</button></div>
     </header>
     <p v-if="error" role="alert" class="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{{error}}</p>
-    <section v-if="loading&&!report" class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><div v-for="n in 8" :key="n" class="h-24 animate-pulse rounded-xl border bg-slate-100"/></section>
+    <section v-if="loading&&!report" class="grid grid-cols-2 gap-2 sm:grid-cols-2 sm:gap-3 xl:grid-cols-4"><div v-for="n in 8" :key="n" class="h-24 animate-pulse rounded-xl border bg-slate-100"/></section>
     <template v-if="report">
-      <section class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <article v-for="card in cards" :key="card.key" class="rounded-xl border border-slate-200 bg-white p-4"><p class="text-xs text-slate-500">{{card.label}}</p><p class="mt-2 text-3xl font-bold tabular-nums" :class="card.tone||'text-slate-900'">{{card.value}}</p></article>
+      <section class="grid grid-cols-2 gap-2 sm:grid-cols-2 sm:gap-3 xl:grid-cols-4">
+        <article v-for="card in cards" :key="card.key" class="min-w-0 rounded-xl border border-slate-200 bg-white p-3 sm:p-4"><p class="text-xs leading-5 text-slate-500">{{card.label}}</p><p class="mt-2 text-2xl font-bold tabular-nums sm:text-3xl" :class="card.tone||'text-slate-900'">{{card.value}}</p></article>
       </section>
       <section class="grid gap-4 lg:grid-cols-2">
         <article class="rounded-xl border bg-white p-4"><div class="mb-3 flex items-center justify-between"><h2 class="font-semibold">توزيع حالات العينات</h2><router-link to="/specimens" class="text-xs text-blue-700 underline">فتح العينات</router-link></div><div v-for="(count,key) in report.specimens_by_status" :key="key" class="flex items-center justify-between border-t py-2 text-sm"><span>{{statusLabel(key)}}</span><b class="tabular-nums">{{count}}</b></div><p v-if="!Object.keys(report.specimens_by_status||{}).length" class="py-4 text-sm text-slate-400">لا توجد بيانات ضمن الفترة.</p></article>
