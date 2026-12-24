@@ -2,6 +2,14 @@ name: ClamAV Integration
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - feature/bls-archive-secure-storage-2026
+    paths:
+      - "backend/app/services/malware_scanner.py"
+      - "backend/tests/test_malware_scanner_integration.py"
+      - "docker-compose.prod.yml"
+      - ".github/workflows/clamav-integration.yml"
   pull_request:
     paths:
       - "backend/app/services/malware_scanner.py"
