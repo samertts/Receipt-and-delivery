@@ -60,11 +60,16 @@ Core integration:
 - PR #39 is a SQLAlchemy 2.1 experiment based on the security refresh; it must not block that refresh.
 
 Separate feature stack:
+- PR #25 UI modernization targets the BLS integration lane; PR #44 security automation is stacked on PR #25.
 - PR #26 staff/receipts targets the BLS integration lane.
 - PR #28 staff lifecycle is stacked on PR #26.
 - PR #29 administrative order archive is stacked on PR #28.
-- PR #32 device-local OCR is stacked on PR #29.
-- PR #25 UI modernization is a separate workstream against the BLS integration lane.
+- PR #32 device-local OCR is stacked on PR #29; PR #41 GitHub automation is stacked on PR #32; PR #45 ClamAV quarantine is stacked on PR #41.
+- PR #46 GULA integration contract is an independent main-based workstream.
+- PR #49 two-person MFA recovery is stacked on PR #38.
+- PR #40 repository governance targets the BLS integration lane.
+
+The #25/#26 feature branches contain overlapping backend files with the latest core changes. They require deliberate file-by-file reconciliation; do not force a blind rebase. PRs #34–#38 and #40 have been synchronized to the current BLS core; PR #39 and #49 have been synchronized to the current PR #38 head. Exact-head CI remains required.
 
 This graph does not imply that every PR should merge. Each branch must pass its own tests and review.
 
@@ -152,7 +157,7 @@ Do not claim production readiness until all applicable gates have evidence.
 
 ## 8. Repository cleanup plan
 
-The repository snapshot contains 40 branches and 121 top-level Markdown files, including historical reports. Cleanup is staged to avoid destroying parallel work:
+The repository snapshot contains 48 branches, 18 open PRs and 121 top-level Markdown files, including historical reports. Of the 29 branches not represented by an open PR head, 23 have no unique commits against the BLS integration lane and are cleanup candidates; six retain unique commits and require owner review. No branch was deleted. Cleanup is staged to avoid destroying parallel work:
 
 1. Establish this governance and documentation index.
 2. Map all open PRs to the branch graph and verify exact-head CI.
