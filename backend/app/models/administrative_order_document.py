@@ -23,10 +23,10 @@ class AdministrativeOrderDocument(UUIDMixin, TimestampMixin, Base):
 
     target_type: Mapped[str] = mapped_column(String(20), nullable=False, index=True)
     employee_id: Mapped[str | None] = mapped_column(
-        ForeignKey("users.id", ondelete="RESTRICT"), nullable=True, index=True, type_=Uuid(as_uuid=False)
+        Uuid(as_uuid=False), ForeignKey("users.id", ondelete="RESTRICT"), nullable=True, index=True
     )
     organization_id: Mapped[str | None] = mapped_column(
-        ForeignKey("organizations.id", ondelete="RESTRICT"), nullable=True, index=True, type_=Uuid(as_uuid=False)
+        Uuid(as_uuid=False), ForeignKey("organizations.id", ondelete="RESTRICT"), nullable=True, index=True
     )
     order_number: Mapped[str] = mapped_column(String(120), nullable=False)
     order_date: Mapped[date] = mapped_column(Date, nullable=False)
@@ -40,7 +40,7 @@ class AdministrativeOrderDocument(UUIDMixin, TimestampMixin, Base):
     size_bytes: Mapped[int] = mapped_column(nullable=False)
     path: Mapped[str] = mapped_column(String(500), nullable=False)
     uploaded_by_user_id: Mapped[str] = mapped_column(
-        ForeignKey("users.id", ondelete="RESTRICT"), nullable=False, index=True, type_=Uuid(as_uuid=False)
+        Uuid(as_uuid=False), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False, index=True
     )
 
 # SQLite's create_all-based test/development schema receives the same
