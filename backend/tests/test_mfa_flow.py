@@ -202,3 +202,33 @@ def test_login_mfa_challenge_locks_after_five_invalid_codes(client, db):
         json={"challenge_token": challenge, "code": "abcdef"},
     )
     assert locked.status_code == 401
+
+
+def test_mfa_account_lockout_persists_across_new_challenges(client, db):
+    _create_admin(db, "mfa-account-lock")
+    first = client.post(
+        "/api/v1/auth/login",
+        json={"username": "mfa-account-lock", "password": "Admin@123"},
+    )
+    token = _data(first)["access_token"]
+    _enroll(client, "mfa-account-lock", token)
+
+    login = client.post(
+        "/api/v1/auth/login",
+        json={"username": "mfa-account-lock", "password": "Admin@123"},
+    )
+    challenge = _data(login)["challenge_token"]
+    for _ in range(5):
+        failed = client.post(
+            "/api/v1/auth/mfa/verify-login",
+            json={"challenge_token": challenge, "code": "000000"},
+        )
+        assert failed.status_code == 401
+
+    # A correct password must not mint a fresh five-attempt MFA budget.
+    blocked = client.post(
+        "/api/v1/auth/login",
+        json={"username": "mfa-account-lock", "password": "Admin@123"},
+    )
+    assert blocked.status_code == 401
+    assert "مؤقتاً" in blocked.text
