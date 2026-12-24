@@ -6,6 +6,7 @@ import json
 from datetime import datetime
 from typing import Any
 
+from sqlalchemy import or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -52,10 +53,82 @@ class SpecimenRepository:
     def refresh(self, specimen: Specimen) -> None:
         self.db.refresh(specimen)
 
+    def list_visible(
+        self,
+        *,
+        scope: set[str],
+        status: str,
+        search: str,
+        page: int,
+        limit: int,
+    ) -> tuple[list[Specimen], int]:
+        query = self.db.query(Specimen).filter(
+            or_(
+                Specimen.origin_organization_id.in_(scope),
+                Specimen.current_organization_id.in_(scope),
+            )
+        )
+        if status:
+            query = query.filter(Specimen.status == status)
+        if search:
+            pattern = f"%{search}%"
+            query = query.filter(
+                or_(
+                    Specimen.specimen_no.ilike(pattern),
+                    Specimen.order_ref.ilike(pattern),
+                    Specimen.patient_ref.ilike(pattern),
+                )
+            )
+        total = query.count()
+        rows = (
+            query.order_by(Specimen.created_at.desc())
+            .offset((page - 1) * limit)
+            .limit(limit)
+            .all()
+        )
+        return rows, total
+
+    def get_visible_by_barcode(self, barcode_value: str, scope: set[str]) -> Specimen | None:
+        return (
+            self.db.query(Specimen)
+            .filter(
+                or_(
+                    Specimen.barcode_token == barcode_value,
+                    Specimen.specimen_no == barcode_value,
+                ),
+                or_(
+                    Specimen.origin_organization_id.in_(scope),
+                    Specimen.current_organization_id.in_(scope),
+                ),
+            )
+            .first()
+        )
+
+    def get_visible(self, specimen_id: str, scope: set[str]) -> Specimen | None:
+        return (
+            self.db.query(Specimen)
+            .filter(
+                Specimen.id == specimen_id,
+                or_(
+                    Specimen.origin_organization_id.in_(scope),
+                    Specimen.current_organization_id.in_(scope),
+                ),
+            )
+            .first()
+        )
+
 
 class CustodyEventRepository:
     def __init__(self, db: Session) -> None:
         self.db = db
+
+    def list_for_specimen(self, specimen_id: str) -> list[CustodyEvent]:
+        return (
+            self.db.query(CustodyEvent)
+            .filter(CustodyEvent.sample_id == specimen_id)
+            .order_by(CustodyEvent.created_at.asc(), CustodyEvent.id.asc())
+            .all()
+        )
 
     def append(
         self,
