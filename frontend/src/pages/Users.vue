@@ -14,14 +14,15 @@
         <label class="text-sm">الاسم الكامل<input v-model.trim="form.full_name" required maxlength="180" class="mt-1 w-full rounded-lg border p-2" /></label>
         <label class="text-sm">كلمة المرور المؤقتة<input v-model="form.password" required type="password" minlength="8" maxlength="128" autocomplete="new-password" class="mt-1 w-full rounded-lg border p-2" /><span class="text-xs text-slate-500">يجب أن تحتوي على حرف كبير وصغير ورقم ورمز خاص.</span></label>
         <label class="text-sm">الدور الوظيفي<select v-model="form.role" class="mt-1 w-full rounded-lg border p-2"><option value="user">موظف تشغيل</option><option v-if="auth.isAdmin" value="supervisor">مشرف قطاع / مختبر</option><option value="auditor">مدقق</option><option v-if="auth.isAdmin" value="admin">مدير نظام</option></select></label>
-        <label class="text-sm sm:col-span-2">المؤسسة / المركز الصحي<select v-model="form.organization_id" :required="form.role!=='admin'" class="mt-1 w-full rounded-lg border p-2"><option value="">اختر المؤسسة المرتبط بها الحساب</option><option v-for="o in organizations" :key="o.id" :value="o.id">{{o.name}} — {{o.code}}</option></select></label>
+        <div class="sm:col-span-2 flex flex-wrap items-end gap-2"><label class="min-w-[220px] flex-1 text-sm">البحث عن المؤسسة<input v-model.trim="organizationSearch" @keydown.enter.prevent="loadOrganizations" placeholder="اسم المؤسسة أو رمزها" class="mt-1 w-full rounded-lg border p-2"/></label><button type="button" @click="loadOrganizations" class="rounded-lg border px-4 py-2 text-sm">بحث</button></div>
+        <label class="text-sm sm:col-span-2">المؤسسة / المركز الصحي<select v-model="form.organization_id" :required="form.role!=='admin'" class="mt-1 w-full rounded-lg border p-2"><option value="">اختر المؤسسة المرتبط بها الحساب</option><option v-for="o in organizations" :key="o.id" :value="o.id">{{o.name}} — {{o.code}}</option></select><span class="text-xs text-slate-500">تظهر المؤسسات النشطة ضمن نطاق صلاحياتك فقط. استخدم البحث للوصول إلى مؤسسة غير ظاهرة في أول النتائج.</span></label>
         <div class="sm:col-span-2 flex flex-wrap items-center gap-2"><button :disabled="saving" class="rounded-lg bg-blue-700 px-5 py-2 text-sm text-white disabled:opacity-50">{{saving?'جارٍ الحفظ...':'إنشاء الحساب'}}</button><span class="text-xs text-slate-500">لا يتم إرسال كلمة المرور إلى أي مستخدم آخر أو إظهارها بعد الإنشاء.</span></div>
       </form>
     </section>
 
     <section class="flex flex-wrap gap-2 rounded-xl border border-slate-200 bg-white p-3">
       <input v-model.trim="search" placeholder="بحث باسم المستخدم أو الاسم الكامل" class="min-w-[220px] flex-1 rounded-lg border p-2 text-sm" />
-      <select v-model="roleFilter" class="rounded-lg border p-2 text-sm"><option value="">كل الأدوار</option><option value="admin">مدير نظام</option><option v-if="auth.isAdmin" value="supervisor">مشرف</option><option value="user">موظف</option><option value="auditor">مدقق</option></select>
+      <select v-model="roleFilter" class="rounded-lg border p-2 text-sm"><option value="">كل الأدوار</option><option value="admin">مدير نظام</option><option value="supervisor">مشرف</option><option value="user">موظف</option><option value="auditor">مدقق</option></select>
       <select v-model="statusFilter" class="rounded-lg border p-2 text-sm"><option value="">كل الحالات</option><option value="active">فعال</option><option value="inactive">معطل</option></select>
       <button @click="loadUsers" class="rounded-lg border px-4 py-2 text-sm">تحديث</button>
     </section>
@@ -32,10 +33,10 @@
         <tbody>
           <tr v-for="u in filteredUsers" :key="u.id" class="border-t border-slate-100">
             <td class="p-3 font-medium">{{u.full_name}}</td><td class="p-3 font-mono">{{u.username}}</td>
-            <td class="p-3"><select v-if="canManage && u.id!==auth.user?.id && (auth.isAdmin || ['user','auditor'].includes(u.role))" :value="u.role" class="rounded border p-1" @change="changeUser(u,{role:$event.target.value})"><option value="user">موظف</option><option value="supervisor">مشرف</option><option value="auditor">مدقق</option><option v-if="auth.isAdmin" value="admin">مدير نظام</option></select><span v-else>{{roleLabel(u.role)}}</span></td>
+            <td class="p-3"><select v-if="canManage && u.id!==auth.user?.id && (auth.isAdmin || ['user','auditor'].includes(u.role))" :value="u.role" class="rounded border p-1" @change="changeUser(u,{role:$event.target.value})"><option value="user">موظف</option><option v-if="auth.isAdmin" value="supervisor">مشرف</option><option value="auditor">مدقق</option><option v-if="auth.isAdmin" value="admin">مدير نظام</option></select><span v-else>{{roleLabel(u.role)}}</span></td>
             <td class="p-3">{{organizationName(u.organization_id)}}</td>
             <td class="p-3"><span :class="u.status==='active'?'text-emerald-700':'text-red-700'">{{u.status==='active'?'فعال':'معطل'}}</span></td>
-            <td v-if="canManage" class="p-3"><button v-if="u.id!==auth.user?.id && (auth.isAdmin || ['user','auditor'].includes(u.role))" @click="changeUser(u,{status:u.status==='active'?'inactive':'active'})" class="rounded border px-2 py-1 text-xs" :class="u.status==='active'?'border-red-200 text-red-700':'border-emerald-200 text-emerald-700'">{{u.status==='active'?'تعطيل الحساب':'إعادة التفعيل'}}</button><span v-else class="text-xs text-slate-400">الحساب الحالي</span></td>
+            <td v-if="canManage" class="p-3"><button v-if="u.id!==auth.user?.id && (auth.isAdmin || ['user','auditor'].includes(u.role))" @click="changeUser(u,{status:u.status==='active'?'inactive':'active'})" class="rounded border px-2 py-1 text-xs" :class="u.status==='active'?'border-red-200 text-red-700':'border-emerald-200 text-emerald-700'">{{u.status==='active'?'تعطيل الحساب':'إعادة التفعيل'}}</button><span v-else class="text-xs text-slate-400">{{u.id===auth.user?.id?'الحساب الحالي':'إدارة المدير فقط'}}</span></td>
           </tr>
           <tr v-if="!filteredUsers.length"><td :colspan="canManage?6:5" class="p-8 text-center text-slate-400">لا توجد حسابات مطابقة.</td></tr>
         </tbody>
@@ -53,6 +54,7 @@ import { useAuthStore } from '../stores/auth'
 const auth = useAuthStore()
 const users = ref([])
 const organizations = ref([])
+const organizationSearch = ref('')
 const showCreate = ref(false)
 const saving = ref(false)
 const error = ref('')
@@ -81,7 +83,7 @@ async function loadUsers() {
   }
 }
 async function loadOrganizations() {
-  const response=await organizationsApi.list({page:1,limit:100,active_only:true})
+  const response=await organizationsApi.list({page:1,limit:100,active_only:true,q:organizationSearch.value.trim()})
   organizations.value=(response.data?.items || []).filter(o=>o.status==='active')
 }
 async function createUser() {
