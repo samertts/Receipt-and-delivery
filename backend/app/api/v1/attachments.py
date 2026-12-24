@@ -29,9 +29,9 @@ ALLOWED_TYPES = {
     "image/png": ".png",
 }
 MAGIC_BYTES = {
-    b"\\x25\\x50\\x44\\x46": "application/pdf",
-    b"\\xff\\xd8\\xff": "image/jpeg",
-    b"\\x89\\x50\\x4e\\x47": "image/png",
+    b"\x25\x50\x44\x46": "application/pdf",
+    b"\xff\xd8\xff": "image/jpeg",
+    b"\x89\x50\x4e\x47": "image/png",
 }
 
 
