@@ -55,6 +55,22 @@ services:
     restart: unless-stopped
     logging: *default-logging
 
+  clamav:
+    image: clamav/clamav:1.5.5-debian-unprivileged
+    container_name: bls_clamav
+    networks:
+      - data_net
+    volumes:
+      - clamav_db:/var/lib/clamav
+    healthcheck:
+      test: ["CMD", "clamdscan", "--ping", "3"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 180s
+    restart: unless-stopped
+    logging: *default-logging
+
   migrate:
     profiles: ["migration"]
     networks:
@@ -97,6 +113,10 @@ services:
       DATABASE_POOL_SIZE: ${DATABASE_POOL_SIZE:-10}
       DATABASE_MAX_OVERFLOW: ${DATABASE_MAX_OVERFLOW:-20}
       STORAGE_ROOT: ${STORAGE_ROOT:-storage}
+      ARCHIVE_ENCRYPTION_KEY: ${ARCHIVE_ENCRYPTION_KEY:?Must set a dedicated 32-byte URL-safe base64 archive key}
+      CLAMAV_HOST: clamav
+      CLAMAV_PORT: "3310"
+      CLAMAV_TIMEOUT_SECONDS: "15"
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       CORS_ALLOW_CREDENTIALS: ${CORS_ALLOW_CREDENTIALS:-true}
       RATE_LIMIT_LOGIN_MAX: ${RATE_LIMIT_LOGIN_MAX:-5}
@@ -116,6 +136,8 @@ services:
       db:
         condition: service_healthy
       valkey:
+        condition: service_healthy
+      clamav:
         condition: service_healthy
     volumes:
       - lab_data:/app/storage
@@ -150,3 +172,4 @@ volumes:
   pgdata:
   valkeydata:
   lab_data:
+  clamav_db:
