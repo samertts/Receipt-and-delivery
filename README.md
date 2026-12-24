@@ -34,34 +34,27 @@
 ## هيكل المشروع
 
 ```
-├── backend/                    # FastAPI web API
-│   ├── app/
-│   │   ├── api/v1/            # API endpoints
-│   │   ├── core/              # Config, security, logging, exceptions
-│   │   ├── db/                # Database session & base
-│   │   ├── models/            # SQLAlchemy models
-│   │   ├── schemas/           # Pydantic schemas
-│   │   └── services/          # Business logic
-│   └── tests/                 # API tests
-├── frontend/                   # Vue 3 PWA
-│   └── src/
-│       ├── api/               # API client
-│       ├── components/        # Layout & shared components
-│       ├── pages/             # Page components
-│       ├── router/            # Vue Router
-│       └── stores/            # Pinia stores
-├── lab_system/                 # PySide6 desktop app
-│   └── app/
-│       ├── auth/              # Authentication & permissions
-│       ├── database/          # SQLite schema & migrations
-│       ├── printing/          # PDF generation
-│       ├── services/          # Business logic
-│       └── ui/                # Desktop UI
-├── scripts/                    # Utility scripts
-├── installer/                  # Windows installer (Inno Setup)
-├── tests/                     # Desktop app tests
-├── docker-compose.yml         # Docker setup
-└── .env.example               # Environment template
+├── backend/                   # BLS-Track FastAPI API
+│   ├── app/                   # API, domain services, models and schemas
+│   ├── alembic/               # PostgreSQL migrations
+│   └── tests/                 # Backend/API/security tests
+├── frontend/                  # BLS-Track Vue 3 PWA
+│   ├── src/                   # API client, views, components and stores
+│   └── tests/                 # Frontend tests
+├── docs/                      # Maintained product, security and operations docs
+│   ├── adr/                   # Architecture decision records
+│   ├── security/              # Threat model and authorization controls
+│   ├── operations/            # Runbooks and operational procedures
+│   ├── deployment/            # Deployment and acceptance evidence
+│   ├── performance/           # Benchmarks and baselines
+│   └── archive/               # Historical reports (not current certification)
+├── lab_system/                # Legacy PySide6/SQLite desktop application
+├── scripts/                   # Build, maintenance and migration utilities
+├── installer/                 # Legacy Windows installer assets
+├── tests/                     # Legacy desktop test suite
+├── deploy/                    # Deployment examples and host configuration
+├── docker-compose*.yml        # Local and production Compose profiles
+└── .github/                   # CI, templates and dependency automation
 ```
 
 ---
@@ -88,20 +81,31 @@ Set-ExecutionPolicy -Scope Process Bypass
 
 ### واجهة الويب (API)
 
+يتطلب المسار الخلفي Python 3.12 وقاعدة PostgreSQL وخدمة Valkey محليتين. من جذر المشروع:
+
 ```bash
 cd backend
-pip install -r requirements.txt
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
 uvicorn app.main:app --reload --port 8000
 ```
+
+على Windows فعّل البيئة عبر `.venv\\Scripts\\Activate.ps1`. إعداد قواعد البيانات والمتغيرات موضح في [دليل التشغيل](docs/BLS_TRACK_OPERATIONS.md).
 
 الوثائق التفاعلية: http://localhost:8000/api/docs
 
 ### باستخدام Docker
 
+هذا المسار للتطوير المحلي فقط، وليس إعداد نشر إنتاجي:
+
 ```bash
 cp .env.example .env
 docker compose up -d
 ```
+
+لا تستخدم `docker-compose.yml` الافتراضي كنشر إنتاجي. راجع [دليل التشغيل](docs/BLS_TRACK_OPERATIONS.md) و[دليل النشر](DEPLOYMENT_GUIDE.md) قبل إعداد بيئة فعلية.
 
 ### إنشاء مسؤول النظام الأول
 
@@ -112,6 +116,8 @@ docker compose up -d
 ---
 
 ## التوثيق
+
+ابدأ من [فهرس التوثيق](docs/README.md) و[حوكمة المستودع](docs/REPOSITORY_GOVERNANCE.md). يوضح [حالة الإصدار الحالية](docs/BLS_TRACK_CURRENT_RELEASE_STATUS.md) ما هو منفذ فعلياً وما يزال مانعاً للإنتاج. التقارير التاريخية ليست شهادات إنتاج حالية؛ راجع [سياسة الأرشفة](docs/archive/README.md).
 
 | الملف | الوصف |
 |------|-------|
