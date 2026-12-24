@@ -1,6 +1,6 @@
 <template>
   <aside
-    class="bg-slate-900 text-white flex flex-col transition-all duration-300 shrink-0"
+    class="bls-sidebar bg-slate-900 text-white flex flex-col transition-all duration-300 shrink-0"
     :class="collapsed ? 'w-16' : 'w-64'"
     :dir="locale === 'ar' ? 'rtl' : 'ltr'"
   >
@@ -13,7 +13,7 @@
       <div v-else class="mx-auto text-lg font-bold text-white">{{ locale === 'ar' ? 'م' : 'L' }}</div>
     </div>
 
-    <nav class="flex-1 overflow-y-auto py-4 px-2 space-y-1 scrollbar-thin">
+    <nav aria-label="التنقل الرئيسي" class="flex-1 overflow-y-auto py-4 px-2 space-y-1 scrollbar-thin">
       <template v-for="group in navGroups" :key="group.title">
         <div v-if="!collapsed" class="text-[10px] text-slate-500 px-3 pb-1 pt-3 font-bold tracking-wide">
           {{ group.title }}
@@ -22,6 +22,7 @@
           v-for="item in group.items"
           :key="item.path"
           :to="item.path"
+          :aria-current="isActive(item.path) ? 'page' : undefined"
           class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-all duration-150"
           :class="isActive(item.path)
             ? 'bg-blue-600/20 text-blue-300 border-r-2 border-blue-400'
@@ -103,29 +104,29 @@ const navGroups = computed(() => [
   {
     title: L.nav.operations,
     items: [
-      { path: '/dashboard', label: 'لوحة القيادة', icon: ICONS.reports, permission: 'view_dashboard' },
-      { path: '/specimens', label: 'العينات والشحنات', icon: ICONS.transactions, permission: 'view_specimens' },
+      { path: '/dashboard', label: locale === 'ar' ? 'لوحة القيادة' : 'Dashboard', icon: ICONS.dashboard, permission: 'view_dashboard' },
+      { path: '/specimens', label: locale === 'ar' ? 'العينات والشحنات' : 'Specimens & shipments', icon: ICONS.transactions, permission: 'view_specimens' },
     ],
   },
   {
     title: L.nav.admin,
     items: [
       { path: '/organizations', label: L.nav.organizations, icon: ICONS.organizations, permission: 'view_organizations' },
-      { path: '/users', label: 'إدارة المستخدمين', icon: ICONS.auditLogs, permission: 'view_users' },
-      { path: '/form-templates', label: 'مكتبة النماذج', icon: ICONS.settings, permission: 'view_specimens' },
+      { path: '/users', label: locale === 'ar' ? 'إدارة المستخدمين' : 'User management', icon: ICONS.users, permission: 'view_users' },
+      { path: '/form-templates', label: locale === 'ar' ? 'مكتبة النماذج' : 'Form library', icon: ICONS.doc, permission: 'view_specimens' },
       { path: '/auditlogs', label: L.nav.auditLogs, icon: ICONS.auditLogs, permission: 'view_audit_logs' },
     ],
   },
   {
     title: L.nav.reports,
     items: [
-      { path: '/specimen-reports', label: 'تقارير العينات', icon: ICONS.reports, permission: 'view_specimens' },
+      { path: '/specimen-reports', label: locale === 'ar' ? 'تقارير العينات' : 'Specimen reports', icon: ICONS.reports, permission: 'view_specimens' },
     ],
   },
   {
     title: L.nav.system,
     items: [
-      { path: '/profile', label: 'الملف الشخصي وأمان الحساب', icon: ICONS.settings },
+      { path: '/profile', label: locale === 'ar' ? 'الملف الشخصي وأمان الحساب' : 'Profile & account security', icon: ICONS.user },
       { path: '/devices', label: L.nav.devices, icon: ICONS.settings, permission: 'use_devices' },
     ],
   },
