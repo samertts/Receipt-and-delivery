@@ -178,6 +178,39 @@ class TestUsers:
         assert second_admin.role == "admin"
         assert second_admin.organization_id is None
 
+    def test_admin_cannot_delete_operational_account(
+        self, client, admin_token, db
+    ):
+        from app.models.user import User
+        from app.services.security import hash_password
+
+        organization = Organization(
+            name="Admin Delete Guard Facility",
+            code="ADMIN-DELETE-GUARD",
+            status="active",
+        )
+        target = User(
+            username="admin-delete-target",
+            full_name="Operational Target",
+            password_hash=hash_password("TargetExisting@123"),
+            role="user",
+            status="active",
+            organization_id="",
+        )
+        db.add(organization)
+        db.flush()
+        target.organization_id = str(organization.id)
+        db.add(target)
+        db.commit()
+
+        response = client.delete(
+            f"/api/users/{target.id}",
+            headers={"Authorization": f"Bearer {admin_token}"},
+        )
+        assert response.status_code == 403
+        db.refresh(target)
+        assert target.status == "active"
+
     def test_list_users(self, client, admin_token):
         response = client.get(
             "/api/users",
