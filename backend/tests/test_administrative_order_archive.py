@@ -85,10 +85,21 @@ def test_archive_rejects_pdf_with_wrong_mime_or_truncated_content():
 
 
 def test_archive_metadata_is_append_only(db, admin_token):
-    if db.bind is not None and db.bind.dialect.name == "sqlite":
+    if db.get_bind().dialect.name == "sqlite":
         # Apply guards on the exact connection used by this test session.
         connection = db.connection()
         connection.exec_driver_sql("PRAGMA recursive_triggers = ON")
+        connection.exec_driver_sql("""
+            CREATE TRIGGER IF NOT EXISTS trg_admin_order_archive_no_replace
+            BEFORE INSERT ON administrative_order_documents
+            WHEN EXISTS (
+                SELECT 1 FROM administrative_order_documents
+                WHERE id = NEW.id OR storage_name = NEW.storage_name
+            )
+            BEGIN
+                SELECT RAISE(ABORT, 'administrative order archive is append-only');
+            END
+        """)
         connection.exec_driver_sql("""
             CREATE TRIGGER IF NOT EXISTS trg_admin_order_archive_no_update
             BEFORE UPDATE ON administrative_order_documents
