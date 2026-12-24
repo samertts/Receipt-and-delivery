@@ -23,13 +23,19 @@ class UserService:
 
     def list_users(
         self, page: int = 1, limit: int = 20, role: str = "", status: str = "",
-        current_user: User | None = None,
+        search: str = "", current_user: User | None = None,
     ) -> tuple[list[User], int]:
         query = self.db.query(User)
         if role:
             query = query.filter(User.role == role)
         if status:
             query = query.filter(User.status == status)
+        if search.strip():
+            term = search.strip()
+            query = query.filter(
+                User.username.ilike(f"%{term}%")
+                | User.full_name.ilike(f"%{term}%")
+            )
         if current_user is not None and current_user.role != "admin":
             allowed = organization_scope(self.db, current_user)
             if allowed is not None:
