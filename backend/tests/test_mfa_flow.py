@@ -39,7 +39,8 @@ def _enroll(client, username, token):
         headers=_bearer(token),
     )
     assert verified.status_code == 200, verified.text
-    return secret, step, _data(verified)["recovery_codes"]
+    refreshed_token = _data(verified).get("session", {}).get("access_token") or client.cookies.get("lab_access_token")
+    return secret, step, _data(verified)["recovery_codes"], refreshed_token
 
 
 def test_admin_mfa_enrollment_then_login_requires_totp(client, db):
@@ -54,7 +55,7 @@ def test_admin_mfa_enrollment_then_login_requires_totp(client, db):
     access_token = first_data.get("access_token") or client.cookies.get("lab_access_token")
     assert access_token
 
-    secret, enrolled_step, recovery_codes = _enroll(client, "mfa-admin", access_token)
+    secret, enrolled_step, recovery_codes, access_token = _enroll(client, "mfa-admin", access_token)
     assert len(recovery_codes) == 10
     status = client.get("/api/v1/auth/mfa/status", headers=_bearer(access_token))
     assert _data(status)["enabled"] is True
@@ -98,7 +99,7 @@ def test_recovery_code_is_one_time_and_challenge_has_limited_attempts(client, db
     )
     first_data = _data(first_login)
     token = first_data.get("access_token") or client.cookies.get("lab_access_token")
-    _, _, recovery_codes = _enroll(client, "mfa-recovery", token)
+    _, _, recovery_codes, _ = _enroll(client, "mfa-recovery", token)
 
     login = client.post(
         "/api/v1/auth/login",
@@ -129,7 +130,7 @@ def test_mfa_challenge_is_revoked_when_account_security_version_changes(client, 
         json={"username": "mfa-version", "password": "Admin@123"},
     )
     token = _data(login).get("access_token") or client.cookies.get("lab_access_token")
-    secret, enrolled_step, _ = _enroll(client, "mfa-version", token)
+    secret, enrolled_step, _, _ = _enroll(client, "mfa-version", token)
     next_login = client.post(
         "/api/v1/auth/login",
         json={"username": "mfa-version", "password": "Admin@123"},
