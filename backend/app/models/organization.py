@@ -29,6 +29,9 @@ class Organization(UUIDMixin, TimestampMixin, Base):
         index=True,
     )
     facility_level: Mapped[str] = mapped_column(String(40), default="other")
+    responsible_user_id: Mapped[str | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True
+    )
 
     parent: Mapped["Organization | None"] = relationship(
         "Organization",
