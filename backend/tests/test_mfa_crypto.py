@@ -86,6 +86,7 @@ def test_recovery_codes_are_unique_and_single_hash_verifiable():
     codes = generate_recovery_codes()
     assert len(codes) == 10
     assert len(set(codes)) == 10
+    assert all(len(code.replace("-", "")) == 32 for code in codes)
     hashed = hash_recovery_code(codes[0])
     assert verify_recovery_code(codes[0], hashed)
     assert verify_recovery_code(codes[0], hashed)
