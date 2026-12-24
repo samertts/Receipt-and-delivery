@@ -157,6 +157,7 @@ class MFAAdminRecoveryService:
     def _expire_request(self, row: MFAAdminRecoveryRequest, request: Any = None) -> None:
         now = _utcnow()
         row.status = "expired"
+        row.notification_status = "not_required"
         row.decided_at = now
         log_audit(
             user_id="system",
@@ -319,7 +320,7 @@ class MFAAdminRecoveryService:
         )
         self._require_pending(row, request)
         requester, target = self._require_distinct_people(requester, target, approver)
-        self._reauthenticate_admin(
+        requester_credential = (\n            self.db.query(UserMFA)\n            .filter(UserMFA.user_id == str(requester.id), UserMFA.enabled.is_(True))\n            .first()\n        )\n        if requester_credential is None or not requester_credential.secret_encrypted:\n            raise ConflictError("لم تعد مصادقة مقدم الطلب مفعلة؛ يجب إنشاء طلب جديد من مدير مفعل")\n        self._reauthenticate_admin(
             approver,
             current_password=current_password,
             code=code,
@@ -402,6 +403,7 @@ class MFAAdminRecoveryService:
             request=request,
         )
         row.status = "rejected"
+        row.notification_status = "not_required"
         row.approver_user_id = approver_id
         row.decided_at = _utcnow()
         row.decision_reason = decision_reason.strip()
@@ -443,6 +445,8 @@ class MFAAdminRecoveryService:
             raise ConflictError("تم تسجيل نجاح الإبلاغ لهذا الطلب بالفعل")
         if target is None:
             raise NotFoundError("الحساب المستهدف غير موجود")
+        if str(target.id) == actor_id:
+            raise ForbiddenError("لا يجوز للحساب المستهدف تسجيل إبلاغ نفسه")
         self._reauthenticate_admin(
             actor,
             current_password=current_password,
