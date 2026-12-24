@@ -109,6 +109,7 @@ class RedisRateLimiter:
             raise ValueError("Rate-limit count and window must be positive")
         self.max_requests = max_requests
         self.window_seconds = window_seconds
+        self._key_secret = settings.effective_secret_key
 
         if redis_client is not None:
             self._redis = redis_client
@@ -141,7 +142,7 @@ class RedisRateLimiter:
 
     def is_rate_limited(self, key: str) -> bool:
         key_digest = hmac.new(
-            settings.effective_secret_key.encode("utf-8"),
+            self._key_secret.encode("utf-8"),
             key.encode("utf-8"),
             hashlib.sha256,
         ).hexdigest()
