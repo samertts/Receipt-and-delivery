@@ -71,7 +71,7 @@ def _query_transactions(
     current_user: User | None = None,
 ):
     query = db.query(Transaction).order_by(Transaction.created_at.desc())
-    allowed = data_access_scope(db, current_user) if current_user is not None else None
+    allowed = data_access_scope(db, current_user) if current_user is not None else set()
     if allowed is not None:
         if not allowed:
             query = query.filter(False)
