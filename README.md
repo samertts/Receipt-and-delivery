@@ -44,6 +44,10 @@ BLS-Track نظام متخصص لتسجيل وتتبع **العينات المخ�
 
 الهدف خادم مركزي داخل بيئة صحية/حكومية عراقية معتمدة وخادم استعادة في موقع منفصل. هذا هدف معماري وليس إثباتاً على نشر النسخ الاحتياطي أو replication أو failover. يجب عدم كشف PostgreSQL على الإنترنت، ويجب قياس RPO/RTO واختبار الاستعادة قبل اعتمادها.
 
+### ملاحظة حول تقارير الاعتماد التاريخية
+
+يحتوي المستودع على تقارير قديمة تحمل عناوين مثل Certification وProduction Readiness وNational Platform. هذه التقارير لا تثبت جاهزية BLS-Track الحالي ولا تتقدم على بوابات الإصدار الواردة هنا؛ يجب ربط أي دليل اعتماد بالـcommit الحالي وبنطاق العينات المختبرية فقط.
+
 ### موانع الإنتاج
 
 - MFA للحسابات الحساسة.
@@ -113,6 +117,10 @@ The repository also contains a legacy PySide6/SQLite application. It does not pr
 ### Hosting and continuity
 
 The target is a central service in an approved Iraqi public-sector/health environment with a recovery server at a separate site. This is a target architecture, not proof that backups, replication or failover are deployed. PostgreSQL must never be exposed directly to the public Internet. RPO/RTO must be measured and recovery tested before approval.
+
+### Historical certification reports
+
+The repository contains older reports titled Certification, Production Readiness and National Platform. They do not establish current BLS-Track readiness and do not override the release gates in this README. Any approval evidence must be tied to the exact current commit and the individual-specimen scope.
 
 ### Production blockers
 
