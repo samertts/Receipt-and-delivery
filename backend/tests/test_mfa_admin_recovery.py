@@ -89,7 +89,7 @@ def test_two_person_admin_mfa_recovery_revokes_target_and_requires_reenrollment(
         client, db, "recovery-requester"
     )
     target, _, target_token, _, _ = _enroll_admin(client, db, "recovery-target")
-    _, approver_secret, approver_token, approver_step, approver_codes = _enroll_admin(
+    approver, approver_secret, approver_token, approver_step, approver_codes = _enroll_admin(
         client, db, "recovery-approver"
     )
 
@@ -169,6 +169,10 @@ def test_two_person_admin_mfa_recovery_revokes_target_and_requires_reenrollment(
     assert requested_row.status == "approved"
     assert requested_row.notification_status == "delivered"
     assert requested_row.notification_attempts == 1
+    assert db.query(MFARecoveryCode).filter(
+        MFARecoveryCode.user_id == str(approver.id),
+        MFARecoveryCode.used_at.is_not(None),
+    ).count() == 1
     assert db.query(AuditLog).filter(
         AuditLog.action_type == "mfa_admin_recovery_approved"
     ).count() == 1
