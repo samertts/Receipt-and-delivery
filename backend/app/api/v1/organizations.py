@@ -18,6 +18,7 @@ from app.core.config import settings
 from app.core.exceptions import NotFoundError, ValidationError
 from app.core.response_envelope import paginated_response
 from app.db.session import get_db
+from app.models.organization import Organization
 from app.models.user import User
 from app.schemas.transaction import OrganizationCreate, OrganizationResponse, OrganizationUpdate
 
@@ -132,7 +133,18 @@ async def upload_organization_logo(
                 org_id, logo_path=new_key, request=request, current_user=current_user
             )
         except Exception:
-            target.unlink(missing_ok=True)
+            db.rollback()
+            try:
+                persisted_key = (
+                    db.query(Organization.logo_path)
+                    .filter(Organization.id == org_id)
+                    .scalar()
+                )
+            except Exception:
+                # Retain the asset if persistence state cannot be established.
+                persisted_key = new_key
+            if persisted_key != new_key:
+                target.unlink(missing_ok=True)
             raise
     finally:
         temporary.unlink(missing_ok=True)
