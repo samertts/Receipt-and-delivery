@@ -65,6 +65,48 @@ class TestUsers:
         )
         assert response.status_code == 409
 
+    def test_admin_password_reset_revokes_target_sessions(self, client, admin_token, db):
+        from app.models.user import User
+        from app.services.security import hash_password
+
+        organization = Organization(
+            name="Session Revocation Facility",
+            code="SESSION-REVOKE",
+            status="active",
+        )
+        db.add(organization)
+        db.flush()
+        target = User(
+            username="reset-session-target",
+            full_name="Reset Session Target",
+            password_hash=hash_password("OldTarget@123"),
+            role="user",
+            status="active",
+            organization_id=str(organization.id),
+        )
+        db.add(target)
+        db.commit()
+        db.refresh(target)
+
+        login = client.post(
+            "/api/v1/auth/login",
+            json={"username": "reset-session-target", "password": "OldTarget@123"},
+        )
+        token = _unwrap(login.json())["access_token"]
+
+        reset = client.put(
+            f"/api/users/{target.id}",
+            json={"password": "NewTarget@456"},
+            headers={"Authorization": f"Bearer {admin_token}"},
+        )
+        assert reset.status_code == 200
+
+        stale = client.get(
+            "/api/v1/auth/me",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        assert stale.status_code == 401
+
     def test_list_users(self, client, admin_token):
         response = client.get(
             "/api/users",
