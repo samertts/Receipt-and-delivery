@@ -6,20 +6,52 @@ import json
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import or_
+from sqlalchemy import false, or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.exceptions import ConflictError
 from app.domain.specimen_workflow import event_digest
 from app.models.custody_event import CustodyEvent
-from app.models.specimen import Specimen, SpecimenType
+from app.models.specimen import ShipmentItem, Specimen, SpecimenShipment, SpecimenType
 from app.models.user import User
 
 
 class SpecimenRepository:
     def __init__(self, db: Session) -> None:
         self.db = db
+
+    def _visible_scope_clause(self, scope: set[str]):
+        if not scope:
+            return false()
+        historical_event_ids = (
+            self.db.query(CustodyEvent.sample_id)
+            .filter(
+                or_(
+                    CustodyEvent.from_organization_id.in_(scope),
+                    CustodyEvent.to_organization_id.in_(scope),
+                )
+            )
+        )
+        shipment_specimen_ids = (
+            self.db.query(ShipmentItem.specimen_id)
+            .join(
+                SpecimenShipment,
+                ShipmentItem.shipment_id == SpecimenShipment.id,
+            )
+            .filter(
+                or_(
+                    SpecimenShipment.sender_organization_id.in_(scope),
+                    SpecimenShipment.receiver_organization_id.in_(scope),
+                )
+            )
+        )
+        return or_(
+            Specimen.origin_organization_id.in_(scope),
+            Specimen.current_organization_id.in_(scope),
+            Specimen.id.in_(historical_event_ids),
+            Specimen.id.in_(shipment_specimen_ids),
+        )
 
     def find_registration(self, idempotency_key: str) -> Specimen | None:
         return (
@@ -62,12 +94,7 @@ class SpecimenRepository:
         page: int,
         limit: int,
     ) -> tuple[list[Specimen], int]:
-        query = self.db.query(Specimen).filter(
-            or_(
-                Specimen.origin_organization_id.in_(scope),
-                Specimen.current_organization_id.in_(scope),
-            )
-        )
+        query = self.db.query(Specimen).filter(self._visible_scope_clause(scope))
         if status:
             query = query.filter(Specimen.status == status)
         if search:
@@ -96,10 +123,7 @@ class SpecimenRepository:
                     Specimen.barcode_token == barcode_value,
                     Specimen.specimen_no == barcode_value,
                 ),
-                or_(
-                    Specimen.origin_organization_id.in_(scope),
-                    Specimen.current_organization_id.in_(scope),
-                ),
+                self._visible_scope_clause(scope),
             )
             .first()
         )
@@ -109,10 +133,7 @@ class SpecimenRepository:
             self.db.query(Specimen)
             .filter(
                 Specimen.id == specimen_id,
-                or_(
-                    Specimen.origin_organization_id.in_(scope),
-                    Specimen.current_organization_id.in_(scope),
-                ),
+                self._visible_scope_clause(scope),
             )
             .first()
         )
