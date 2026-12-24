@@ -137,10 +137,14 @@ class OrganizationService:
                     raise ConflictError("لا يمكن تعطيل مؤسسة لها مؤسسات تابعة نشطة؛ عطّلها أو انقلها أولاً")
             updates["status"] = status
         if updates:
-            org = self.repo.update(org_id, **updates)
+            for key, value in updates.items():
+                setattr(org, key, value)
+        # Persist the organization update and its audit event in one transaction.
+        # log_audit commits both; on failure it rolls back the pending organization change.
         log_audit(user_id=str(current_user.id) if current_user else "system",
                   action_type="org_updated", request=request,
                   details=f"تحديث مؤسسة: {org.name}", db=self.db)
+        self.db.refresh(org)
         return org
 
     def delete_organization(self, org_id: str, request: Any = None,
