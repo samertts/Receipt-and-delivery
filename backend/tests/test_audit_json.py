@@ -2,7 +2,9 @@ import json
 
 
 class TestAuditChangesJson:
-    def test_changes_json_on_transaction_delete(self, client, db, admin_token):
+    def test_changes_json_on_transaction_delete(
+        self, client, db, admin_token, transaction_supervisor_token
+    ):
         from app.models.transaction import Transaction
 
         txn = Transaction(
@@ -21,7 +23,7 @@ class TestAuditChangesJson:
 
         response = client.delete(
             f"/api/transactions/{txn_id}",
-            headers={"Authorization": f"Bearer {admin_token}"},
+            headers={"Authorization": f"Bearer {transaction_supervisor_token}"},
         )
         assert response.status_code == 204
 
@@ -39,7 +41,9 @@ class TestAuditChangesJson:
         assert isinstance(changes, dict)
         assert "transaction_no" in changes or "status" in changes
 
-    def test_changes_json_contains_all_fields(self, client, db, admin_token):
+    def test_changes_json_contains_all_fields(
+        self, client, db, admin_token, transaction_supervisor_token
+    ):
         from app.models.transaction import Transaction
 
         txn = Transaction(
