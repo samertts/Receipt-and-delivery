@@ -92,7 +92,7 @@ class RedisRateLimiter:
         return 1
     end
 
-    redis.call('ZADD', KEYS[1], now_ms, ARGV[4])
+    redis.call('ZADD', KEYS[1], now_ms, ARGV[3])
     redis.call('PEXPIRE', KEYS[1], window_ms)
     return 0
     """
