@@ -28,17 +28,12 @@ def upgrade() -> None:
     op.create_index("ix_users_employment_status", "users", ["employment_status"], unique=False)
     with op.batch_alter_table("organizations") as batch_op:
         batch_op.add_column(sa.Column("responsible_user_id", sa.String(length=36), nullable=True))
-        batch_op.create_foreign_key(
-            "fk_organizations_responsible_user_id_users",
-            "users", ["responsible_user_id"], ["id"], ondelete="SET NULL"
-        )
         batch_op.create_index("ix_organizations_responsible_user_id", ["responsible_user_id"], unique=False)
 
 
 def downgrade() -> None:
     with op.batch_alter_table("organizations") as batch_op:
         batch_op.drop_index("ix_organizations_responsible_user_id")
-        batch_op.drop_constraint("fk_organizations_responsible_user_id_users", type_="foreignkey")
         batch_op.drop_column("responsible_user_id")
     op.drop_index("ix_users_employment_status", table_name="users")
     op.drop_index("uq_users_employee_code_nonempty", table_name="users")
