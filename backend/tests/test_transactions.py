@@ -3,7 +3,7 @@ def _unwrap(body: dict) -> dict:
 
 
 class TestTransactionCRUD:
-    def test_create_transaction(self, client, admin_token):
+    def test_create_transaction(self, client, transaction_supervisor_token):
         payload = {
             "transaction_type": "Sample Receipt",
             "sender_organization_id": "00000000-0000-0000-0000-000000000001",
@@ -34,7 +34,7 @@ class TestTransactionCRUD:
         response = client.post(
             "/api/transactions",
             json=payload,
-            headers={"Authorization": f"Bearer {admin_token}"},
+            headers={"Authorization": f"Bearer {transaction_supervisor_token}"},
         )
         assert response.status_code == 201
         data = _unwrap(response.json())
@@ -44,7 +44,7 @@ class TestTransactionCRUD:
         assert data["sender_job_title"] == "مدير مختبر"
         assert data["transport_info"] == "نقل مبرد"
 
-    def test_create_transaction_invalid_counts(self, client, admin_token):
+    def test_create_transaction_invalid_counts(self, client, transaction_supervisor_token):
         payload = {
             "transaction_type": "Sample Receipt",
             "sender_organization_id": "00000000-0000-0000-0000-000000000001",
@@ -68,20 +68,20 @@ class TestTransactionCRUD:
         response = client.post(
             "/api/transactions",
             json=payload,
-            headers={"Authorization": f"Bearer {admin_token}"},
+            headers={"Authorization": f"Bearer {transaction_supervisor_token}"},
         )
         assert response.status_code == 201
 
-    def test_list_transactions(self, client, admin_token):
+    def test_list_transactions(self, client, transaction_supervisor_token):
         response = client.get(
             "/api/transactions",
-            headers={"Authorization": f"Bearer {admin_token}"},
+            headers={"Authorization": f"Bearer {transaction_supervisor_token}"},
         )
         assert response.status_code == 200
         body = response.json()
         assert isinstance(body.get("data", body), list)
 
-    def test_list_transactions_pagination_header(self, client, db, admin_token):
+    def test_list_transactions_pagination_header(self, client, db, transaction_supervisor_token):
         from app.models.transaction import Transaction
 
         for i in range(5):
@@ -100,22 +100,22 @@ class TestTransactionCRUD:
 
         response = client.get(
             "/api/transactions?limit=2",
-            headers={"Authorization": f"Bearer {admin_token}"},
+            headers={"Authorization": f"Bearer {transaction_supervisor_token}"},
         )
         assert response.status_code == 200
         body = response.json()
         assert body.get("meta", {}).get("total") == 5
 
-    def test_get_transaction_not_found(self, client, admin_token):
+    def test_get_transaction_not_found(self, client, transaction_supervisor_token):
         response = client.get(
             "/api/transactions/nonexistent-id",
-            headers={"Authorization": f"Bearer {admin_token}"},
+            headers={"Authorization": f"Bearer {transaction_supervisor_token}"},
         )
         assert response.status_code == 404
 
 
 class TestTransactionDeepUpdate:
-    def test_update_transaction_items_add(self, client, db, admin_token):
+    def test_update_transaction_items_add(self, client, db, transaction_supervisor_token):
         from app.models.transaction import Transaction
         from app.models.transaction_item import TransactionItem
 
@@ -153,14 +153,14 @@ class TestTransactionDeepUpdate:
                     {"sample_type": "Plasma", "total_count": 3, "valid_count": 3},
                 ],
             },
-            headers={"Authorization": f"Bearer {admin_token}"},
+            headers={"Authorization": f"Bearer {transaction_supervisor_token}"},
         )
         assert response.status_code == 200, f"Body: {response.text}"
         data = _unwrap(response.json())
         assert data["notes"] == "updated notes"
         assert len(data["items"]) == 2
 
-    def test_partial_item_update_validates_merged_counts(self, client, db, admin_token):
+    def test_partial_item_update_validates_merged_counts(self, client, db, transaction_supervisor_token):
         from app.models.transaction import Transaction
         from app.models.transaction_item import TransactionItem
 
@@ -192,7 +192,7 @@ class TestTransactionDeepUpdate:
         response = client.put(
             f"/api/transactions/{txn.id}",
             json={"items": [{"id": str(item.id), "valid_count": 4}]},
-            headers={"Authorization": f"Bearer {admin_token}"},
+            headers={"Authorization": f"Bearer {transaction_supervisor_token}"},
         )
 
         assert response.status_code == 422
@@ -200,7 +200,7 @@ class TestTransactionDeepUpdate:
         assert item.total_count == 5
         assert item.valid_count == 5
 
-    def test_update_transaction_items_delete(self, client, db, admin_token):
+    def test_update_transaction_items_delete(self, client, db, transaction_supervisor_token):
         from app.models.transaction import Transaction
         from app.models.transaction_item import TransactionItem
 
@@ -232,7 +232,7 @@ class TestTransactionDeepUpdate:
         response = client.put(
             f"/api/transactions/{txn.id}",
             json={"items": [{"id": str(item.id), "delete": True}]},
-            headers={"Authorization": f"Bearer {admin_token}"},
+            headers={"Authorization": f"Bearer {transaction_supervisor_token}"},
         )
         assert response.status_code == 200
         assert len(_unwrap(response.json())["items"]) == 0
