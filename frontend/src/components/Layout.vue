@@ -1,7 +1,7 @@
 <template>
   <div class="app-shell min-h-screen" :dir="direction">
     <div v-if="auth.isAuthenticated" class="flex h-screen min-h-0 overflow-hidden">
-      <button v-if="mobileOpen" type="button" class="fixed inset-0 z-40 bg-slate-950/60 lg:hidden" aria-label="إغلاق القائمة" @click="closeMobileSidebar"></button>
+      <button v-if="mobileOpen" type="button" class="fixed inset-0 z-40 bg-slate-950/60 lg:hidden"  :aria-label="t('actions.close')" @click="closeMobileSidebar"></button>
       <button type="button" class="fixed start-3 top-3 z-30 inline-flex h-11 w-11 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-800 shadow-sm lg:hidden" :aria-expanded="mobileOpen" aria-controls="bls-primary-sidebar" :aria-label="direction === 'rtl' ? 'فتح القائمة الرئيسية' : 'Open main navigation'" @click="openMobileSidebar">☰</button>
       <NotificationCenter />
       <Sidebar
@@ -34,7 +34,7 @@ import { useLocale } from '../composables/useLocale'
 
 const auth = useAuthStore()
 const ui = useUiStore()
-const { direction } = useLocale()
+const { direction, t } = useLocale()
 const route = useRoute()
 const mobileOpen = ref(false)
 let previousBodyOverflow = ''
