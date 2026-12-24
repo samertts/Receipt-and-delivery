@@ -28,6 +28,7 @@ from app.models.organization import Organization
 from app.models.transaction import Transaction
 from app.models.user import User
 from app.schemas.transaction import TransactionResponse
+from app.services.organization_access import organization_scope
 
 router = APIRouter(prefix="/reports", tags=["التقارير"])
 logger = logging.getLogger(__name__)
@@ -67,8 +68,18 @@ def _query_transactions(
     end_date: date | None,
     status: str,
     transaction_type: str,
+    current_user: User | None = None,
 ):
     query = db.query(Transaction).order_by(Transaction.created_at.desc())
+    allowed = organization_scope(db, current_user) if current_user is not None else None
+    if allowed is not None:
+        if not allowed:
+            query = query.filter(False)
+        else:
+            query = query.filter(
+                (Transaction.sender_organization_id.in_(allowed))
+                | (Transaction.receiver_organization_id.in_(allowed))
+            )
     if start_date:
         query = query.filter(Transaction.created_at >= _start_datetime(start_date))
     if end_date:
@@ -86,9 +97,10 @@ def _report_data(
     end_date: date | None,
     status: str,
     transaction_type: str,
+    current_user: User | None = None,
 ) -> dict[str, Any]:
     transactions = _query_transactions(
-        db, start_date, end_date, status, transaction_type
+        db, start_date, end_date, status, transaction_type, current_user
     ).all()
     by_status: dict[str, int] = {}
     by_type: dict[str, int] = {}
@@ -150,7 +162,7 @@ def get_report_summary(
 
         raise ValidationError("Start date must be before end date" if lang == "en" else "تاريخ البداية يجب أن يسبق تاريخ النهاية")
 
-    report = _report_data(db, start_date, end_date, status, transaction_type)
+    report = _report_data(db, start_date, end_date, status, transaction_type, current_user)
     report["summary"]["by_status"] = {
         key: report["summary"]["by_status"].get(key, 0) for key in _STATUS_LABELS
     } | {
@@ -173,10 +185,10 @@ def export_transactions_excel(
     status: str = Query(""),
     transaction_type: str = Query(""),
     lang: str = Query("ar", pattern="^(ar|en)$"),
-    _: User = Depends(require_permission("view_reports")),
+    current_user: User = Depends(require_permission("view_reports")),
     db: Session = Depends(get_db),
 ):
-    report = _report_data(db, start_date, end_date, status, transaction_type)
+    report = _report_data(db, start_date, end_date, status, transaction_type, current_user)
     labels = _status_labels(lang)
     workbook = Workbook()
     transactions_sheet = workbook.active
@@ -358,11 +370,13 @@ async def get_governorate_report(
     db: Session = Depends(get_db),
 ):
     """Aggregate data across all institutions in a governorate."""
-    institutions = (
-        db.query(Organization)
-        .filter(Organization.governorate == governorate_name)
-        .all()
+    institutions_query = db.query(Organization).filter(
+        Organization.governorate == governorate_name
     )
+    allowed = organization_scope(db, current_user)
+    if allowed is not None:
+        institutions_query = institutions_query.filter(Organization.id.in_(allowed))
+    institutions = institutions_query.all()
     if not institutions:
         return {
             "governorate": governorate_name,
