@@ -18,6 +18,7 @@ from app.models.transaction import Transaction
 from app.models.transaction_item import TransactionItem
 from app.models.user import User
 from app.repositories import TransactionRepository
+from app.services.organization_access import organization_scope
 
 
 class TransactionService:
@@ -33,10 +34,37 @@ class TransactionService:
         limit: int = 20,
         status: str = "",
         search: str = "",
+        current_user: User | None = None,
     ) -> tuple[list[Transaction], int]:
+        allowed = organization_scope(self.db, current_user) if current_user is not None else None
         return self.repo.list_with_filters(
-            page=page, limit=limit, status=status, search=search
+            page=page, limit=limit, status=status, search=search,
+            institution_ids=allowed,
         )
+
+    def _ensure_transaction_access(
+        self, txn: Transaction, current_user: User | None
+    ) -> None:
+        if current_user is None:
+            return
+        allowed = organization_scope(self.db, current_user)
+        if allowed is not None and not (
+            str(txn.sender_organization_id) in allowed
+            or str(txn.receiver_organization_id) in allowed
+        ):
+            # Use not-found semantics to avoid confirming cross-organization IDs.
+            raise NotFoundError("المعاملة غير موجودة")
+
+    def _ensure_payload_access(
+        self, sender_id: str, receiver_id: str, current_user: User | None
+    ) -> None:
+        if current_user is None:
+            return
+        allowed = organization_scope(self.db, current_user)
+        if allowed is not None and not (
+            str(sender_id) in allowed or str(receiver_id) in allowed
+        ):
+            raise NotFoundError("المعاملة غير موجودة")
 
     def create_transaction(
         self,
@@ -67,6 +95,9 @@ class TransactionService:
             transport_info=payload.get("transport_info", ""),
             status=payload.get("status", "draft"),
             created_by=str(current_user.id) if current_user else "",
+        )
+        self._ensure_payload_access(
+            txn.sender_organization_id, txn.receiver_organization_id, current_user
         )
         self.db.add(txn)
         self.db.flush()  # Get the ID without committing
@@ -134,10 +165,13 @@ class TransactionService:
         )
         return txn
 
-    def get_transaction(self, txn_id: str) -> Transaction:
+    def get_transaction(
+        self, txn_id: str, current_user: User | None = None
+    ) -> Transaction:
         txn = self.repo.find_by_id_with_items(txn_id)
         if not txn:
             raise NotFoundError("المعاملة غير موجودة")
+        self._ensure_transaction_access(txn, current_user)
         return txn
 
     def update_transaction(
@@ -150,6 +184,7 @@ class TransactionService:
         txn = self.repo.find_by_id_with_items(txn_id)
         if not txn:
             raise NotFoundError("المعاملة غير موجودة")
+        self._ensure_transaction_access(txn, current_user)
 
         items_data = update_data.pop("items", None)
         merged_items = None
@@ -196,6 +231,10 @@ class TransactionService:
                     )
             merged_items = list(merged_by_id.values()) + new_items
             self._validate_item_counts(merged_items)
+
+        proposed_sender = update_data.get("sender_organization_id", txn.sender_organization_id)
+        proposed_receiver = update_data.get("receiver_organization_id", txn.receiver_organization_id)
+        self._ensure_payload_access(proposed_sender, proposed_receiver, current_user)
 
         changes = self._build_changes_dict(txn, update_data)
 
@@ -261,6 +300,7 @@ class TransactionService:
         txn = self.repo.get(txn_id)
         if not txn:
             raise NotFoundError("المعاملة غير موجودة")
+        self._ensure_transaction_access(txn, current_user)
 
         try:
             current = SampleState(payload["current_state"])
@@ -369,6 +409,7 @@ class TransactionService:
         txn = self.repo.get(txn_id)
         if not txn:
             raise NotFoundError("المعاملة غير موجودة")
+        self._ensure_transaction_access(txn, current_user)
         self.repo.delete(txn_id)
 
         log_audit(
