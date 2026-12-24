@@ -9,7 +9,7 @@ The ClamAV service scans administrative-order PDF/JPEG/PNG uploads before the ap
 - The scanner joins data_net for backend access and a dedicated egress network for FreshClam signature updates.
 - The signature database persists in the clamavdb volume to avoid re-downloading the complete database after container recreation.
 - Production configuration enforces scanning. If the scanner is absent, unreachable, returns an error, has an uninitialized database, or signatures are older than 72 hours, the upload is rejected with HTTP 503. An infected file is rejected with HTTP 422.
-- The upload is not written to permanent storage until a clean verdict is returned.
+- The upload bytes are held in memory only until a clean verdict is returned; infected or unscannable bytes are never written to a quarantine directory or permanent storage.
 - A clean ClamAV verdict is not PDF sanitization and does not guarantee detection of every malicious document.
 
 ## Start the production stack
@@ -47,6 +47,10 @@ For facilities with restricted internet access, deploy an approved internal Fres
 - The service has a 3 GiB memory limit and 2 CPU limit. Measure actual use and adjust to the central server capacity before production.
 - The backend rejects ClamAV engines older than 1.5.5 and refuses scan results when the signature database is older than 72 hours.
 - No scanner logs should contain patient identifiers, specimen identifiers or document contents.
+
+## Automated integration test
+
+A weekly and manually triggerable GitHub Actions workflow starts the official ClamAV image and checks a clean synthetic document plus the standard EICAR test signature. This validates the real clamd protocol in addition to the deterministic fake-server unit tests.
 
 ## Failure handling
 
