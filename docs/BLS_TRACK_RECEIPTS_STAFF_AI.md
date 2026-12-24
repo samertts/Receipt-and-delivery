@@ -34,7 +34,7 @@ The PDF includes:
 - Dispatch and receipt dates/times in Iraq time.
 - Recorded sender and receiver account names, where the event exists.
 - Courier, transport method, container seal, dispatch/receipt temperatures and notes where recorded.
-- A table of specimen number, specimen type and recorded receipt status, plus totals by state.
+- A table of specimen number, specimen type and recorded receipt status, plus the actual receiving employee, item-level receipt time, recorded temperature and condition/exception notes, plus totals by state.
 - Separate signature and physical-stamp areas for the sender and receiver.
 - A QR code containing only the shipment reference, not patient information.
 - A clear note that the generated document is not itself an electronic signature.
