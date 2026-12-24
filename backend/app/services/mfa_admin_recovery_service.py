@@ -328,7 +328,9 @@ class MFAAdminRecoveryService:
             )
             .first()
         )
-        if requester_credential is None or not requester_credential.secret_encrypted:\n            raise ConflictError("لم تعد مصادقة مقدم الطلب مفعلة؛ يجب إنشاء طلب جديد من مدير مفعل")\n        self._reauthenticate_admin(
+        if requester_credential is None or not requester_credential.secret_encrypted:
+            raise ConflictError("لم تعد مصادقة مقدم الطلب مفعلة؛ يجب إنشاء طلب جديد من مدير مفعل")
+        self._reauthenticate_admin(
             approver,
             current_password=current_password,
             code=code,
