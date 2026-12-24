@@ -1305,3 +1305,78 @@ def test_specimen_time_helpers_normalize_offsets_and_legacy_event_storage():
     assert _utc_naive(local_time) == expected.replace(tzinfo=None)
     assert _as_utc_aware(expected.replace(tzinfo=None)) == expected
     assert _iso_utc(expected.replace(tzinfo=None)) == "2026-12-23T09:00:00+00:00"
+
+
+def test_specimen_detail_barcode_label_and_routes_respect_tenant_scope(
+    client, admin_token, db
+):
+    from app.models.user import User
+    from app.services.security import hash_password
+
+    sender, receiver, specimen_type = _create_orgs_and_type(db)
+    now = datetime.now(timezone.utc)
+    created = client.post(
+        "/api/bls/specimens",
+        json={
+            "specimen_type_id": str(specimen_type.id),
+            "origin_organization_id": str(sender.id),
+            "patient_ref": "TENANT-LOCAL-REF-01",
+            "order_ref": "TENANT-ORDER-01",
+            "program_code": "PHC",
+            "collected_at": (now - timedelta(minutes=5)).isoformat(),
+            "collected_by": "TENANT-COLLECTOR",
+            "priority": "routine",
+            "metadata": {},
+            "origin_device_id": "TENANT-DEVICE",
+            "idempotency_key": "tenant-isolation-specimen-001",
+        },
+        headers=_headers(admin_token),
+    )
+    assert created.status_code == 201
+    specimen = _unwrap(created)
+
+    supervisor = User(
+        username="tenant-boundary-supervisor",
+        full_name="Tenant Boundary Supervisor",
+        password_hash=hash_password("TenantBoundary@123"),
+        role="supervisor",
+        status="active",
+        organization_id=str(receiver.id),
+    )
+    db.add(supervisor)
+    db.commit()
+    login = client.post(
+        "/api/v1/auth/login",
+        json={
+            "username": "tenant-boundary-supervisor",
+            "password": "TenantBoundary@123",
+        },
+    )
+    assert login.status_code == 200
+    token = login.json().get("data", login.json())["access_token"]
+    headers = _headers(token)
+
+    listing = client.get("/api/bls/specimens", headers=headers)
+    assert listing.status_code == 200
+    assert all(row["id"] != specimen["id"] for row in _unwrap(listing)["items"])
+
+    detail = client.get(
+        f"/api/bls/specimens/{specimen['id']}", headers=headers
+    )
+    assert detail.status_code == 403
+    barcode = client.get(
+        f"/api/bls/specimens/by-barcode/{specimen['barcode_token']}",
+        headers=headers,
+    )
+    assert barcode.status_code == 403
+    label = client.get(
+        f"/api/bls/specimens/{specimen['id']}/label.pdf", headers=headers
+    )
+    assert label.status_code == 403
+
+    routes = client.get("/api/bls/routes", headers=headers)
+    assert routes.status_code == 200
+    assert all(
+        row["sender_organization_id"] != str(sender.id)
+        for row in _unwrap(routes)
+    )
