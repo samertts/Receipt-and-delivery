@@ -158,6 +158,7 @@ def test_admin_can_upload_and_retrieve_organization_logo(client, admin_token, db
     organization = Organization(name="مختبر تجريبي", code="LOGO-TEST", status="active")
     db.add(organization)
     db.commit()
+    admin = db.query(User).filter(User.username == "admin").one()
     org_id = str(organization.id)
 
     image_buffer = io.BytesIO()
@@ -189,7 +190,7 @@ def test_admin_can_upload_and_retrieve_organization_logo(client, admin_token, db
         db.query(AuditLog)
         .filter(
             AuditLog.action_type == "organization_logo_downloaded",
-            AuditLog.user_id == "admin",
+            AuditLog.user_id == str(admin.id),
         )
         .order_by(AuditLog.created_at.desc(), AuditLog.id.desc())
         .first()
