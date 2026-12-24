@@ -132,7 +132,7 @@ def upgrade() -> None:
     op.execute(
         """
         CREATE OR REPLACE FUNCTION bls_guard_mfa_admin_recovery_request()
-        RETURNS trigger AS $
+        RETURNS trigger AS $mfa$
         BEGIN
             IF TG_OP = 'DELETE' THEN
                 RAISE EXCEPTION 'MFA recovery requests are retained as security evidence'
@@ -286,7 +286,7 @@ def upgrade() -> None:
 
             RETURN NEW;
         END;
-        $ LANGUAGE plpgsql;
+        $mfa$ LANGUAGE plpgsql;
         """
     )
     op.execute(
@@ -299,12 +299,12 @@ def upgrade() -> None:
     op.execute(
         """
         CREATE OR REPLACE FUNCTION bls_prevent_mfa_admin_recovery_truncate()
-        RETURNS trigger AS $
+        RETURNS trigger AS $mfa$
         BEGIN
             RAISE EXCEPTION 'MFA recovery request history cannot be truncated'
                 USING ERRCODE = 'P0001';
         END;
-        $ LANGUAGE plpgsql;
+        $mfa$ LANGUAGE plpgsql;
         """
     )
     op.execute(
