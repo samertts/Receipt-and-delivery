@@ -414,6 +414,8 @@ jobs:
           test -s alembic-upgrade.sql
 
       - name: Verify real Valkey atomic rate limiting
+        env:
+          PYTHONPATH: backend
         run: |
           python - <<'PY'
           import hashlib
