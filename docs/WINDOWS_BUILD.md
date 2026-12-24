@@ -1,40 +1,37 @@
-# بناء نسخة Windows EXE
+# بناء تطبيق Windows القديم | Legacy Windows Desktop Build
 
-يحتوي المشروع على تطبيق سطح مكتب PySide6 مستقل، ويمكن إنتاج نسختين: ملف محمول `LabReceiptSystem.exe`، ومثبت Windows باسم `LabReceiptSetup.exe` عبر Inno Setup.
+## 1. تنبيه الاستخدام | Usage warning
 
-> لا يمكن الاعتماد على PyInstaller في Linux لإنتاج ملف Windows موثوق؛ ابنِ النسخة على Windows أو استخدم مهمة GitHub Actions التي تعمل على `windows-latest`.
+**العربية:** هذا الملف يخص تطبيق PySide6/SQLite التاريخي، وليس واجهة BLS-Track PWA. لا توزع أو تستخدم حزم EXE القديمة مع بيانات مرضى أو عينات حقيقية. بعض الإصدارات التاريخية تحتوي اعتماداً إدارياً مشتركاً ثابتاً، كما أن تشفير قاعدة SQLite والمرفقات بالكامل غير مكتمل.
 
-## البناء على Windows
+**English:** This document applies to the historical PySide6/SQLite desktop application, not the BLS-Track PWA. Do not distribute or use legacy EXE packages with real patient or specimen data. Some historical releases contain a shared static administrative credential, and full SQLite database/attachment encryption is incomplete.
 
-ثبّت Python 3.11 أو أحدث، ثم Inno Setup إذا أردت المثبت، وافتح PowerShell داخل مجلد المشروع:
+## 2. النطاق | Scope
 
-```powershell
-Set-ExecutionPolicy -Scope Process Bypass
-.\scripts\build_windows.ps1
-```
+يجب التعامل مع بناء EXE كعمل صيانة للعميل التاريخي فقط. نجاح البناء لا يجعله عميلاً معتمداً لمسار العينة الفردية ولا يجيز تشغيله في بيئة صحية إنتاجية.
+Treat EXE builds as maintenance of the legacy client only. A successful build does not make it an approved individual-specimen client or authorize production health-data use.
 
-ينفذ السكربت تثبيت المتطلبات، اختبارات تطبيق سطح المكتب، بناء EXE عبر `lab_system.spec`، ثم يبني المثبت إذا وجد `ISCC.exe`. عند غياب Inno Setup يظل ملف EXE المحمول صالحًا ويظهر تحذير بدل إيقاف العملية. تُكتب البصمات في `dist\SHA256SUMS.txt`.
+## 3. متطلبات البناء | Build requirements
 
-## البناء عبر GitHub Actions
+- Windows runner أو جهاز Windows؛ لا تعتمد على PyInstaller على Linux لإنتاج EXE Windows. / Use a Windows runner or Windows host; do not rely on Linux PyInstaller to produce a Windows EXE.
+- Python 3.11+ وInno Setup عند الحاجة للمثبت. / Python 3.11+ and Inno Setup when an installer is required.
+- استخدم بيانات اختبار اصطناعية فقط. / Use synthetic test data only.
 
-من تبويب **Actions** شغّل workflow باسم Windows Release يدويًا، أو ادفع tag يبدأ بـ `v` مثل `v1.3.0`. ينتج workflow artifacts باسمين واضحين للملف المحمول والمثبت، إضافة إلى checksums وmanifest وrelease notes. لا تُرفع نسخة release عامة إلا عند استخدام tag؛ التشغيل اليدوي يرفع artifacts داخل تشغيل workflow.
+قد يبني السكربت الموجود في `scripts/build_windows.ps1` ملفات `LabReceiptSystem.exe` و`LabReceiptSetup.exe` ويولد SHA-256. لا تعتبر الملفات الناتجة صالحة للتوزيع المؤسسي قبل مراجعة الاعتماد الأمني.
+The existing `scripts/build_windows.ps1` may produce `LabReceiptSystem.exe` and `LabReceiptSetup.exe` and generate SHA-256 checksums. Do not consider the outputs approved for institutional distribution until security review is complete.
 
-## تشغيل النسخة
+## 4. تحقق الصيانة | Maintenance verification
 
-بعد البناء، شغّل `dist\LabReceiptSystem.exe`. يخزن التطبيق قاعدة البيانات والمرفقات والنسخ الاحتياطية في `%LOCALAPPDATA%\LabReceiptSystem` بدل مجلد تثبيت البرنامج، لذلك لا يحتاج المستخدم صلاحيات Administrator للبيانات اليومية. يحتفظ إلغاء التثبيت بالبيانات المؤسسية وفق إعداد المثبت الحالي.
+عند تعديل تطبيق سطح المكتب فقط:
+When modifying the desktop application only:
 
-## الأجهزة والطباعة
+1. شغّل اختبارات التطبيق التاريخي على بيئة معزولة. / Run legacy-client tests in an isolated environment.
+2. تحقق من المسارات والموارد والطباعة على حساب Windows عادي. / Validate paths, resources and printing under a standard Windows account.
+3. افحص الاعتماديات والملفات التنفيذية بحثاً عن أسرار واعتمادات ثابتة. / Scan dependencies and binaries for secrets and static credentials.
+4. وثق البصمات ونتائج الاختبار. / Record checksums and test evidence.
+5. لا تدخل بيانات حقيقية ولا توزع الحزمة قبل موافقة منفصلة. / Do not use real data or distribute the package without separate approval.
 
-نسخة EXE الحالية هي تطبيق سطح المكتب PySide6؛ ميزات الكاميرا والباركود وOCR وNFC الخاصة بواجهة الويب تبقى في `/devices`. للطابعة النظامية استخدم حوار الطباعة المعتاد، أما الطابعات الحرارية أو USB/Serial فتحتاج الجسر المحلي الاختياري الموثق في [DEVICE_INTEGRATION.md](../DEVICE_INTEGRATION.md). لا تُفتح منافذ الجسر على الشبكة ولا يُستخدم raw printing غير مصادق.
+## 5. المسار المعتمد حالياً | Current approved client path
 
-## التحقق بعد البناء
-
-تحقق من وجود `LabReceiptSystem.exe`، راجع `dist\SHA256SUMS.txt`، ثم شغّل النسخة على حساب Windows عادي للتأكد من إنشاء مجلدات `%LOCALAPPDATA%`. اختبر تسجيل الدخول، إنشاء معاملة، إنشاء PDF، النسخ الاحتياطي، والطباعة قبل التوزيع المؤسسي.
-
-## المراجع
-
-[1] [PyInstaller Manual](https://pyinstaller.org/en/stable/)
-
-[2] [Inno Setup Documentation](https://jrsoftware.org/isinfo.php)
-
-[3] [GitHub Actions Windows runners](https://docs.github.com/en/actions/using-github-hosted-runners/about-github-hosted-runners)
+واجهة BLS-Track الحالية هي Vue 3 PWA. يمكن تثبيتها كتطبيق ويب على الأجهزة المتوافقة، لكنها ليست تطبيق Android/iOS أصلياً. راجع README والعمارة التقنية وحدود العمل دون اتصال.
+The current BLS-Track client is the Vue 3 PWA. It may be installed as a web app on compatible devices, but it is not a native Android/iOS application. See the README, architecture and offline boundary.

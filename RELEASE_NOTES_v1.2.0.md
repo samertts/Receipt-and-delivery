@@ -1,56 +1,21 @@
-# Release Notes v1.2.0
+# ملاحظات الإصدار التاريخي | Historical Release Notes — v1.2.0-rc1
 
-**Date:** 2026-06-17
-**Version:** 1.2.0-rc1
-**Classification:** Release Candidate
+## العربية
 
-## Overview
+**التصنيف:** سجل تاريخي لمرشح إصدار تطبيق سطح المكتب/المعاملات بتاريخ 2026-06-17. لا يمثل هذا المستند إصداراً حالياً من BLS-Track ولا موافقة إنتاجية.
 
-v1.2.0 introduces significant architectural improvements focused on production readiness, security hardening, and operational maturity. This release candidate has passed all quality gates and is approved for stakeholder review.
+قد تتضمن الملاحظات أدناه خصائص أو نتائج اختبارات كانت مرتبطة بالتطبيق القديم أو ببيئة اختبار محددة. لا تعتمدها كدليل على جاهزية تتبع العينات الفردية أو أمان البيانات الصحية أو النسخ الاحتياطي أو التعافي من الكوارث.
 
-## Key Changes
+الإصدار الحالي من المشروع قيد التأهيل. راجع:
+- [README](README.md)
+- [ضوابط التشغيل والإصدار](docs/BLS_TRACK_OPERATIONS.md)
+- [سياسة الأمن](SECURITY.md)
+- [ضوابط النشر](DEPLOYMENT.md)
 
-### Architecture Hardening
+## English
 
-- **Dependency Injection Container:** Centralized service container with lazy singleton resolution
-- **Service Layer:** All API routes now delegate to dedicated service classes
-- **Repository Standardization:** Consistent BaseRepository pattern across backend and desktop
+**Classification:** Historical release-candidate record for the legacy desktop/transaction application dated 2026-06-17. It is not a current BLS-Track release or production approval.
 
-### Security Improvements
+The historical notes may describe features or test results tied to the legacy client or a specific test environment. Do not treat them as evidence of individual-specimen workflow readiness, health-data security, backup or disaster recovery.
 
-- **Fail-Closed Permissions:** Permission decorator now raises errors when user context is missing
-- **Last-Admin Protection:** System prevents deletion of the last administrator
-- **Self-Role-Change Protection:** Administrators cannot modify their own role
-
-### Operational Enhancements
-
-- **Health Endpoints:** 5 comprehensive health check endpoints
-- **Startup Diagnostics:** Automatic system verification on launch
-- **Structured Logging:** JSON-formatted logs with audit trail
-
-### Sync Production Readiness
-
-- **Durable Queue:** SQLite-backed sync queue survives restarts
-- **Retry Logic:** Automatic retry with exponential backoff
-- **Conflict Resolution:** Last-writer-wins strategy with server fallback
-
-## Upgrade Notes
-
-- Database schema is backward-compatible with v1.1.0
-- No breaking API changes
-- Desktop application requires restart after upgrade
-
-## Known Issues
-
-- Frontend package.json version not yet updated to 1.2.0
-- Coverage at 80% (core business logic >90%)
-
-## Testing
-
-- 46/46 automated tests pass
-- Ruff linting clean
-- Bandit security scan: 0 high, 1 medium (acceptable), 2 low (false positives)
-
-## Classification
-
-**RELEASE CANDIDATE APPROVED** — Awaiting stakeholder review.
+The current project remains under rehabilitation. See the links in the Arabic section above.

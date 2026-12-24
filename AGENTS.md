@@ -1,234 +1,84 @@
-# AGENTS.md — Agent Operating Instructions for Receipt-and-Delivery
+# تعليمات المساهمين والوكلاء | AGENTS.md — BLS-Track
 
-**Governing Document: [CONSTITUTION.md](./CONSTITUTION.md) — V4.0**
+## 1. نطاق المنتج | Product scope
 
----
+هذا المستودع مخصص لـ**BLS-Track**: نظام تتبع العينات المختبرية الفردية والنماذج المصاحبة لها أثناء انتقالها بين المراكز الصحية والقطاعات والمختبرات المستلمة.
+This repository is dedicated to **BLS-Track**: tracking individual laboratory specimens and associated forms as they move between health centres, sectors and receiving laboratories.
 
-## Supremacy
+لا توسع النطاق إلى LIMS أو نظام معلومات سريري أو منصة تحليلات مختبرية أو منصة صحية وطنية دون قرار مشروع مستقل. لا ينفذ BLS-Track التحاليل ولا يعتمد النتائج ولا يصدر تشخيصات.
+Do not expand the scope into a LIMS, clinical information system, laboratory analytics platform or national health platform without a separate project decision. BLS-Track does not perform tests, approve results or issue diagnoses.
 
-All agents operating on this codebase must comply with [CONSTITUTION.md](./CONSTITUTION.md) as the supreme governing standard. The Constitution supersedes all previous constitutions, guidelines, standards, and architectural directives.
+## 2. السياق المطلوب قبل التغيير | Required context before changes
 
----
+1. اقرأ الأقسام ذات الصلة من [ميثاق المشروع](CONSTITUTION.md) و[العمارة](ARCHITECTURE.md) و[الأمن](SECURITY.md) و[ضوابط التشغيل](docs/BLS_TRACK_OPERATIONS.md).
+   Read the relevant sections of the [project charter](CONSTITUTION.md), [architecture](ARCHITECTURE.md), [security policy](SECURITY.md) and [operations controls](docs/BLS_TRACK_OPERATIONS.md).
+2. راجع الفرع الحالي وحالة الملفات والترحيلات والاختبارات المرتبطة قبل التعديل.
+   Review the current branch, working tree, migrations and relevant tests before editing.
+3. اعتبر أحدث القرارات المعتمدة مرجعاً؛ لا تعد إحياء متطلبات قديمة من تقارير تاريخية.
+   Treat the latest approved decisions as authoritative; do not revive obsolete requirements from historical reports.
+4. حافظ على البيانات الأصلية وسجلات المعاملات القديمة. لا تولد عينات فردية من إجماليات مجمعة.
+   Preserve original data and legacy transaction records. Never fabricate individual specimens from aggregate counts.
 
-## Mandatory Workflow
+## 3. الفروع وحماية البيانات | Branch and data protection
 
-### Before Making Any Change
+- لا تطور مباشرة على `main`. / Never develop directly on `main`.
+- استخدم فرع تطوير أو مهمة مسمى بوضوح. / Work on an explicitly named development/task branch.
+- لا force-push ولا تعيد كتابة التاريخ ولا تحذف الفروع أو tags الإنتاج. / Do not force-push, rewrite history or delete branches/production tags.
+- لا تشغل migrations مدمرة أو reset أو تحميل بيانات جماعي على قاعدة أصلية أو إنتاجية. / Never run destructive migrations, resets or bulk imports against original/production data.
+- قبل ترحيل البيانات، اشترط نسخة موثقة وخطة قابلة للتراجع واختبار استعادة على نسخة منزوعة البيانات الحساسة. / Before data migration, require a verified backup, reversible plan and restore test on a sanitized copy.
+- لا تدمج أو تنشر دون مراجعة وموافقة إصدار صريحة. / Do not merge or deploy without review and explicit release approval.
 
-1. Read the relevant section of CONSTITUTION.md
-2. Identify which principles apply to the change
-3. Verify the change does not violate any principle
-4. Implement the change
-5. Verify compliance
+## 4. قواعد الهندسة | Engineering rules
 
-### Commit Requirements
+- احصر المجال في هوية العينة والشحنة والحيازة والنماذج والمؤسسات والمستخدمين والتدقيق. / Keep the domain focused on specimen identity, shipments, custody, forms, organizations, users and audit.
+- فرض الصلاحيات ونطاق المؤسسة في خدمات ومسارات Backend؛ إخفاء زر بالواجهة ليس حماية. / Enforce permissions and organization scope in backend services/routes; hiding a frontend button is not security.
+- سجل الحيازة append-only؛ صحح الأخطاء بأحداث تعويضية وسبب واضح. / Custody history is append-only; correct errors with compensating events and explicit reasons.
+- اجعل المزامنة idempotent؛ لا تنشئ المحاولات المكررة عينات أو أحداثاً مكررة. / Make synchronization idempotent; retries must not create duplicate specimens or events.
+- لا تعتبر العمل المحلي المؤجل مؤكداً من الخادم. / Never treat locally queued work as server-confirmed.
+- لا تدعِ دعم offline لإرسال الشحنات أو استلامها أو النماذج قبل التنفيذ والاختبار. / Do not claim offline shipment dispatch/receipt or form submission before implementation and testing.
+- ضع التكاملات الخارجية خلف عقود API/event موثقة ومحددة الإصدار. لا تشارك قاعدة بيانات منتج آخر. / Put integrations behind documented versioned API/event contracts; never share another product's database.
 
-- All tests must pass (`python3 -m pytest tests/ -q`)
-- All lint checks must pass (`python3 -m ruff check .`)
-- Every bug fix must include a regression test
-- Every security finding must include a security test
-- All decisions must be supported by evidence (tests, metrics, benchmarks)
+## 5. اللغة | Language parity
 
-### Service Boundary Enforcement (Principle 3)
+كل تغيير ظاهر للمستخدم وكل وثيقة فنية أو تشغيلية يجب أن تكون بالعربية والإنجليزية بتكافؤ المعنى. اختبر RTL للعربية وLTR للإنجليزية.
+Every user-facing change and every technical/operational document must provide equivalent Arabic and English content. Test Arabic RTL and English LTR.
 
-The only approved execution flow is:
+لا تترك رسائل الخطأ أو الأزرار أو حالات الفراغ أو التلميحات بلغة واحدة.
+Do not leave error messages, buttons, empty states or hints in only one language.
 
-```
-UI → Application Services → Domain Services → Repositories → Database
-```
+## 6. الأمن والخصوصية | Security and privacy
 
-Direct database access outside approved repositories is prohibited.
+- لا تودع بيانات اعتماد أو tokens أو مفاتيح خاصة أو بيانات مرضى أو معرفات عينات أو exports إنتاجية. / Never commit credentials, tokens, private keys, patient data, specimen identifiers or production exports.
+- استخدم بيانات اصطناعية في الاختبارات والصور والعروض وCI. / Use synthetic data in tests, screenshots, demos and CI.
+- لا تضع معرفات المرضى أو التفاصيل السريرية في QR/Barcode أو سجلات التطبيق. / Keep patient identifiers and clinical details out of QR/barcodes and application logs.
+- افشل مغلقاً عندما تكون المصادقة أو الصلاحية أو نطاق المؤسسة غير مؤكد. / Fail closed when authentication, permission or organization scope is uncertain.
+- لا تدعِ اكتمال MFA أو النسخ المشفرة أو HA أو failover أو الأمن الإنتاجي دون دليل تنفيذ واختبار. / Do not claim MFA, encrypted backups, HA, failover or production security are complete without implementation and test evidence.
+- عميل PySide6/SQLite القديم غير معتمد لبيانات المرضى/العينات ما دام التشفير الكامل وتكافؤ مسار BLS غير مكتملين. / The legacy PySide6/SQLite client is not approved for patient/specimen data while full encryption and BLS workflow parity remain unresolved.
 
-### Zero Trust Security (Principle 4)
+## 7. التحقق | Verification
 
-Every request must be authenticated, authorized, audited, and validated.
+لكل تغيير:
+For every change:
 
-- Fail Closed is mandatory
-- No exceptions
+1. أضف أو حدث اختبارات وحدة/تكامل محددة. / Add or update focused unit/integration tests.
+2. أضف اختبارات انحدار للعيوب واختبارات أمنية للإصلاحات الأمنية. / Add regression tests for defects and security tests for security fixes.
+3. شغل مجموعات الاختبار المناسبة للواجهة والخادم وفحوص lint/type. / Run relevant frontend/backend tests and lint/type checks.
+4. اختبر migrations على PostgreSQL مؤقتة قابلة للإتلاف. / Validate migrations against a disposable PostgreSQL database.
+5. راجع diff بحثاً عن الأسرار والبيانات الشخصية والتغييرات غير المرتبطة وسلوك legacy غير مقصود. / Inspect the diff for secrets, personal data, unrelated changes and accidental legacy behavior.
+6. أبلغ بالأوامر والنتائج الفعلية والفشل المعروف والمناطق غير المختبرة. لا تدعِ نجاح فحص لم ينفذ. / Report exact commands, results, known failures and untested areas. Never claim an unrun check passed.
 
-### Data Sovereignty (Principle 1)
+## 8. بوابات الإصدار | Release gates
 
-All data remains owned by the organization.
+لا إصدار ولا نشر إنتاجي قبل وجود دليل على:
+No release or production deployment until evidence exists for:
 
-No feature, service, update, integration, migration, or deployment may compromise:
+- المصادقة وMFA وصلاحيات نطاق المؤسسة. / Authentication, MFA and organization-scope authorization.
+- سجل حيازة append-only ومزامنة idempotent. / Append-only custody and idempotent synchronization.
+- اعتماد فهرس العينات وإصدارات النماذج. / Approved specimen catalogue and form versions.
+- نسخ احتياطية مشفرة واستعادة معزولة وموقع استعادة ثانوي. / Encrypted backup, isolated restore and secondary recovery site.
+- تحقق ميداني من QR/Barcode والماسحات والطابعات ومسارات التسليم. / Field validation of QR/barcodes, scanners, printers and handover workflows.
+- مراجعة أمنية دون ثغرات حرجة/عالية مفتوحة إلا باستثناء مخاطر رسمي. / Security review with no unresolved critical/high findings unless formally risk-accepted.
+- موافقة خطية من الجهة الصحية/المختبرية المختصة. / Written approval by the responsible health/laboratory authority.
 
-- Data ownership
-- Data integrity
-- Data recoverability
-- Data traceability
-
-### Zero Data Loss (Principle 2)
-
-Priority Order:
-
-1. Data Integrity
-2. Data Availability
-3. Operational Continuity
-4. Features
-
----
-
-## Testing Requirements
-
-### Every Defect Produces a Test (Principle 14)
-
-No bug may be closed without a regression test.
-
-### Every Security Finding Produces a Security Test (Principle 15)
-
-Security issues must never reappear undetected.
-
-### Measurable Engineering (Principle 16)
-
-No claim may be accepted without evidence.
-
-All decisions must be supported by:
-
-- Tests
-- Metrics
-- Benchmarks
-- Reports
-
----
-
-## Resilience Requirements
-
-### Recovery Before Features (Principle 17)
-
-Backup and recovery capability takes precedence over feature development.
-
-### Continuous Disaster Preparedness (Principle 18)
-
-The platform must regularly validate recovery from:
-
-- Database corruption
-- Storage failure
-- Unexpected shutdown
-- Power loss
-- Synchronization interruption
-
-### Observability First (Principle 19)
-
-Every production issue must be diagnosable through:
-
-- Logs
-- Metrics
-- Traces
-- Audit Evidence
-
----
-
-## Release and Deployment
-
-### No Release Without Certification (Principle 22)
-
-Certification reports are mandatory.
-
-### No Deployment With Critical Findings (Principle 23)
-
-- Critical Findings > 0 = Deployment Blocked
-- High Findings > 0 = Deployment Blocked
-
----
-
-## Architecture
-
-### Service Boundary Enforcement (Principle 3)
-
-Direct database access outside approved repositories is prohibited.
-
-### Shared Data Contracts (Principle 12)
-
-All future integrations must use standardized APIs, DTOs, schemas, and versioned contracts.
-
-### National Platform Compatibility (Principle 13)
-
-Every architectural decision must be evaluated against future:
-
-- Multi-site deployment
-- Province-wide deployment
-- National deployment
-
-Architectural choices that block national expansion are prohibited.
-
----
-
-## AI Readiness (Principle 8)
-
-Every new service must be designed for future AI integration.
-
-All services must expose structured contracts.
-
-All critical events must be machine-readable.
-
----
-
-## Event-Driven Readiness (Principle 9)
-
-Critical business operations must be capable of producing events.
-
-**Examples:**
-
-- `ReceiptCreated`
-- `ReceiptUpdated`
-- `ReceiptDeleted`
-- `ReceiptRestored`
-- `BackupCreated`
-- `RecoveryExecuted`
-- `SyncConflictDetected`
-
----
-
-## Continuous Architecture Evolution (Principle 24)
-
-Architecture is not static.
-
-The platform must continuously evolve toward:
-
-- Better scalability
-- Better maintainability
-- Better reliability
-- Better security
-- Better intelligence
-
----
-
-## Long-Term Vision (Principle 10)
-
-Receipt-and-delivery shall serve as the foundational operational core of a future unified enterprise ecosystem.
-
-Future expansion shall require configuration, integration, and scaling rather than complete system replacement.
-
-The platform shall continuously evolve toward:
-
-- Enterprise Platform
-- Laboratory Platform
-- Government Operations Platform
-- National Health Operations Platform
-
-without architectural redesign.
-
----
-
-## 15-Phase Execution Order
-
-The Constitution defines 15 phases for platform evolution. Each phase must be completed with full evidence before proceeding to the next. See [PHASE_EXECUTION_PLAN.md](./PHASE_EXECUTION_PLAN.md) for detailed execution steps.
-
-### Phase Status
-
-| Phase | Name | Status | Evidence |
-|-------|------|--------|----------|
-| 1 | Platform Core Extraction | COMPLETE | 11 services in `unified_platform/core/` |
-| 2 | Unified Ecosystem Architecture | COMPLETE | 6 registries in `unified_platform/registry/` |
-| 3 | Operational Intelligence Engine | COMPLETE | 10 score calculators in `unified_platform/intelligence/` |
-| 4 | AI Operations Assistant | COMPLETE | 12 AI capabilities in `unified_platform/ai/` |
-| 5 | Event Platform | COMPLETE | Event bus + 15 events in `unified_platform/events/` |
-| 6 | Observability Platform | COMPLETE | 7 components in `unified_platform/observability/` |
-| 7 | National Scale Readiness | COMPLETE | UUID, API versioning, nodes in `unified_platform/national/` |
-| 8 | Mobile Ecosystem Readiness | COMPLETE | 7 contract types in `unified_platform/mobile/` |
-| 9 | Self-Improvement Framework | COMPLETE | 5 detectors in `unified_platform/intelligence/` |
-| 10 | Pilot Deployment Program | COMPLETE | V12.0 certification, 1372 tests passing |
-| 11 | Platform Governance | COMPLETE | Governance framework in `unified_platform/governance/` |
-| 12 | Future Ecosystem Consolidation | COMPLETE | 13 shared components in `unified_platform/consolidation/` |
-| 13 | National Laboratory Platform Readiness | COMPLETE | Lab contracts in `unified_platform/laboratory/` |
-| 14 | Certification Governance | COMPLETE | Certification framework in `unified_platform/certification/` |
-| 15 | Evolution Guarantee | COMPLETE | Fitness/debt/future engines in `unified_platform/evolution/` |
+نجاح CI شرط لازم لكنه غير كافٍ للجاهزية الإنتاجية.
+A green CI run is necessary but not sufficient for production readiness.

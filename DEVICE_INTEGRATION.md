@@ -1,38 +1,52 @@
-# تكامل الأجهزة الطرفية
+# تكامل الأجهزة الطرفية | Peripheral Device Integration
 
-يوفر النظام طبقة **web-first** لتقليل تثبيت البرامج المحلية، مع إبقاء الوصول إلى الأجهزة الحساسة اختياريًا ومقيدًا. يمكن فتح صفحة **مركز الأجهزة** من القائمة الجانبية عبر المسار `/devices` للمستخدمين الذين يملكون صلاحية `use_devices`.
+## 1. الهدف | Purpose
 
-> لا يستطيع المتصفح التحكم صامتًا في كل أجهزة USB أو الطابعات الحرارية أو المنافذ التسلسلية. الميزات التالية تعمل بعد موافقة المستخدم وبحسب دعم المتصفح ونظام التشغيل.
+**العربية:** يستخدم BLS-Track نهج web-first لتقليل تثبيت البرامج المحلية، مع جعل الوصول إلى الأجهزة الحساسة اختيارياً ومقيداً. صفحة مركز الأجهزة هي `/devices` وتتطلب صلاحية `use_devices`.
 
-## الميزات المتاحة
+**English:** BLS-Track uses a web-first approach to minimize local software installation while keeping sensitive device access optional and restricted. The Device Centre is available at `/devices` and requires the `use_devices` permission.
 
-| الوظيفة | التنفيذ | المتطلبات والقيود |
+لا يستطيع المتصفح التحكم الصامت أو الكامل بكل أجهزة USB أو الطابعات الحرارية أو المنافذ التسلسلية. الميزات تعتمد على موافقة المستخدم ودعم المتصفح ونظام التشغيل.
+A browser cannot silently or fully control all USB devices, thermal printers or serial ports. Features depend on user permission and browser/OS support.
+
+## 2. الوظائف والتوافق | Capabilities and compatibility
+
+| الوظيفة / Capability | التنفيذ / Implementation | القيود / Constraints |
 |---|---|---|
-| الكاميرا والباركود | `getUserMedia` مع ZXing | يلزم HTTPS أو `localhost` وإذن الكاميرا. يفضل Chromium، وقد يختلف اختيار الكاميرا بين الأجهزة. |
-| قارئ باركود USB | Keyboard-wedge | يعمل القارئ كلوحة مفاتيح ويرسل الرمز ثم Enter؛ لا يحتاج تعريفًا خاصًا، ويجب إبقاء صفحة النظام نشطة. |
-| OCR | Tesseract.js داخل المتصفح | يبدأ صراحة من زر المستخدم، ويدعم الإنجليزية والعربية عبر `eng+ara`. قد يستغرق أول تشغيل وقتًا لتنزيل بيانات اللغة؛ النص الناتج قابل للتحرير ولا يغير بيانات المعاملة تلقائيًا. |
-| NFC | Web NFC / `NDEFReader` | اختياري، وغالبًا يتوفر على Android Chromium فقط مع HTTPS. غير متاح عمومًا على أجهزة سطح المكتب وiOS. |
-| الطباعة | نافذة الطباعة الأصلية | تستخدم `window.print()` وتترك اختيار الطابعة والحجم للمستخدم. تصلح للطابعات النظامية دون تحكم خام في USB. |
-| طابعات حرارية وUSB/Serial | جسر محلي اختياري | يحتاج برنامجًا محليًا موثوقًا ومقيدًا على الجهاز نفسه؛ لا توجد خدمة مستضافة يمكنها الوصول إلى طابعة المستخدم المحلية. |
+| الكاميرا والباركود / Camera and barcode | `getUserMedia` + ZXing | HTTPS أو localhost وإذن الكاميرا. / HTTPS or localhost and camera permission. |
+| قارئ USB / USB scanner | Keyboard-wedge | يرسل الرمز كإدخال لوحة مفاتيح إلى الحقل النشط. / Sends the code as keyboard input to the focused field. |
+| OCR | Tesseract.js داخل المتصفح / In-browser Tesseract.js | يبدأه المستخدم صراحة؛ النص قابل للتحرير ولا يحفظ تلقائياً. / User-initiated; editable output, never auto-saved. |
+| NFC | Web NFC / `NDEFReader` | اختياري؛ غالباً Android Chromium فقط مع HTTPS. / Optional; generally Android Chromium with HTTPS. |
+| الطباعة / Printing | `window.print()` | اختيار الطابعة والحجم عبر نافذة النظام. / Printer and paper size selected in OS dialog. |
+| حرارية أو USB/Serial / Thermal or USB/Serial | جسر محلي اختياري / Optional local bridge | غير متاح مباشرة للمتصفح؛ يحتاج خدمة محلية موثوقة ومصادقاً عليها. / Not directly available to browsers; requires a trusted authenticated local service. |
 
-## الخصوصية والأمان
+## 3. الخصوصية والأمن | Privacy and security
 
-تتم معالجة OCR في المتصفح بعد اختيار الصورة صراحة، ولا يرفع النظام الصورة إلى الخادم ضمن هذه المرحلة. يجب ألا تعتمد النتائج آليًا في حقول ذات أثر قانوني؛ راجع النص وعدله قبل نسخه إلى معاملة.
+تتم معالجة OCR محلياً في المتصفح بعد اختيار الصورة صراحة؛ لا ترفع الصورة إلى الخادم في المسار الحالي. يجب مراجعة النص المستخرج قبل نسخه، ولا يعتمد آلياً في بيانات ذات أثر قانوني أو سريري.
+OCR is processed locally in the browser after explicit image selection; the current workflow does not upload the image to the server. Review extracted text before copying it; never auto-apply it to legally or clinically significant fields.
 
-يستخدم التطبيق صلاحية RBAC باسم `use_devices` لعرض مركز الأجهزة. أما أي جسر محلي مستقبلي فيجب أن يستمع إلى `127.0.0.1` فقط، ويستخدم رمز اقتران أو ترويسة سرية لكل تثبيت، ويقبل `Origin` من قائمة مضبوطة، ويعرض `/health` للفحص دون كشف بيانات حساسة. لا ينبغي توفير نقطة طباعة خام غير موثقة أو غير مصادق عليها.
+أي جسر محلي مستقبلي يجب أن:
+Any future local bridge must:
 
-## خطوات التشغيل
+- يستمع إلى `127.0.0.1` فقط. / Bind to `127.0.0.1` only.
+- يستخدم رمز اقتران أو اعتماداً سرياً لكل تثبيت. / Use a per-installation pairing token or secret.
+- يتحقق من Origin من قائمة مضبوطة. / Validate Origin against an allow-list.
+- يوفر فحص صحة لا يكشف بيانات حساسة. / Expose a health check without sensitive data.
+- يمنع الطباعة الخام غير المصادق عليها. / Reject unauthenticated raw printing.
+- لا يفتح منفذاً على الشبكة المحلية أو الإنترنت. / Never expose a network/LAN or public Internet listener.
 
-شغّل الواجهة عبر HTTPS في الإنتاج أو عبر `localhost` أثناء التطوير. افتح `/devices`، امنح إذن الكاميرا عند الطلب، ثم استخدم قارئ الباركود أمام الكاميرا أو اترك قارئ USB يرسل الرمز إلى الحقل النشط. اختر صورة من زر OCR لتشغيل التعرف يدويًا. وللقراءة عبر NFC، استخدم جهازًا ومتصفحًا يدعمان Web NFC واضغط الزر ثم قرّب البطاقة.
+## 4. خطوات الاستخدام | Usage steps
 
-الطباعة الحالية لا تحتاج تثبيتًا إضافيًا: اضغط **طباعة اختبار** ثم اختر الطابعة من حوار النظام. يمكن لاحقًا إضافة جسر محلي مستقل للطابعات الحرارية، لكن تشغيله سيكون مسؤولية مدير الجهاز وليس الخادم السحابي.
+1. افتح النظام عبر HTTPS في الإنتاج أو localhost أثناء التطوير. / Open the system over HTTPS in production or localhost during development.
+2. افتح `/devices` بحساب يملك الصلاحية. / Open `/devices` using an authorized account.
+3. امنح إذن الكاميرا عند الطلب، أو استخدم قارئ USB على الحقل النشط. / Grant camera permission when prompted, or scan into the focused field with a USB keyboard-wedge scanner.
+4. اختر صورة لتشغيل OCR يدوياً ثم راجع النص. / Select an image to run OCR manually, then review the output.
+5. استخدم NFC فقط على جهاز ومتصفح متوافقين وبعد الضغط على زر القراءة. / Use NFC only on a compatible device/browser after explicitly starting a read.
+6. للطباعة استخدم نافذة النظام واختر الطابعة. / Use the OS print dialog and select the printer.
 
-## مراجع التنفيذ
+## 5. المراجع | References
 
-[1] [ZXing browser](https://github.com/zxing-js/browser) — قارئ باركود للمتصفح.
-
-[2] [Tesseract.js](https://github.com/naptha/tesseract.js) — OCR JavaScript متعدد اللغات.
-
-[3] [MDN: MediaDevices.getUserMedia](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia) — صلاحيات الكاميرا والسياق الآمن.
-
-[4] [MDN: Web NFC](https://developer.mozilla.org/en-US/docs/Web/API/Web_NFC_API) — دعم NDEFReader وحدود التوافق.
+- [ZXing browser](https://github.com/zxing-js/browser) — قارئ باركود للمتصفح / Browser barcode reader.
+- [Tesseract.js](https://github.com/naptha/tesseract.js) — OCR متعدد اللغات / Multilingual OCR.
+- [MDN getUserMedia](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia) — صلاحيات الكاميرا / Camera permissions.
+- [MDN Web NFC](https://developer.mozilla.org/en-US/docs/Web/API/Web_NFC_API) — واجهة NFC وحدودها / NFC API and compatibility.

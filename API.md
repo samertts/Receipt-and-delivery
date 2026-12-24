@@ -1,363 +1,102 @@
-# BLS-Track API Reference and Legacy Compatibility - نظام تتبع العينات المختبرية
+# مرجع API | BLS-Track API Reference
 
-Base URL: `/api`
+## 1. الحالة والنطاق | Status and scope
 
-Interactive docs: `/api/docs` (Swagger) | `/api/redoc` (ReDoc)
+**العربية:** هذا المرجع يصف واجهات API الخاصة بتتبع العينات الفردية. المصدر النهائي للعقود والحقول والتحقق هو OpenAPI المنشور من نفس إصدار الخادم قيد التشغيل. لا تستخدم واجهات المعاملات القديمة لتسجيل عينات BLS أو إنشاء سجل حيازة.
 
----
+**English:** This reference describes the individual-specimen tracking API. The authoritative source for request/response schemas and validation is the OpenAPI document served by the exact running backend version. Do not use legacy transaction endpoints to register BLS specimens or create custody records.
 
-## Authentication
+- Base path: `/api`
+- OpenAPI: `/api/openapi.json`
+- Swagger UI: `/api/docs`
+- ReDoc: `/api/redoc`
 
-### GET /api/auth/me
+لا يعني وجود المسار أن المستخدم مخول باستدعائه؛ كل عملية محمية تتحقق من الدور ونطاق المؤسسة في الخادم.
+The existence of an endpoint does not grant access; every protected operation enforces role and organization scope on the server.
 
-يعيد بيانات المستخدم الحالي، الدور، الصلاحيات الفعلية، وجميع الأدوار المدعومة. يتطلب access token صالحًا.
+## 2. المصادقة والجلسات | Authentication and sessions
 
-### POST /api/auth/login
+- `POST /api/auth/login`: مصادقة حساب فردي مهيأ مسبقاً. لا يوجد حساب افتراضي مشترك. / Authenticate an individually provisioned account; no shared default account exists.
+- `GET /api/auth/me`: ملف المستخدم الحالي والصلاحيات الفعلية. / Current user profile and effective permissions.
+- `POST /api/auth/refresh`: تجديد الجلسة باستخدام refresh cookie محمية وCSRF حيث يلزم. / Refresh the session using the protected refresh cookie and CSRF controls where required.
+- `POST /api/auth/logout`: إبطال الجلسة ومسح cookies. / Revoke the session and clear cookies.
+- `POST /api/auth/change-password`: تغيير كلمة مرور الحساب الحالي. / Change the current account password.
 
-Authenticate using an individually provisioned account. There is no shared default username or password.
+عملاء المتصفح يستلمون cookies من نوع Secure/HttpOnly ولا يجب أن يقرأ JavaScript قيم JWT أو يخزنها. العملاء غير المتصفحية يستخدمون آلية الرمز الموثقة في OpenAPI ويخزنون الرمز في مخزن اعتماديات آمن.
+Browser clients receive Secure/HttpOnly cookies; JavaScript must never read or store JWT values. Non-browser clients use the token mechanism documented by the live OpenAPI schema and protect tokens in a secure credential store.
 
-**Request:**
-```json
-{
-  "username": "<configured-username>",
-  "password": "<securely-provisioned-password>"
-}
-```
+ينشأ أول مدير مرة واحدة عبر إجراء bootstrap المحمي في الخادم. لا تضع بيانات الاعتماد الفعلية في الوثائق أو Git أو السجلات.
+The first administrator is provisioned once through the backend's protected bootstrap procedure. Never put real credentials in documentation, Git or logs.
 
-**Response:**
+## 3. واجهات BLS للعينات | BLS specimen endpoints
 
-- Browser clients receive Secure, HttpOnly session cookies; JavaScript does not receive or store JWT values.
-- Non-browser API clients receive a token response and must protect tokens in the client credential store.
+جميع المسارات التالية ضمن `/api/bls`. التفاصيل الدقيقة للحقول والقيود في OpenAPI:
+All paths below are mounted under `/api/bls`. Exact fields and constraints are defined by OpenAPI:
 
-The initial administrator is created once through `backend/scripts/bootstrap_admin.py` using protected environment variables. Never place actual credentials in documentation, source control, screenshots, or issue comments.
+| Method | Path | العربية | English |
+|---|---|---|---|
+| GET | `/specimen-types` | قائمة أنواع العينات | List specimen types |
+| POST | `/specimen-types` | إنشاء نوع عينة | Create a specimen type |
+| PATCH | `/specimen-types/{type_id}/status` | تغيير حالة نوع عينة | Change specimen-type status |
+| POST | `/specimens` | تسجيل عينة فردية | Register an individual specimen |
+| GET | `/specimens` | البحث وعرض العينات ضمن النطاق المصرح | Search/list specimens within authorized scope |
+| GET | `/specimens/by-barcode/{barcode_value}` | البحث بالباركود | Resolve by barcode |
+| GET | `/specimens/{specimen_id}` | تفاصيل العينة وسجل الحيازة | Specimen details and custody history |
+| GET | `/specimens/{specimen_id}/label.pdf` | إنشاء ملصق PDF | Generate specimen label PDF |
+| GET | `/routes` | عرض مسارات النقل | List transport routes |
+| POST | `/routes` | إنشاء مسار مصرح | Create an authorized route |
+| POST | `/routes/{route_id}/deactivate` | تعطيل مسار | Deactivate a route |
+| POST | `/shipments` | إنشاء شحنة وفق مسار مسموح | Create a shipment on an allowed route |
+| GET | `/shipments` | عرض الشحنات ضمن النطاق | List shipments within scope |
+| POST | `/shipments/{shipment_id}/receive` | تسجيل استلام الشحنة | Record shipment receipt |
+| POST | `/specimens/{specimen_id}/decision` | قرار مختبري مخول | Record an authorized laboratory decision |
+| POST | `/specimens/{specimen_id}/recover` | تسجيل استرداد عينة مفقودة | Record recovery of a missing specimen |
+| GET | `/reports/summary` | ملخص إحصائي للعينات والشحنات | Specimen and shipment summary |
+| GET | `/form-templates` | عرض إصدارات النماذج | List versioned form templates |
+| POST | `/form-templates` | إنشاء مسودة نموذج | Create a form draft |
+| POST | `/form-templates/{template_id}/publish` | نشر إصدار بعد الموافقة | Publish an approved version |
+| POST | `/form-templates/{template_id}/retire` | إيقاف إصدار | Retire a version |
+| GET | `/form-submissions` | عرض الإرسالات المصرح بها | List authorized submissions |
+| POST | `/form-submissions` | إرسال نموذج مرتبط بإصداره | Submit a form against its version |
 
-### POST /api/auth/refresh
+## 4. قواعد المجال | Domain rules
 
-Refresh the browser session using the Secure, HttpOnly refresh cookie and the CSRF protection required by the endpoint. Browser JavaScript must not read, store, or send the refresh token value.
+- العينة الفردية هي وحدة التتبع؛ لا تحول أعداداً إجمالية قديمة إلى عينات مصطنعة. / Individual specimens are the tracking unit; never convert legacy aggregate counts into fabricated specimens.
+- سجل الحيازة append-only؛ التصحيح حدث جديد مسبب. / Custody is append-only; corrections are new reasoned events.
+- الخادم هو المرجع النهائي لإرسال الشحنة واستلامها. / The server is authoritative for shipment dispatch and receipt.
+- لا تحتوي رموز QR/Barcode على اسم أو رقم وطني أو هاتف أو تشخيص. / QR/barcodes must not contain names, national IDs, phone numbers or diagnoses.
+- اعتماد النموذج السريري من مسؤول الجهة شرط مستقل عن نشره تقنياً. / Clinical form approval by the responsible authority is separate from technical publication.
 
-### POST /api/auth/logout
+## 5. العمل دون اتصال | Offline boundary
 
-Revoke the current session and clear browser session cookies. Requires an authenticated session.
+يدعم المسار الحالي قائمة مشفرة لتسجيل العينات محلياً ومزامنتها لاحقاً. إرسال الشحنات وتأكيد التسليم والاستلام وإرسال النماذج تتطلب اتصالاً مباشراً بالخادم. لا تستخدم مسارات `/api/sync` القديمة بديلاً عن قائمة BLS الحالية.
+The current workflow supports an encrypted local queue for specimen registration and later synchronization. Shipment dispatch, delivery/receipt confirmation and form submission require a live server connection. Do not use legacy `/api/sync` endpoints as a substitute for the current BLS queue.
 
-### POST /api/auth/change-password
+## 6. التنبيهات الفورية | Real-time notifications
 
-Change the authenticated user's password. The request body is defined by the OpenAPI schema; never include real passwords in logs or example payloads.
+WebSocket: `/api/ws/notifications`.
 
----
+**العربية:** يستخدم اتصال المتصفح جلسة المصادقة عبر cookie محمية مع فحص Origin. لا تمرر access token أو refresh token في query string أو عنوان URL أو رسالة WebSocket. قد يرسل الخادم رسالة اتصال ويستقبل ping ويرد pong وفق عقد الإصدار الحالي.
 
-## BLS-Track specimen workflow API
+**English:** Browser WebSocket authentication uses the protected session cookie with Origin validation. Never pass access or refresh tokens in a query string, URL or WebSocket message. The server may send a connection event and respond to ping with pong according to the current release contract.
 
-All endpoints in this section are mounted under `/api/bls`. They operate on individually registered laboratory specimens and their chain of custody, not on aggregate counts in legacy receipts.
+تغييرات الأحداث التي تبثها القناة يجب أن تطابق التنفيذ الفعلي في الخادم؛ راجع OpenAPI/اختبارات WebSocket قبل الاعتماد على أسماء أحداث أو حقول غير موثقة.
+Broadcast event names and payload fields must match the live backend implementation; inspect OpenAPI and WebSocket tests before relying on undocumented fields.
 
-| Method | Path | Purpose |
-|---|---|---|
-| GET | `/specimen-types` | List active specimen types |
-| POST | `/specimen-types` | Create a specimen type |
-| PATCH | `/specimen-types/{type_id}/status` | Change specimen-type status |
-| POST | `/specimens` | Register an individual specimen |
-| GET | `/specimens` | Search/list specimens within the user's authorized organization scope |
-| GET | `/specimens/by-barcode/{barcode_value}` | Resolve a specimen by barcode |
-| GET | `/specimens/{specimen_id}` | Read specimen details and custody history |
-| GET | `/specimens/{specimen_id}/label.pdf` | Generate specimen label PDF |
-| GET | `/routes` | List configured specimen routes |
-| POST | `/routes` | Create a specimen route |
-| POST | `/routes/{route_id}/deactivate` | Deactivate a route |
-| POST | `/shipments` | Create a shipment for a permitted route |
-| GET | `/shipments` | List shipments visible to the current organization |
-| POST | `/shipments/{shipment_id}/receive` | Record receipt of a shipment |
-| POST | `/specimens/{specimen_id}/decision` | Record an authorized laboratory decision |
-| POST | `/specimens/{specimen_id}/recover` | Record recovery of a missing specimen |
-| GET | `/reports/summary` | Read specimen and shipment summary metrics |
-| GET | `/form-templates` | List versioned form templates |
-| POST | `/form-templates` | Create a form-template draft |
-| POST | `/form-templates/{template_id}/publish` | Publish an approved template version |
-| POST | `/form-templates/{template_id}/retire` | Retire a template version |
-| GET | `/form-submissions` | List authorized form submissions |
-| POST | `/form-submissions` | Submit a form against a template version |
+## 7. واجهات التوافق القديمة | Legacy compatibility endpoints
 
-The full request/response schemas, validation constraints and authorization dependencies are published by the running service at `/api/openapi.json` and `/api/docs`. Do not infer a clinical acceptance rule from a schema or metadata field: specimen handling and final acceptance/rejection remain under the responsible laboratory's approved procedures.
+قد تبقى مسارات `/api/transactions` وواجهات المستخدمين والمؤسسات والتقارير القديمة للتوافق مع بيانات الإيصالات السابقة. لا تستخدم عناصر المعاملات الإجمالية كبديل عن عينة فردية أو حدث حيازة. راجع OpenAPI للنسخة الحية قبل استدعاء أي مسار قديم.
+Legacy `/api/transactions` and older user, organization and reporting routes may remain for compatibility with historical receipt data. Do not treat aggregate transaction items as individual specimens or custody events. Consult the live OpenAPI schema before calling any legacy endpoint.
 
-**Offline boundary:** the current PWA queue supports offline specimen registration only. Shipment dispatch/receipt and form submission require a live server connection. Do not use legacy `/api/sync` endpoints as a substitute for the BLS specimen queue.
+## 8. التقارير والصحة | Reports and health
 
-**Privacy:** QR labels carry opaque identifiers and barcode values carry a specimen reference. Do not place patient name, national ID, phone, address, diagnosis, or other direct identifiers in labels or free-form specimen metadata.
+تعرض واجهات `/api/bls/reports/summary` إحصاءات العينات والشحنات ضمن الفترة والنطاق المصرح. لا تعرض معرفات المرضى في تقارير الملخص.
+`/api/bls/reports/summary` provides specimen and shipment metrics within the requested period and authorized scope. Summary reports must not expose patient identifiers.
 
----
+توجد نقاط فحص صحة الخدمة وفق إصدار الخادم؛ تحقق من `/health` و`/health/live` و`/health/ready` و`/health/version` و`/health/dependencies` في بيئة التشغيل قبل الاعتماد عليها.
+Health endpoints are version-dependent; verify `/health`, `/health/live`, `/health/ready`, `/health/version` and `/health/dependencies` against the deployed service before relying on them.
 
-## Legacy transaction compatibility API
+## 9. ملاحظة أمنية | Security note
 
-The following transaction endpoints preserve the earlier receipt/count workflow for historical compatibility. They are not the current BLS individual-specimen workflow. Do not create new live specimen custody records through aggregate transaction items.
-
----
-
-## Localization
-
-تدعم الواجهة العربية والإنجليزية. يُحفظ اختيار المستخدم محليًا، وتتحول الصفحة تلقائيًا بين اتجاهي `RTL` و`LTR`. تُرسل صفحة التقارير معامل `lang=ar` أو `lang=en` إلى Backend لتوطين عناوين وحقول ملفات PDF وExcel.
-
-## Dashboard
-
-### GET /api/dashboard/summary
-
-إرجاع مؤشرات لوحة التحكم وبيانات الرسوم البيانية للمستخدمين المصرح لهم برؤية لوحة التحكم.
-
-**Query Parameters:**
-
-| Param | Type | Description |
-|---|---|---|
-| days | int | عدد أيام الاتجاه اليومي، من 7 إلى 90، والقيمة الافتراضية 7 |
-
-**Response data:**
-
-```json
-{
-  "summary": {
-    "total_transactions": 125,
-    "total_organizations": 18,
-    "by_status": {
-      "approved": 80,
-      "draft": 20,
-      "rejected": 10,
-      "archived": 10,
-      "cancelled": 5
-    }
-  },
-  "trends": {
-    "total": 12,
-    "approved": 8,
-    "draft": -4,
-    "orgs": 3
-  },
-  "trend": [{"date": "2026-08-24", "count": 16}],
-  "by_type": [{"key": "استلام", "count": 70}],
-  "recent_transactions": []
-}
-```
-
-تُرجع الواجهة الخلفية هذه البيانات داخل غلاف الاستجابة القياسي `{success, message, data, meta}`. يتطلب endpoint صلاحية `view_dashboard`.
-
----
-
-## Reports
-
-### GET /api/reports/summary
-
-يعيد تقرير المعاملات والإحصائيات وفق الفلاتر. يدعم `start_date` و`end_date` و`status` و`transaction_type`، إضافة إلى معامل `lang` الاختياري بقيمة `ar` أو `en`.
-
-### GET /api/reports/transactions.xlsx
-
-ينزّل تقرير المعاملات والإحصائيات بصيغة Excel باللغة المختارة.
-
-### GET /api/reports/transactions.pdf
-
-ينزّل تقرير المعاملات والإحصائيات بصيغة PDF باللغة المختارة.
-
-يتطلب الملخص والتصدير صلاحية `view_reports`.
-
----
-
-## Real-time Notifications
-
-### WebSocket /api/ws/notifications
-
-يفتح المستخدم المصادق عليه اتصال WebSocket لاستقبال تغيّرات المعاملات فور حدوثها. بسبب قيود متصفح WebSocket، يُمرَّر access token في query parameter أثناء المصافحة:
-
-```text
-ws://localhost:8000/api/ws/notifications?token=<access-token>
-```
-
-في الإنتاج يُستخدم `wss://` تلقائيًا عبر نفس مضيف الواجهة. يرسل الخادم رسالة `connected` بعد نجاح الاتصال، ويدعم رسالة `ping` من العميل ويرد عليها بـ `pong` للحفاظ على الاتصال.
-
-**رسالة تغيير معاملة:**
-
-```json
-{
-  "id": "notification-uuid",
-  "type": "transaction",
-  "event": "created|updated|status_changed|deleted",
-  "title": "تم تحديث معاملة",
-  "message": "TXN-... — الحالة: approved",
-  "transaction_id": "uuid",
-  "transaction_no": "TXN-...",
-  "status": "approved",
-  "actor_username": "admin",
-  "created_at": "2026-08-24T20:00:00+00:00"
-}
-```
-
-يتم رفض الرموز المنتهية أو المبطلَة والحسابات غير النشطة برمز إغلاق WebSocket `1008`. التشغيل الافتراضي يستخدم عامل Backend واحدًا للحفاظ على مشاركة اتصالات WebSocket داخل العملية؛ عند استخدام عدة عمال أو عدة نسخ يجب إضافة broker مركزي مثل Redis للبث بين العمليات.
-
----
-
-## RBAC
-
-يطبق Backend الصلاحيات على كل endpoint، كما تمنع الواجهة فتح المسارات غير المسموح بها وتخفي روابط Sidebar التي لا يملك المستخدم صلاحيتها. الأدوار المدعومة هي `admin` و`supervisor` و`user` و`auditor`.
-
-| الصلاحية | الأدوار المسموح لها |
-|---|---|
-| `view_dashboard` | admin, supervisor, user, auditor |
-| `view_transactions` | admin, supervisor, user, auditor |
-| `create_transaction` | admin, supervisor, user |
-| `edit_transaction` | admin, supervisor |
-| `delete_transaction` | admin |
-| `view_reports` | admin, supervisor |
-| `view_users` | admin, supervisor |
-| `manage_users` | admin |
-| `view_audit_logs` | admin, auditor |
-| `manage_organizations` | admin, supervisor |
-| `manage_settings` | admin |
-| `use_devices` | admin, supervisor, user |
-
-### User management
-
-يدعم `GET /api/users` معاملات `role` و`status=active|inactive` للتصفية. يدعم `PUT /api/users/{id}` تعديل `full_name` و`role` و`password` و`status`. لا يمكن تعطيل المستخدم الحالي أو إزالة آخر مدير نظام نشط.
-
----
-
-## Device integrations
-
-لا تضيف تكاملات الأجهزة الحالية endpoints جديدة إلى Backend؛ تتم الكاميرا والباركود وOCR وNFC والطباعة من المتصفح بعد إذن المستخدم عبر `/devices`. يدعم قارئ USB الذي يعمل كلوحة مفاتيح إرسال الرمز ثم `Enter`، وتبقى نتيجة OCR نصًا قابلًا للتحرير ولا تُحفظ تلقائيًا.
-
-يتطلب مسار الواجهة صلاحية `use_devices`. تحتاج الكاميرا إلى سياق آمن (`HTTPS` أو `localhost`)، بينما Web NFC اختياري وغير متاح في أغلب بيئات سطح المكتب وiOS. تستخدم الطباعة `window.print()` للطابعات المسجلة في نظام التشغيل. التحكم الخام بالطابعات الحرارية أو USB/Serial غير متاح مباشرة للمتصفح، ويجب تنفيذه لاحقًا عبر جسر محلي موثوق يستمع إلى `127.0.0.1` ويصادق كل طلب.
-
-لخطوات الإعداد والتوافق والأمان راجع [DEVICE_INTEGRATION.md](DEVICE_INTEGRATION.md).
-
----
-
-## Transactions
-
-### GET /api/transactions
-
-List transactions (requires auth).
-
-**Query Parameters:**
-| Param | Type | Description |
-|-------|------|-------------|
-| page | int | Page number (default: 1) |
-| limit | int | Items per page (default: 20, max: 100) |
-| status | string | Filter by status: draft/approved/rejected/archived/cancelled |
-| search | string | Search in transaction number |
-
-### POST /api/transactions
-
-Create a new transaction.
-
-**Request:**
-```json
-{
-  "transaction_type": "Sample Receipt",
-  "sender_organization_id": "uuid",
-  "receiver_organization_id": "uuid",
-  "sender_name": "مختبر بغداد",
-  "receiver_name": "مختبر الكرخ",
-  "authorization_no": "AUTH-001",
-  "transaction_date": "2026-05-27",
-  "items": [
-    {
-      "sample_type": "Serum",
-      "total_count": 10,
-      "valid_count": 8,
-      "damaged_count": 1,
-      "rejected_count": 1,
-      "nonconforming_count": 0,
-      "transport_condition": "Cooler box"
-    }
-  ]
-}
-```
-
-### GET /api/transactions/{id}
-
-Get transaction details.
-
-### PUT /api/transactions/{id}
-
-Update transaction.
-
-### DELETE /api/transactions/{id}
-
-Delete transaction (admin only).
-
----
-
-## Legacy user administration API
-
-The following endpoints belong to the earlier compatibility API. Current BLS authentication and authorization must be verified against the live OpenAPI specification.
-
-### GET /api/users
-
-List users (admin/supervisor).
-
-### POST /api/users
-
-Create user (admin only).
-
-**Request:**
-```json
-{
-  "username": "newuser",
-  "full_name": "New User",
-  "password": "Strong@Pass123",
-  "role": "user"
-}
-```
-
-### PUT /api/users/{id}
-
-Update user.
-
-### DELETE /api/users/{id}
-
-Delete user.
-
----
-
-## Organizations
-
-### GET /api/organizations
-
-List organizations.
-
-### POST /api/organizations
-
-Create organization (admin/supervisor).
-
-### GET /api/organizations/{id}
-
-Get organization details.
-
-### PUT /api/organizations/{id}
-
-Update organization.
-
-### DELETE /api/organizations/{id}
-
-Delete organization.
-
----
-
-## Audit Logs
-
-### GET /api/audit-logs
-
-List audit logs (admin/auditor only).
-
-**Query Parameters:**
-| Param | Type | Description |
-|-------|------|-------------|
-| action_type | string | Filter by action type |
-
----
-
-## Health
-
-### GET /api/health
-
-Health check endpoint (no auth required).
-
-**Response:**
-```json
-{
-  "status": "ok",
-  "version": "1.0.0",
-  "app_name": "نظام إدارة المعاملات المختبرية"
-}
-```
+هذا المرجع ليس تصريحاً باستخدام الإنتاج. MFA للحسابات الحساسة والنسخ المشفرة والاستعادة المعزولة واعتماد النماذج والاختبار الميداني ما زالت بوابات إصدار إلزامية.
+This reference is not production authorization. Privileged-account MFA, encrypted backups, isolated restore, form approval and field validation remain mandatory release gates.
