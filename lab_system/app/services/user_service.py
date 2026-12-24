@@ -1,4 +1,3 @@
-import logging
 import os
 import secrets
 import string
@@ -9,8 +8,6 @@ from lab_system.app.auth.security import hash_password, verify_password
 from lab_system.app.database import db as _db
 from lab_system.app.utils.errors import AuthenticationError, ValidationError
 from lab_system.app.utils.validators import validate_password
-
-logger = logging.getLogger(__name__)
 
 
 _ADMIN_PASSWORD_CHARS = string.ascii_letters + string.digits + "!@#$%^&*"
