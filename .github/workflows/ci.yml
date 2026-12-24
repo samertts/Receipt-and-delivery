@@ -500,6 +500,8 @@ jobs:
           assert "VALKEY_PASSWORD" not in backend
           assert backend["MALWARE_SCAN_REQUIRED"] == "true"
           assert backend["CLAMAV_HOST"] == "clamav"
+          assert migrate["MALWARE_SCAN_REQUIRED"] == "true"
+          assert migrate["CLAMAV_HOST"] == "clamav"
           clamav = config["services"]["clamav"]
           assert clamav["image"] == "clamav/clamav:1.5"
           assert "malware-scan" in clamav["profiles"]
