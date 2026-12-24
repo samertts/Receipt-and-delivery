@@ -296,6 +296,9 @@ def generate_shipment_receipt_pdf(
         state = item.get("receipt_status", "pending")
         counts[state] = counts.get(state, 0) + 1
         details = [outcome_names.get(state, state)]
+        received_at = item.get("received_at")
+        if received_at:
+            details.append(f"وقت الاستلام: {_format_datetime(received_at)}")
         temperature = item.get("receipt_temperature_c")
         if temperature is not None:
             details.append(f"الحرارة: {temperature} °C")
