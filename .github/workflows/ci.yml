@@ -38,7 +38,7 @@ jobs:
         run: # GHSA-rr9w-vmjp-9cg9 has no patched PyPI release as of 2026-12-23.
           # Pillow is used for image decoding/resizing only; ImageMath is not used.
           # Reassess this narrowly scoped exception when upstream publishes a fix.
-          python -m pip_audit -r requirements.txt --desc --ignore-vuln GHSA-rr9w-vmjp-9cg9
+          python -m pip_audit -r requirements.txt --desc --ignore-vuln CVE-2026-137940
 
       - name: Python Syntax Check
         run: |
@@ -117,7 +117,7 @@ jobs:
       ENVIRONMENT: test
     services:
       postgres:
-        image: postgres:16-alpine
+        image: postgres:16.16-alpine
         env:
           POSTGRES_DB: lab_txn
           POSTGRES_USER: lab_user
@@ -493,6 +493,7 @@ jobs:
           assert "POSTGRES_RUNTIME_PASSWORD" not in backend
           assert "BLS_MIGRATOR_PASSWORD" in database
           assert "BLS_RUNTIME_PASSWORD" in database
+          assert config["services"]["db"]["image"] == "postgres:16.16-alpine"
           assert config["services"]["valkey"]["image"] == "valkey/valkey:9.2.2-alpine"
           assert backend["REDIS_URL"].startswith("redis://default:")
           assert "valkey" in config["services"]["backend"]["depends_on"]

@@ -6,6 +6,7 @@ Run only after every application instance supports the active+previous key ring.
 from __future__ import annotations
 
 import argparse
+import sys
 
 from sqlalchemy import select
 

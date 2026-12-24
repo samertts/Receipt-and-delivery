@@ -88,3 +88,17 @@ def test_key_rotation_apply_requires_previous_key(monkeypatch):
     monkeypatch.setattr(settings, "mfa_encryption_key_previous", "")
     with pytest.raises(RuntimeError, match="MFA_ENCRYPTION_KEY_PREVIOUS"):
         rotation.rotate_mfa_encryption_key(apply=True)
+
+
+def test_rotation_cli_reports_runtime_error_without_name_error(monkeypatch, capsys):
+    import sys
+
+    monkeypatch.setattr(sys, "argv", ["rotate_mfa_encryption_key.py", "--apply"])
+
+    def fail(*, apply=False):
+        raise RuntimeError("controlled rotation failure")
+
+    monkeypatch.setattr(rotation, "rotate_mfa_encryption_key", fail)
+
+    assert rotation.main() == 1
+    assert "controlled rotation failure" in capsys.readouterr().err
