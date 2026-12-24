@@ -275,7 +275,7 @@ v1.1.0
 
 ## Notes
 
-* Default Credentials: admin / Admin@123
+* Historical v1.0.0 shared default credentials were shipped in the original desktop release; deprecated and must not be used for production. No shared default credentials are supported by the current BLS-Track branch.
 * Desktop Application Works Fully Offline
 * Web Platform Requires PostgreSQL
 * This version represents the initial production baseline
