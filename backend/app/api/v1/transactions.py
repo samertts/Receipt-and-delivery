@@ -25,11 +25,12 @@ def list_transactions(
     status: str = Query("", description="تصفية حسب الحالة"),
     search: str = Query("", description="بحث في رقم المعاملة"),
     db: Session = Depends(get_db),
-    _: User = Depends(require_permission("view_transactions")),
+    current_user: User = Depends(require_permission("view_transactions")),
 ):
     svc = get_transaction_service(db)
     items, total = svc.list_transactions(
-        page=page, limit=limit, status=status, search=search
+        page=page, limit=limit, status=status, search=search,
+        current_user=current_user,
     )
     return paginated_response(
         items=[
@@ -73,10 +74,10 @@ def create_transaction(
 def get_transaction(
     txn_id: str,
     db: Session = Depends(get_db),
-    _: User = Depends(require_permission("view_transactions")),
+    current_user: User = Depends(require_permission("view_transactions")),
 ):
     svc = get_transaction_service(db)
-    return svc.get_transaction(txn_id)
+    return svc.get_transaction(txn_id, current_user=current_user)
 
 
 @router.put("/{txn_id}", response_model=TransactionResponse)
@@ -125,7 +126,7 @@ def transition_custody(
         request=request,
         current_user=current_user,
     )
-    transaction = svc.get_transaction(txn_id)
+    transaction = svc.get_transaction(txn_id, current_user=current_user)
     background_tasks.add_task(
         notification_manager.publish,
         build_transaction_notification(
