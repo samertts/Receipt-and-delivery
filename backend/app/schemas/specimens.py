@@ -42,7 +42,7 @@ class SpecimenTypeCreate(BaseModel):
 class SpecimenCreate(BaseModel):
     specimen_type_id: str
     origin_organization_id: str
-    patient_ref: str = Field(min_length=3, max_length=120)
+    patient_ref: str = Field(min_length=46, max_length=46)
     order_ref: str = Field(default="", max_length=120)
     program_code: str = Field(default="", max_length=40)
     collected_at: datetime
@@ -55,12 +55,16 @@ class SpecimenCreate(BaseModel):
     @field_validator("patient_ref")
     @classmethod
     def validate_pseudonymous_reference(cls, value: str) -> str:
-        normalized = value.strip()
-        if not re.fullmatch(r"[A-Za-z]{2,10}-[A-Za-z0-9][A-Za-z0-9._:/-]{1,111}", normalized):
-            raise ValueError("استخدم معرفاً مرجعياً مشفراً بصيغة رمز-معرف، وليس اسماً أو رقماً مباشراً")
-        prefix = normalized.split("-", 1)[0].upper()
-        if prefix in {"NID", "NATIONAL", "PHONE", "MOBILE", "TEL"}:
-            raise ValueError("لا تستخدم الرقم الوطني أو الهاتف كمعرف للعينة")
+        normalized = value.strip().upper()
+        # The client generates this opaque UUIDv4 using a cryptographically
+        # secure random source. Never accept names, national IDs or phone numbers.
+        if not re.fullmatch(
+            r"LOCAL-REF-[0-9A-F]{8}-[0-9A-F]{4}-4[0-9A-F]{3}-[89AB][0-9A-F]{3}-[0-9A-F]{12}",
+            normalized,
+        ):
+            raise ValueError(
+                "يجب استخدام مرجع عينة عشوائي آمن بصيغة LOCAL-REF-UUIDv4؛ لا تستخدم اسماً أو رقماً مباشراً"
+            )
         return normalized
 
     @field_validator("collected_at")
