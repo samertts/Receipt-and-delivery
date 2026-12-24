@@ -52,6 +52,7 @@ Free AI allocations are quota-limited and can be exhausted. No critical workflow
 
 ## Performance budgets to validate
 
+- The only currently documented dependency-audit exception is Pillow 13.0.0 / CVE-2026-137940 (medium): no fixed PyPI release is available in the current audit feed. The affected ImageMath divide/modulo API is not used, and TIFF is not accepted by the administrative archive or OCR input paths; continue to pin Pillow, keep this single advisory explicitly ignored, and remove the exception immediately when a fixed release is published. PyJWT is pinned at 2.15.0 and its obsolete PYSEC-2026-4140 ignore was removed.
 - Keep the initial interactive route lean; load OCR, camera, charts, and export code only on demand.
 - Prefer cursor/page-based server queries and cap list page sizes.
 - Avoid caching authenticated API responses in the shared service-worker cache.
