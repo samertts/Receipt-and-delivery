@@ -248,6 +248,7 @@ async def archive_organization_order(
 @router.get("/employees/{user_id}")
 def list_employee_orders(
     user_id: str,
+    request: Request,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_permission("view_users")),
 ):
@@ -258,12 +259,25 @@ def list_employee_orders(
         .order_by(AdministrativeOrderDocument.created_at.desc())
         .all()
     )
+    log_audit(
+        user_id=str(current_user.id),
+        action_type="administrative_order_employee_archive_listed",
+        request=request,
+        details=f"عرض أرشيف الأوامر الإدارية للموظف: employee={user_id}; count={len(rows)}",
+        changes_json=json.dumps(
+            {"employee_id": user_id, "document_count": len(rows)},
+            ensure_ascii=False,
+            sort_keys=True,
+        ),
+        db=db,
+    )
     return [_document_summary(row) for row in rows]
 
 
 @router.get("/organizations/{org_id}")
 def list_organization_orders(
     org_id: str,
+    request: Request,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_permission("manage_organizations")),
 ):
@@ -273,6 +287,18 @@ def list_organization_orders(
         .filter(AdministrativeOrderDocument.organization_id == org_id)
         .order_by(AdministrativeOrderDocument.created_at.desc())
         .all()
+    )
+    log_audit(
+        user_id=str(current_user.id),
+        action_type="administrative_order_organization_archive_listed",
+        request=request,
+        details=f"عرض أرشيف الأوامر الإدارية للمؤسسة: organization={org_id}; count={len(rows)}",
+        changes_json=json.dumps(
+            {"organization_id": org_id, "document_count": len(rows)},
+            ensure_ascii=False,
+            sort_keys=True,
+        ),
+        db=db,
     )
     return [_document_summary(row) for row in rows]
 
