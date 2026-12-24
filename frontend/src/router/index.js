@@ -38,6 +38,10 @@ router.beforeEach(async (to, from, next) => {
     next('/')
     return
   }
+  if (auth.isAuthenticated && auth.user?.must_change_password && to.name !== 'Profile') {
+    next({ name: 'Profile', query: { required: '1' } })
+    return
+  }
   if (to.meta.guest && auth.isAuthenticated) {
     next('/dashboard')
     return
