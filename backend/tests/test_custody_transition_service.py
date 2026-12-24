@@ -12,6 +12,7 @@ def _create_transaction(db, user):
     receiver = Organization(name="Receiver Lab", code="RECEIVER")
     db.add_all([sender, receiver])
     db.flush()
+    user.organization_id = str(sender.id)
     return TransactionService(db).create_transaction(
         {
             "transaction_type": "sample_delivery",
@@ -40,7 +41,7 @@ def test_custody_transition_is_idempotent_and_conflict_safe(db):
         username="custody-admin",
         full_name="Custody Admin",
         password_hash=hash_password("Admin@123"),
-        role="admin",
+        role="supervisor",
         status="active",
     )
     db.add(user)
