@@ -16,6 +16,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Uplo
 from fastapi.responses import Response
 from PIL import Image, UnidentifiedImageError
 from sqlalchemy.orm import Session
+from starlette.concurrency import run_in_threadpool
 
 from app.api.container_deps import get_organization_service, get_user_service
 from app.api.deps import require_permission
@@ -157,10 +158,13 @@ async def _archive_order(
     payload = await file.read(MAX_DOCUMENT_BYTES + 1)
     if len(payload) > MAX_DOCUMENT_BYTES:
         raise ValidationError("حجم المستند يجب ألا يتجاوز 10 ميغابايت")
-    normalized, content_type, suffix = _normalize_document(payload, file.content_type or "")
+    normalized, content_type, suffix = await run_in_threadpool(
+        _normalize_document, payload, file.content_type or ""
+    )
     if settings.clamav_host:
         try:
-            scan_bytes(
+            await run_in_threadpool(
+                scan_bytes,
                 normalized,
                 host=settings.clamav_host,
                 port=settings.clamav_port,
@@ -183,7 +187,8 @@ async def _archive_order(
         raise ValidationError("مسار التخزين غير صالح")
 
     stored_payload = (
-        encrypt_archive_bytes(
+        await run_in_threadpool(
+            encrypt_archive_bytes,
             normalized,
             encoded_key=settings.archive_encryption_key,
             storage_name=storage_name,
