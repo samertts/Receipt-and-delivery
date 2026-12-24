@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from typing import Any
 
 from sqlalchemy.orm import Session
@@ -70,10 +71,15 @@ class UserService:
         organization_id: str | None = None,
         request: Any = None,
         current_user: User | None = None,
+        employee_code: str = "",
+        job_title: str = "",
+        grade: str = "",
     ) -> User:
         existing = self.repo.find_by_username(username)
         if existing:
             raise ConflictError("اسم المستخدم موجود مسبقاً")
+        if employee_code.strip() and self.db.query(User).filter(User.employee_code == employee_code.strip()).first():
+            raise ConflictError("الرقم الوظيفي مسجل لموظف آخر")
         error = validate_password_strength(password)
         if error:
             raise ValidationError(error)
@@ -92,6 +98,9 @@ class UserService:
             password_hash=hash_password(password),
             role=role,
             organization_id=organization_id,
+            employee_code=employee_code.strip(),
+            job_title=job_title.strip(),
+            grade=grade.strip(),
             must_change_password=True,
         )
         log_audit(
@@ -125,6 +134,10 @@ class UserService:
         organization_id: str | None = None,
         request: Any = None,
         current_user: User | None = None,
+        employee_code: str | None = None,
+        job_title: str | None = None,
+        grade: str | None = None,
+        employment_status: str | None = None,
     ) -> User:
         user = self.repo.get(user_id)
         if not user:
@@ -163,14 +176,39 @@ class UserService:
             raise ValidationError("لا يمكن إزالة أو تعطيل آخر مدير نظام")
 
         update_kwargs: dict[str, Any] = {}
+        changes: dict[str, dict[str, str]] = {}
         if full_name is not None:
             update_kwargs["full_name"] = full_name
+            if full_name != user.full_name:
+                changes["full_name"] = {"old": user.full_name, "new": full_name}
         if role is not None:
             update_kwargs["role"] = role
         if status is not None:
             update_kwargs["status"] = status
         if organization_id is not None:
             update_kwargs["organization_id"] = organization_id
+            if organization_id != user.organization_id:
+                changes["organization_id"] = {"old": user.organization_id or "", "new": organization_id}
+        if employee_code is not None:
+            normalized_code = employee_code.strip()
+            duplicate = self.db.query(User).filter(User.employee_code == normalized_code, User.id != user.id).first() if normalized_code else None
+            if duplicate:
+                raise ConflictError("الرقم الوظيفي مسجل لموظف آخر")
+            update_kwargs["employee_code"] = normalized_code
+            if normalized_code != user.employee_code:
+                changes["employee_code"] = {"old": user.employee_code, "new": normalized_code}
+        if job_title is not None:
+            update_kwargs["job_title"] = job_title.strip()
+            if job_title.strip() != user.job_title:
+                changes["job_title"] = {"old": user.job_title, "new": job_title.strip()}
+        if grade is not None:
+            update_kwargs["grade"] = grade.strip()
+            if grade.strip() != user.grade:
+                changes["grade"] = {"old": user.grade, "new": grade.strip()}
+        if employment_status is not None:
+            update_kwargs["employment_status"] = employment_status
+            if employment_status != user.employment_status:
+                changes["employment_status"] = {"old": user.employment_status, "new": employment_status}
         if password:
             error = validate_password_strength(password)
             if error:
@@ -183,7 +221,8 @@ class UserService:
             user_id=str(current_user.id) if current_user else "system",
             action_type="user_updated",
             request=request,
-            details=f"تحديث مستخدم: {user.username}",
+            details=f"تحديث ملف موظف/حساب: {user.username}",
+            changes_json=json.dumps(changes, ensure_ascii=False, sort_keys=True),
             db=self.db,
         )
         return user
