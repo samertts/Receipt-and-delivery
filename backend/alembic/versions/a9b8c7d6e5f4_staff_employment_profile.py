@@ -32,12 +32,7 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    with op.batch_alter_table("organizations") as batch_op:
-        batch_op.drop_index("ix_organizations_responsible_user_id")
-        batch_op.drop_column("responsible_user_id")
-    op.drop_index("ix_users_employment_status", table_name="users")
-    op.drop_index("uq_users_employee_code_nonempty", table_name="users")
-    op.drop_column("users", "employment_status")
-    op.drop_column("users", "grade")
-    op.drop_column("users", "job_title")
-    op.drop_column("users", "employee_code")
+    raise RuntimeError(
+        "forward-only: employee profile and responsibility changes are "
+        "administrative records; preserve them and roll forward with a new migration"
+    )
