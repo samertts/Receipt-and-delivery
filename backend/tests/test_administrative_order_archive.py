@@ -1,16 +1,19 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import pytest
 from sqlalchemy import delete, text, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
+from datetime import UTC, datetime
 
 from app.core.config import settings
 from app.models.administrative_order_document import AdministrativeOrderDocument
 from app.models.audit_log import AuditLog
 from app.models.organization import Organization
 from app.models.user import User
+from app.services.malware_scanner import MalwareDetected, ScanResult, ScannerUnavailable
 
 
 VALID_PDF = b"%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\n%%EOF"
@@ -114,6 +117,99 @@ def test_organization_archive_list_read_is_audited(client, db, admin_token):
     assert audit.user_id == str(admin.id)
     assert str(organization.id) in audit.changes_json
     assert '"document_count": 0' in audit.changes_json
+
+
+
+def _upload_employee_order(client, employee, token):
+    return client.post(
+        f"/api/v1/administrative-orders/employees/{employee.id}",
+        headers={"Authorization": f"Bearer {token}"},
+        data={
+            "order_number": "SCAN/2026",
+            "order_date": "2026-12-24",
+            "issuing_authority": "دائرة صحة بابل",
+        },
+        files={"file": ("order.pdf", VALID_PDF, "application/pdf")},
+    )
+
+
+def test_archive_upload_requires_clean_clamav_verdict_before_storage(
+    client, db, admin_token, monkeypatch, tmp_path
+):
+    from app.api.v1 import administrative_orders
+
+    monkeypatch.setattr(settings, "storage_root", str(tmp_path))
+    monkeypatch.setattr(settings, "malware_scan_required", True)
+    employee = _employee(db)
+    clean_result = ScanResult(
+        engine_version="1.5.5",
+        signature_database_version=30000,
+        signature_database_date=datetime(2026, 12, 24, 11, 0, tzinfo=UTC),
+        scanned_bytes=len(VALID_PDF),
+    )
+    monkeypatch.setattr(
+        administrative_orders,
+        "scan_payload",
+        lambda payload, **kwargs: clean_result,
+    )
+
+    response = _upload_employee_order(client, employee, admin_token)
+
+    assert response.status_code == 201
+    assert db.query(AdministrativeOrderDocument).count() == 1
+    audit = db.query(AuditLog).filter(
+        AuditLog.action_type == "administrative_order_archived"
+    ).one()
+    changes = json.loads(audit.changes_json)
+    assert changes["scan_status"] == "clean"
+    assert changes["scanner_engine_version"] == "1.5.5"
+    assert changes["signature_database_version"] == 30000
+
+
+def test_archive_upload_rejects_malware_without_persisting_file(
+    client, db, admin_token, monkeypatch, tmp_path
+):
+    from app.api.v1 import administrative_orders
+
+    monkeypatch.setattr(settings, "storage_root", str(tmp_path))
+    monkeypatch.setattr(settings, "malware_scan_required", True)
+    employee = _employee(db)
+
+    def infected_scan(payload, **kwargs):
+        raise MalwareDetected("Eicar-Test-Signature")
+
+    monkeypatch.setattr(administrative_orders, "scan_payload", infected_scan)
+    response = _upload_employee_order(client, employee, admin_token)
+
+    assert response.status_code == 422
+    assert db.query(AdministrativeOrderDocument).count() == 0
+    assert not (tmp_path / "administrative-orders").exists()
+    assert db.query(AuditLog).filter(
+        AuditLog.action_type == "administrative_order_upload_blocked_malware"
+    ).count() == 1
+
+
+def test_archive_upload_fails_closed_when_scanner_unavailable(
+    client, db, admin_token, monkeypatch, tmp_path
+):
+    from app.api.v1 import administrative_orders
+
+    monkeypatch.setattr(settings, "storage_root", str(tmp_path))
+    monkeypatch.setattr(settings, "malware_scan_required", True)
+    employee = _employee(db)
+
+    def unavailable_scan(payload, **kwargs):
+        raise ScannerUnavailable("ClamAV service is unreachable")
+
+    monkeypatch.setattr(administrative_orders, "scan_payload", unavailable_scan)
+    response = _upload_employee_order(client, employee, admin_token)
+
+    assert response.status_code == 503
+    assert db.query(AdministrativeOrderDocument).count() == 0
+    assert not (tmp_path / "administrative-orders").exists()
+    assert db.query(AuditLog).filter(
+        AuditLog.action_type == "administrative_order_upload_blocked_scanner_unavailable"
+    ).count() == 1
 
 
 def test_archive_rejects_pdf_with_wrong_mime_or_truncated_content():

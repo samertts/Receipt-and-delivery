@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 import io
@@ -25,6 +26,7 @@ from app.core.exceptions import NotFoundError, ValidationError
 from app.db.session import get_db
 from app.models.administrative_order_document import AdministrativeOrderDocument
 from app.models.user import User
+from app.services.malware_scanner import MalwareDetected, ScannerUnavailable, scan_payload
 
 router = APIRouter(prefix="/administrative-orders", tags=["أرشيف الأوامر الإدارية"])
 
@@ -80,7 +82,10 @@ def _normalize_document(payload: bytes, declared_type: str) -> tuple[bytes, str,
                 normalized = image.convert("RGB")
                 output = io.BytesIO()
                 normalized.save(output, format="JPEG", quality=92, optimize=True)
-                return output.getvalue(), "image/jpeg", ".jpg"
+                normalized_payload = output.getvalue()
+                if len(normalized_payload) > MAX_DOCUMENT_BYTES:
+                    raise ValidationError("حجم الصورة بعد المعالجة يتجاوز الحد الآمن")
+                return normalized_payload, "image/jpeg", ".jpg"
     except ValidationError:
         raise
     except (UnidentifiedImageError, OSError, Image.DecompressionBombError, Image.DecompressionBombWarning) as exc:
@@ -134,6 +139,70 @@ async def _archive_order(
     normalized, content_type, suffix = _normalize_document(payload, file.content_type or "")
     digest = hashlib.sha256(normalized).hexdigest()
 
+    scan_result = None
+    if settings.malware_scan_required:
+        try:
+            scan_result = await asyncio.to_thread(
+                scan_payload,
+                normalized,
+                host=settings.clamav_host,
+                port=settings.clamav_port,
+                timeout_seconds=settings.malware_scan_timeout_seconds,
+                max_signature_age_hours=settings.malware_scan_max_signature_age_hours,
+            )
+        except MalwareDetected as exc:
+            log_audit(
+                user_id=str(current_user.id),
+                action_type="administrative_order_upload_blocked_malware",
+                request=request,
+                details=(
+                    f"منع رفع ملف مصاب: type={target_type}; target={target_id}; "
+                    f"sha256={digest}; signature={str(exc)[:160]}"
+                ),
+                changes_json=json.dumps(
+                    {
+                        "target_type": target_type,
+                        "target_id": target_id,
+                        "sha256": digest,
+                        "scan_status": "infected",
+                        "signature": str(exc)[:160],
+                    },
+                    ensure_ascii=False,
+                    sort_keys=True,
+                ),
+                db=db,
+            )
+            raise HTTPException(
+                status_code=422,
+                detail="تم رفض الملف بعد اكتشاف محتوى ضار؛ لم يتم حفظه",
+            ) from exc
+        except ScannerUnavailable as exc:
+            log_audit(
+                user_id=str(current_user.id),
+                action_type="administrative_order_upload_blocked_scanner_unavailable",
+                request=request,
+                details=(
+                    f"تعذر فحص الملف؛ تم رفض الرفع: type={target_type}; "
+                    f"target={target_id}; sha256={digest}; reason={str(exc)[:160]}"
+                ),
+                changes_json=json.dumps(
+                    {
+                        "target_type": target_type,
+                        "target_id": target_id,
+                        "sha256": digest,
+                        "scan_status": "unavailable",
+                        "reason": str(exc)[:160],
+                    },
+                    ensure_ascii=False,
+                    sort_keys=True,
+                ),
+                db=db,
+            )
+            raise HTTPException(
+                status_code=503,
+                detail="فحص الملفات غير متاح أو قاعدة التواقيع قديمة؛ لم يتم حفظ الملف",
+            ) from exc
+
     root = _storage_root()
     root.mkdir(parents=True, exist_ok=True, mode=0o700)
     storage_name = f"{uuid.uuid4().hex}{suffix}"
@@ -176,7 +245,9 @@ async def _archive_order(
             request=request,
             details=(
                 f"أرشفة أمر إداري: type={target_type}; target={target_id}; "
-                f"order={normalized_number}; sha256={digest}"
+                f"order={normalized_number}; sha256={digest}; "
+                f"scan_engine={scan_result.engine_version if scan_result else 'development-skip'}; "
+                f"signature_db={scan_result.signature_database_version if scan_result else 'n/a'}"
             ),
             changes_json=json.dumps(
                 {
@@ -186,6 +257,10 @@ async def _archive_order(
                     "sha256": digest,
                     "size_bytes": len(normalized),
                     "content_type": content_type,
+                    "scan_status": "clean" if scan_result else "development-skip",
+                    "scanner_engine_version": scan_result.engine_version if scan_result else None,
+                    "signature_database_version": scan_result.signature_database_version if scan_result else None,
+                    "signature_database_date": scan_result.signature_database_date.isoformat() if scan_result else None,
                 },
                 ensure_ascii=False,
                 sort_keys=True,
