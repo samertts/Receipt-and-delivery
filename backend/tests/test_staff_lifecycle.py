@@ -80,7 +80,10 @@ def test_organization_responsible_can_be_replaced_and_transfer_is_guarded(client
 
     assigned = client.put(
         f"/api/organizations/{organization.id}",
-        json={"responsible_user_id": str(first.id)},
+        json={"responsible_user_id": str(first.id), "administrative_order_number": "BLS-RESP-2026-001",
+            "administrative_order_date": "2026-12-24",
+            "administrative_issuing_authority": "دائرة صحة بابل",
+            "administrative_effective_date": "2026-12-25",}
         headers=headers,
     )
     assert assigned.status_code == 200
@@ -94,7 +97,10 @@ def test_organization_responsible_can_be_replaced_and_transfer_is_guarded(client
 
     replaced = client.put(
         f"/api/organizations/{organization.id}",
-        json={"responsible_user_id": str(second.id)},
+        json={"responsible_user_id": str(second.id), "administrative_order_number": "BLS-RESP-2026-001",
+            "administrative_order_date": "2026-12-24",
+            "administrative_issuing_authority": "دائرة صحة بابل",
+            "administrative_effective_date": "2026-12-25",}
         headers=headers,
     )
     assert replaced.status_code == 200
@@ -187,3 +193,24 @@ def test_staff_change_requires_official_order_metadata(client, admin_token, db):
     assert response.status_code == 422
     db.refresh(staff)
     assert staff.job_title == ""
+
+
+
+def test_responsible_change_requires_official_order_metadata(client, admin_token, db):
+    organization = Organization(name="Order Responsible Org", code="ORDER-RESP-ORG", status="active")
+    staff = User(
+        username="order-responsible-user",
+        full_name="Order Responsible User",
+        password_hash="not-used-in-this-test",
+        role="user",
+        status="active",
+    )
+    db.add_all([organization, staff])
+    db.commit()
+
+    response = client.put(
+        f"/api/organizations/{organization.id}",
+        json={"responsible_user_id": str(staff.id)},
+        headers={"Authorization": f"Bearer {admin_token}"},
+    )
+    assert response.status_code == 422
