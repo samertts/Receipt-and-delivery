@@ -56,6 +56,7 @@ def test_archive_employee_order_upload_list_download_and_hash(
         headers={"Authorization": f"Bearer {admin_token}"},
     )
     assert listing.status_code == 200
+    assert listing.headers["cache-control"] == "private, no-store"
     assert len(listing.json()["data"]) == 1
     employee_list_audit = db.query(AuditLog).filter(
         AuditLog.action_type == "administrative_order_employee_archive_listed"
@@ -105,6 +106,7 @@ def test_organization_archive_list_read_is_audited(client, db, admin_token):
         headers={"Authorization": f"Bearer {admin_token}"},
     )
     assert response.status_code == 200
+    assert response.headers["cache-control"] == "private, no-store"
     assert response.json()["data"] == []
 
     admin = db.query(User).filter(User.username == "admin").one()
