@@ -163,7 +163,8 @@ class UserService:
             raise ValidationError("لا يمكن تعطيل المستخدم الحالي")
 
         target_role = role or user.role
-        if organization_id == "":
+        clear_organization = organization_id == ""
+        if clear_organization:
             if target_role != "admin":
                 raise ValidationError("لا يمكن فك ارتباط حساب موظف عن مؤسسته؛ انقله إلى مؤسسة أخرى أولاً")
             organization_id = None
@@ -204,7 +205,7 @@ class UserService:
             update_kwargs["status"] = status
             if status != user.status:
                 changes["status"] = {"old": user.status, "new": status}
-        if organization_id is not None or (target_role == "admin" and user.organization_id is not None and role == "admin"):
+        if organization_id is not None or clear_organization:
             update_kwargs["organization_id"] = organization_id
             if organization_id != user.organization_id:
                 old_org = self.db.get(Organization, user.organization_id) if user.organization_id else None
