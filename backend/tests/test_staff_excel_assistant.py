@@ -60,9 +60,23 @@ def test_workbook_analysis_returns_structure_not_staff_rows():
     assert result["mapping"]["missing_required_fields"] == []
 
 
-def test_workbook_analysis_enforces_maximum_row_limit():
-    with pytest.raises(ValueError, match="الحد المسموح"):
+def test_workbook_analysis_rejects_invalid_row_limit():
+    with pytest.raises(ValueError, match="بين"):
         analyze_staff_workbook(_workbook_bytes(), max_rows=0)
+
+
+def test_workbook_analysis_enforces_maximum_row_limit():
+    workbook = Workbook()
+    sheet = workbook.active
+    sheet.append(["الاسم الكامل", "الرقم الوظيفي", "رمز المؤسسة"])
+    sheet.append(["موظف أول", "EMP-001", "LAB-001"])
+    sheet.append(["موظف ثان", "EMP-002", "LAB-001"])
+    stream = BytesIO()
+    workbook.save(stream)
+    stream.seek(0)
+
+    with pytest.raises(ValueError, match="الحد المسموح"):
+        analyze_staff_workbook(stream, max_rows=1)
 
 
 def test_workbook_analysis_rejects_more_than_maximum_columns():
