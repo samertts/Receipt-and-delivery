@@ -24,6 +24,7 @@ from app.core.config import settings
 from app.core.exceptions import NotFoundError, ValidationError
 from app.db.session import get_db
 from app.models.administrative_order_document import AdministrativeOrderDocument
+from app.services.administrative_order_service import AdministrativeOrderService
 from app.models.user import User
 
 router = APIRouter(prefix="/administrative-orders", tags=["أرشيف الأوامر الإدارية"])
@@ -168,8 +169,9 @@ async def _archive_order(
             path=storage_name,
             uploaded_by_user_id=str(current_user.id),
         )
-        db.add(document)
-        db.flush()
+        archive_service = AdministrativeOrderService(db)
+        archive_service.add(document)
+        archive_service.flush()
         log_audit(
             user_id=str(current_user.id),
             action_type="administrative_order_archived",
@@ -195,7 +197,10 @@ async def _archive_order(
         return _document_summary(document)
     except Exception:
         target.unlink(missing_ok=True)
-        db.rollback()
+        if 'archive_service' in locals():
+            archive_service.rollback()
+        else:
+            db.rollback()
         raise
     finally:
         temporary.unlink(missing_ok=True)
@@ -254,12 +259,7 @@ def list_employee_orders(
     current_user: User = Depends(require_permission("view_users")),
 ):
     get_user_service(db).get_user(user_id, current_user=current_user)
-    rows = (
-        db.query(AdministrativeOrderDocument)
-        .filter(AdministrativeOrderDocument.employee_id == user_id)
-        .order_by(AdministrativeOrderDocument.created_at.desc())
-        .all()
-    )
+    rows = AdministrativeOrderService(db).list_for_employee(user_id)
     log_audit(
         user_id=str(current_user.id),
         action_type="administrative_order_employee_archive_listed",
@@ -285,12 +285,7 @@ def list_organization_orders(
     current_user: User = Depends(require_permission("manage_organizations")),
 ):
     get_organization_service(db).get_organization(org_id, current_user=current_user)
-    rows = (
-        db.query(AdministrativeOrderDocument)
-        .filter(AdministrativeOrderDocument.organization_id == org_id)
-        .order_by(AdministrativeOrderDocument.created_at.desc())
-        .all()
-    )
+    rows = AdministrativeOrderService(db).list_for_organization(org_id)
     log_audit(
         user_id=str(current_user.id),
         action_type="administrative_order_organization_archive_listed",
@@ -314,9 +309,7 @@ def download_administrative_order(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_permission("view_users")),
 ):
-    document = db.query(AdministrativeOrderDocument).filter(
-        AdministrativeOrderDocument.id == document_id
-    ).first()
+    document = AdministrativeOrderService(db).get(document_id)
     if not document:
         raise NotFoundError("الأمر الإداري غير موجود")
     if document.target_type == "employee" and document.employee_id:
