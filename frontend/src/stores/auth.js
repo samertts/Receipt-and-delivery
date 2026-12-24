@@ -12,6 +12,7 @@ export const useAuthStore = defineStore('auth', () => {
   const permissions = ref(user.value?.permissions || [])
   const roles = ref(user.value?.roles || [])
   const sessionLoaded = ref(false)
+  const mfaEnrollmentRequired = ref(false)
 
   const isAuthenticated = computed(() => !!user.value)
   const isAdmin = computed(() => user.value?.role === 'admin')
@@ -31,15 +32,13 @@ export const useAuthStore = defineStore('auth', () => {
     if (response.data?.mfa_required) {
       return { mfaRequired: true, challengeToken: response.data.challenge_token }
     }
-    const profile = await loadProfile(true)
-    return {
-      mfaEnrollmentRequired: !!response.data?.mfa_enrollment_required,
-      profile,
-    }
+    mfaEnrollmentRequired.value = !!response.data?.mfa_enrollment_required
+    return loadProfile(true)
   }
 
   async function verifyMfaLogin(challengeToken, payload) {
     await authApi.verifyMfaLogin({ challenge_token: challengeToken, ...payload })
+    mfaEnrollmentRequired.value = false
     return loadProfile(true)
   }
 
@@ -118,5 +117,5 @@ export const useAuthStore = defineStore('auth', () => {
     await logout(false)
   }
 
-  return { user, token, refreshToken, permissions, roles, sessionLoaded, isAuthenticated, isAdmin, userRole, hasPermission, hasAnyPermission, loadProfile, login, verifyMfaLogin, refresh, logout, changePassword }
+  return { user, token, refreshToken, permissions, roles, sessionLoaded, mfaEnrollmentRequired, isAuthenticated, isAdmin, userRole, hasPermission, hasAnyPermission, loadProfile, login, verifyMfaLogin, refresh, logout, changePassword }
 })
