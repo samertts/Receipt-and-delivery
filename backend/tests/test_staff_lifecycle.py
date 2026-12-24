@@ -201,6 +201,8 @@ def test_staff_change_requires_official_order_metadata(client, admin_token, db):
 
 def test_responsible_change_requires_official_order_metadata(client, admin_token, db):
     organization = Organization(name="Order Responsible Org", code="ORDER-RESP-ORG", status="active")
+    db.add(organization)
+    db.flush()
     staff = User(
         username="order-responsible-user",
         full_name="Order Responsible User",
@@ -209,7 +211,7 @@ def test_responsible_change_requires_official_order_metadata(client, admin_token
         status="active",
         organization_id=str(organization.id),
     )
-    db.add_all([organization, staff])
+    db.add(staff)
     db.commit()
 
     response = client.put(
