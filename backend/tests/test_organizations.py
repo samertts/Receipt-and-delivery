@@ -180,7 +180,7 @@ def test_admin_can_upload_and_retrieve_organization_logo(client, admin_token, db
     downloaded = client.get(f"/api/organizations/{org_id}/logo", headers=headers)
     assert downloaded.status_code == 200
     assert downloaded.headers["content-type"].startswith("image/png")
-    assert downloaded.content.startswith(b"\\x89PNG\\r\\n\\x1a\\n")
+    assert downloaded.content.startswith(b"\x89PNG\r\n\x1a\n")
 
     stored_file = Path(settings.storage_root) / organization.logo_path
     stored_file.unlink(missing_ok=True)
@@ -219,7 +219,7 @@ def test_supervisor_cannot_upload_logo_outside_organization_scope(client, db):
     db.add(supervisor)
     db.commit()
     login = client.post(
-        "/api/auth/login",
+        "/api/v1/auth/login",
         json={"username": supervisor.username, "password": "LogoScope@123"},
     )
     token = login.json()["data"]["access_token"]
