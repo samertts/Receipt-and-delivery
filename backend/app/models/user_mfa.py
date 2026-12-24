@@ -66,6 +66,14 @@ class MFAAdminRecoveryRequest(UUIDMixin, Base):
             "status IN ('pending', 'approved', 'rejected', 'expired')",
             name="ck_mfa_admin_recovery_status",
         ),
+        CheckConstraint(
+            "notification_status IN ('pending', 'manual_required', 'delivered', 'failed', 'not_required')",
+            name="ck_mfa_admin_recovery_notification_status",
+        ),
+        CheckConstraint(
+            "notification_attempts >= 0",
+            name="ck_mfa_admin_recovery_notification_attempts",
+        ),
         Index(
             "ix_mfa_admin_recovery_target_status",
             "target_user_id",
