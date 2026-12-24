@@ -31,7 +31,7 @@
      <button @click="decide(s,'accepted')" :disabled="!online||saving||!!pendingDecision[s.id]||!reviewReason[s.id]?.trim()" class="rounded bg-emerald-700 px-3 py-2 text-xs text-white disabled:opacity-40" >{{ t('specimens.actions.accept') }}</button>
      <button @click="decide(s,'rejected')" :disabled="!online||saving||!!pendingDecision[s.id]||!reviewReason[s.id]?.trim()" class="rounded bg-red-700 px-3 py-2 text-xs text-white disabled:opacity-40" >{{ t('specimens.actions.reject') }}</button>
      <button v-if="s.status!=='quarantined'" @click="decide(s,'quarantined')" :disabled="!online||saving||!!pendingDecision[s.id]||!reviewReason[s.id]?.trim()" class="rounded border border-amber-400 px-3 py-2 text-xs text-amber-800 disabled:opacity-40" >{{ t('specimens.actions.quarantine') }}</button>
-     <button v-if="pendingDecision[s.id]" @click="decide(s,pendingDecision[s.id].decision)" :disabled="!online||saving" class="rounded border px-3 py-2 text-xs">إعادة المحاولة</button>
+     <button v-if="pendingDecision[s.id]" @click="decide(s,pendingDecision[s.id].decision)" :disabled="!online||saving" class="rounded border px-3 py-2 text-xs">{{ t('specimens.actions.retryRecovery') }}</button>
     </div>
    </article>
    <p v-if="!reviewSpecimens.length" class="py-5 text-center text-sm text-slate-400">{{ t('specimens.labels.noLabReview') }}</p>
@@ -40,7 +40,7 @@
    <h2 class="font-semibold">{{ t('specimens.sections.recover') }}</h2>
    <p class="text-xs text-slate-500">{{ t('specimens.labels.recoveryHelp') }}</p>
    <article v-for="s in missingSpecimens" :key="s.id" class="rounded-lg border p-3 space-y-2">
-    <div class="flex flex-wrap justify-between gap-2"><b class="font-mono">{{s.specimen_no}}</b><span class="text-xs text-red-700">مفقودة</span></div>
+    <div class="flex flex-wrap justify-between gap-2"><b class="font-mono">{{s.specimen_no}}</b><span class="text-xs text-red-700">{{ t('specimens.labels.missing') }}</span></div>
     <p class="text-xs text-slate-500">{{typeName(s.specimen_type_id)}} · {{ t('specimens.labels.lastLocation') }}: {{orgName(s.current_organization_id)}} · {{program(s.program_code)}}</p>
     <label class="block text-xs" >{{ t('specimens.labels.recoveredAt') }}<select v-model="recoveryOrganization[s.id]" :disabled="!!pendingRecovery[s.id]" class="mt-1 w-full rounded border p-2 text-sm"><option value="" >{{ t('specimens.labels.selectOrganization') }}</option><option v-for="o in orgs" :key="o.id" :value="o.id">{{o.name}}</option></select></label>
     <input v-model.trim="recoveryReason[s.id]" :disabled="!!pendingRecovery[s.id]"  :placeholder="t('specimens.labels.foundQuestion')" class="w-full rounded border p-2 text-sm"/>
@@ -57,7 +57,7 @@
     <label class="text-sm" >{{ t('specimens.fields.sender') }}<select v-model="route.sender_organization_id" required class="mt-1 w-full rounded border p-2"><option value="" >{{ t('specimens.labels.choose') }}</option><option v-for="o in orgs" :key="o.id" :value="o.id">{{o.name}}</option></select></label>
     <label class="text-sm" >{{ t('specimens.fields.receiver') }}<select v-model="route.receiver_organization_id" required class="mt-1 w-full rounded border p-2"><option value="" >{{ t('specimens.labels.choose') }}</option><option v-for="o in orgs" :key="o.id" :value="o.id">{{o.name}}</option></select></label>
     <label class="text-sm" >{{ t('specimens.fields.typeSelect') }}<select v-model="route.specimen_type_id" class="mt-1 w-full rounded border p-2"><option value="">{{ t('specimens.labels.allTypes') }}</option><option v-for="type in types" :key="type.id" :value="type.id">{{type.code}} — {{type.name}}</option></select></label>
-    <label class="text-sm">رمز البرنامج<input v-model.trim="route.program_code"  :placeholder="t('specimens.labels.programPlaceholder')" class="mt-1 w-full rounded border p-2"/></label>
+    <label class="text-sm">{{ t('specimens.fields.routeCode') }}<input v-model.trim="route.program_code"  :placeholder="t('specimens.labels.programPlaceholder')" class="mt-1 w-full rounded border p-2"/></label>
     <button :disabled="saving||!online" class="sm:col-span-2 rounded bg-blue-700 px-4 py-2 text-white disabled:opacity-50" >{{ t('specimens.actions.approveRoute') }}</button>
    </form>
   </div>
@@ -142,7 +142,7 @@ async function catalogs(){
  types.value=catalog.types||[];orgs.value=catalog.organizations||[];
  if(online.value&&catalog&&!catalog.cachedAt){
   try{await cacheBlsCatalogs(catalog,ownerId,ownerOrg,role)}
-  catch{notice.value='تم تحميل الدليل من الخادم، لكن تعذر تحديث النسخة المحلية على هذا الجهاز.'}
+  catch{notice.value=t('specimens.messages.localCatalogWarning')}
  }
 }
 async function loadSamples(){if(!online.value){samples.value=[];sampleTotal.value=0;return}try{const r=await blsApi.specimens({page:samplePage.value,limit:samplePageSize.value,search:search.value});samples.value=r.data?.items||[];sampleTotal.value=r.data?.total||0}catch(e){if(!e.response){samples.value=[];sampleTotal.value=0;notice.value=notice.value||t('specimens.labels.noOfflineQueue');return}throw e}}
@@ -239,7 +239,7 @@ async function createSample(){
   }
   try{pending.value=await getPendingSpecimenCount(auth.user?.id)}catch{pending.value=queued?1:0}
  }catch(e){
-  error.value=e.apiMessage||e.message||'تعذر التسجيل';
+  error.value=e.apiMessage||e.message||t('specimens.messages.registrationFailed');
  }finally{saving.value=false}
 }
 async function sync(){syncing.value=true;error.value='';try{const r=await flushSpecimenQueue(p=>blsApi.createSpecimen(p),auth.user?.id);pending.value=await getPendingSpecimenCount(auth.user?.id);await loadSamples();samplePage.value=1;await loadReview();notice.value=t('specimens.messages.synced')+r.sent+t('specimens.messages.remaining')+r.failed}catch(e){error.value=e.apiMessage||t('specimens.messages.syncFailed')}finally{syncing.value=false}}
