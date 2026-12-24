@@ -17,11 +17,15 @@ def list_users(
     limit: int = Query(20, le=100),
     role: str = Query("", description="تصفية حسب الصلاحية"),
     status: str = Query("", pattern="^(active|inactive)?$", description="تصفية حسب حالة الحساب"),
+    q: str = Query("", max_length=120, description="بحث باسم المستخدم أو الاسم الكامل"),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_permission("view_users")),
 ):
     svc = get_user_service(db)
-    items, total = svc.list_users(page=page, limit=limit, role=role, status=status, current_user=current_user)
+    items, total = svc.list_users(
+        page=page, limit=limit, role=role, status=status, search=q,
+        current_user=current_user,
+    )
     return paginated_response(
         items=[UserResponse.model_validate(u).model_dump(mode="json") for u in items],
         total=total,
