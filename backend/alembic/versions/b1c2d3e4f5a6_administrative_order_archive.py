@@ -15,12 +15,12 @@ depends_on = None
 def upgrade() -> None:
     op.create_table(
         "administrative_order_documents",
-        sa.Column("id", sa.String(length=36), nullable=False),
+        sa.Column("id", sa.Uuid(as_uuid=False), nullable=False),
         sa.Column("created_at", sa.DateTime(), nullable=False),
-        sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False),
+        sa.Column("updated_at", sa.DateTime(), nullable=False),
         sa.Column("target_type", sa.String(length=20), nullable=False),
-        sa.Column("employee_id", sa.String(length=36), nullable=True),
-        sa.Column("organization_id", sa.String(length=36), nullable=True),
+        sa.Column("employee_id", sa.Uuid(as_uuid=False), nullable=True),
+        sa.Column("organization_id", sa.Uuid(as_uuid=False), nullable=True),
         sa.Column("order_number", sa.String(length=120), nullable=False),
         sa.Column("order_date", sa.Date(), nullable=False),
         sa.Column("issuing_authority", sa.String(length=180), nullable=False),
@@ -32,7 +32,7 @@ def upgrade() -> None:
         sa.Column("sha256_hash", sa.String(length=64), nullable=False),
         sa.Column("size_bytes", sa.Integer(), nullable=False),
         sa.Column("path", sa.String(length=500), nullable=False),
-        sa.Column("uploaded_by_user_id", sa.String(length=36), nullable=False),
+        sa.Column("uploaded_by_user_id", sa.Uuid(as_uuid=False), nullable=False),
         sa.CheckConstraint(
             "(target_type = 'employee' AND employee_id IS NOT NULL AND organization_id IS NULL) "
             "OR (target_type = 'organization' AND organization_id IS NOT NULL AND employee_id IS NULL)",
@@ -54,11 +54,11 @@ def upgrade() -> None:
     if bind.dialect.name == "postgresql":
         op.execute("""
             CREATE OR REPLACE FUNCTION prevent_admin_order_archive_mutation()
-            RETURNS trigger AS $
+            RETURNS trigger AS $function$
             BEGIN
                 RAISE EXCEPTION 'administrative order archive is append-only';
             END;
-            $ LANGUAGE plpgsql
+            $function$ LANGUAGE plpgsql
         """)
         op.execute("""
             CREATE TRIGGER trg_admin_order_archive_no_update
