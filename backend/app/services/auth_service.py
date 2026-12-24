@@ -52,8 +52,8 @@ class AuthService:
             )
             raise UnauthorizedError("الحساب غير نشط")
 
-        access_token = create_access_token(sub=user.username, role=user.role)
-        refresh_token = create_refresh_token(sub=user.username)
+        access_token = create_access_token(sub=user.username, role=user.role, token_version=user.token_version)
+        refresh_token = create_refresh_token(sub=user.username, token_version=user.token_version)
         log_audit(
             user_id=str(user.id),
             action_type="login_success",
@@ -83,6 +83,8 @@ class AuthService:
         user = self.user_repo.find_by_username(username)
         if not user or user.status != "active":
             raise UnauthorizedError("المستخدم غير موجود أو غير نشط")
+        if token_data.get("tv", 0) != user.token_version:
+            raise UnauthorizedError("تم إبطال جلسة الدخول")
 
         self._blacklist_token(token)
 
@@ -125,6 +127,7 @@ class AuthService:
 
         current_user.password_hash = hash_password(new_password)
         current_user.must_change_password = False
+        current_user.token_version += 1
 
         if token:
             self._blacklist_token(token)
