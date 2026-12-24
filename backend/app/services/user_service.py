@@ -183,8 +183,12 @@ class UserService:
                 changes["full_name"] = {"old": user.full_name, "new": full_name}
         if role is not None:
             update_kwargs["role"] = role
+            if role != user.role:
+                changes["role"] = {"old": user.role, "new": role}
         if status is not None:
             update_kwargs["status"] = status
+            if status != user.status:
+                changes["status"] = {"old": user.status, "new": status}
         if organization_id is not None:
             update_kwargs["organization_id"] = organization_id
             if organization_id != user.organization_id:
