@@ -84,6 +84,8 @@ The current `User` entity has no employee code, activation request state, one-ti
 
 The import endpoint must be idempotent by batch/file hash and employee key; duplicates must be surfaced, not silently overwritten. The database must enforce uniqueness, token single-use, scoped supervisor approval and inactive-by-default accounts. This migration and lifecycle are not enabled in this branch yet; only the safe offline mapping/analysis component is implemented.
 
+Decision record: [ADR-005 — Local deterministic staff spreadsheet analysis](ADR-005-STAFF-SPREADSHEET-ANALYSIS.md).
+
 ## 4. Lightweight intelligence inside BLS-Track
 
 The first level is deliberately deterministic:
