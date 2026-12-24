@@ -121,8 +121,12 @@ class OrganizationService:
                 if not responsible:
                     raise ValidationError("المسؤول المحدد يجب أن يكون موظفاً فعالاً تابعاً للمؤسسة نفسها")
             if org.responsible_user_id != new_responsible_id:
+                old_responsible = self.db.get(User, org.responsible_user_id) if org.responsible_user_id else None
                 changes["responsible_user_id"] = {
-                    "old": org.responsible_user_id or "", "new": new_responsible_id or ""
+                    "old": org.responsible_user_id or "",
+                    "old_name": old_responsible.full_name if old_responsible else "",
+                    "new": new_responsible_id or "",
+                    "new_name": responsible.full_name if new_responsible_id else "",
                 }
             updates["responsible_user_id"] = new_responsible_id
         for key, value in (("name", name), ("address", address), ("phone", phone),
