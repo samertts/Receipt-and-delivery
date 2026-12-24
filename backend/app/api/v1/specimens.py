@@ -918,6 +918,18 @@ def shipment_receipt_pdf(
     specimen_types = {
         str(row.id): row for row in db.query(SpecimenType).filter(SpecimenType.id.in_(type_ids)).all()
     } if type_ids else {}
+    item_receiver_ids = {
+        str(item.received_by) for item in shipment_items if item.received_by
+    }
+    item_receivers = {
+        str(user.id): user.full_name
+        for user in db.query(User).filter(User.id.in_(item_receiver_ids)).all()
+    } if item_receiver_ids else {}
+    received_names = sorted({
+        item_receivers[str(item.received_by)]
+        for item in shipment_items
+        if item.received_by and str(item.received_by) in item_receivers
+    })
 
     item_rows = []
     for item in shipment_items:
@@ -927,7 +939,19 @@ def shipment_receipt_pdf(
             "specimen_no": specimen.specimen_no if specimen else str(item.specimen_id),
             "specimen_type": specimen_type.name if specimen_type else "غير محدد",
             "receipt_status": item.receipt_status,
+            "received_by": item_receivers.get(str(item.received_by), "") if item.received_by else "",
+            "receipt_temperature_c": item.receipt_temperature_c,
+            "condition_note": item.condition_note,
+            "exception_reason": item.exception_reason,
         })
+    if receiver_user:
+        receiver_display = receiver_user.full_name
+    elif len(received_names) == 1:
+        receiver_display = received_names[0]
+    elif len(received_names) > 1:
+        receiver_display = "عدة مستلمين — الاسم موضح بجانب كل عينة"
+    else:
+        receiver_display = "لم يسجل الاستلام بعد"
 
     pdf_data = generate_shipment_receipt_pdf(
         shipment={
@@ -945,7 +969,7 @@ def shipment_receipt_pdf(
         sender={"name": sender.name, "logo_path": sender.logo_path},
         receiver={"name": receiver.name, "logo_path": receiver.logo_path},
         dispatched_by={"full_name": sender_user.full_name} if sender_user else None,
-        received_by={"full_name": receiver_user.full_name} if receiver_user else None,
+        received_by={"full_name": receiver_display},
         items=item_rows,
         storage_root=settings.storage_root,
         paper_size=paper_size,
