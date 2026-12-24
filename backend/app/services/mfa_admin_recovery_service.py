@@ -218,9 +218,13 @@ class MFAAdminRecoveryService:
             .all()
         )
         now = _utcnow()
+        expired_request_ids: list[str] = []
         for old_request in pending_rows:
             if _aware(old_request.expires_at) <= now:
-                self._expire_request(old_request, request)
+                old_request.status = "expired"
+                old_request.notification_status = "not_required"
+                old_request.decided_at = now
+                expired_request_ids.append(str(old_request.id))
             else:
                 raise ConflictError("يوجد طلب استرداد فعال لهذا الحساب بالفعل")
 
@@ -242,6 +246,14 @@ class MFAAdminRecoveryService:
         )
         self.db.add(row)
         self.db.flush()
+        for expired_request_id in expired_request_ids:
+            log_audit(
+                user_id="system",
+                action_type="mfa_admin_recovery_expired",
+                request=request,
+                details=f"انتهت صلاحية طلب استرداد MFA الإداري؛ request_id={expired_request_id}",
+                db=self.db,
+            )
         log_audit(
             user_id=requester_id,
             action_type="mfa_admin_recovery_requested",
