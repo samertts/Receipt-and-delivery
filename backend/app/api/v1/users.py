@@ -143,6 +143,11 @@ def update_user(
         job_title=payload.job_title,
         grade=payload.grade,
         employment_status=payload.employment_status,
+        administrative_order_number=payload.administrative_order_number,
+        administrative_order_date=payload.administrative_order_date,
+        administrative_issuing_authority=payload.administrative_issuing_authority,
+        administrative_effective_date=payload.administrative_effective_date,
+        administrative_notes=payload.administrative_notes,
         request=request,
         current_user=current_user,
     )
