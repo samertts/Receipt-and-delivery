@@ -74,7 +74,7 @@ These endpoints are mounted under `/api/v1/auth` in the current BLS API. They ar
 | POST | `/mfa/admin-recovery/requests/{request_id}/reject` | Independent administrator rejection with a mandatory reason |
 | POST | `/mfa/admin-recovery/requests/{request_id}/notification-outcome` | Record manual target notification as `delivered` or `failed` |
 
-The requester, target and approver must be three distinct people. The target cannot request or approve their own reset. Approval atomically clears the old TOTP secret, removes recovery codes, consumes outstanding MFA challenges, increments the target token version and requires the target to enroll a new factor. Requests cannot be approved after expiry or approved twice.
+The requester, target and approver must be three distinct people. The target cannot request or approve their own reset. PostgreSQL triggers protect request identity and justification from mutation, constrain legal state transitions and reject DELETE/TRUNCATE. Approval atomically clears the old TOTP secret, removes recovery codes, consumes outstanding MFA challenges, increments the target token version and requires the target to enroll a new factor. Requests cannot be approved after expiry or approved twice.
 
 Do not include patient identifiers, specimen barcodes or clinical details in the reason, incident reference or notification note. OTPs, recovery codes, passwords, encrypted secrets and challenge tokens are never returned in these responses or written to audit details. The audit event references the immutable request ID; the justification remains in the request record.
 
