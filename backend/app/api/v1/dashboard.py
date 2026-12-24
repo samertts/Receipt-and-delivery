@@ -11,6 +11,7 @@ from app.models.organization import Organization
 from app.models.transaction import Transaction
 from app.models.user import User
 from app.schemas.transaction import TransactionResponse
+from app.services.organization_access import organization_scope
 
 router = APIRouter(prefix="/dashboard", tags=["لوحة التحكم"])
 
@@ -35,7 +36,7 @@ def _percentage_change(current: int, previous: int) -> int:
 def dashboard_summary(
     days: int = Query(7, ge=7, le=90, description="عدد الأيام في الاتجاه اليومي"),
     db: Session = Depends(get_db),
-    _: User = Depends(require_permission("view_dashboard")),
+    current_user: User = Depends(require_permission("view_dashboard")),
 ):
     """Return the dashboard KPIs and chart series in one API response."""
     today = datetime.now(timezone.utc).date()
@@ -44,11 +45,29 @@ def dashboard_summary(
     end_dt = _end_of_day(today)
     previous_start_dt = start_dt - timedelta(days=days)
 
-    total_transactions = db.query(func.count(Transaction.id)).scalar() or 0
-    total_organizations = db.query(func.count(Organization.id)).scalar() or 0
+    allowed = organization_scope(db, current_user)
+    transaction_query = db.query(Transaction)
+    organization_query = db.query(Organization)
+    if allowed is not None:
+        if allowed:
+            transaction_query = transaction_query.filter(
+                (Transaction.sender_organization_id.in_(allowed))
+                | (Transaction.receiver_organization_id.in_(allowed))
+            )
+            organization_query = organization_query.filter(Organization.id.in_(allowed))
+        else:
+            transaction_query = transaction_query.filter(False)
+            organization_query = organization_query.filter(False)
+
+    total_transactions = transaction_query.with_entities(
+        func.count(Transaction.id)
+    ).scalar() or 0
+    total_organizations = organization_query.with_entities(
+        func.count(Organization.id)
+    ).scalar() or 0
 
     status_rows = (
-        db.query(Transaction.status, func.count(Transaction.id))
+        transaction_query.with_entities(Transaction.status, func.count(Transaction.id))
         .group_by(Transaction.status)
         .all()
     )
@@ -57,13 +76,13 @@ def dashboard_summary(
         by_status[status or "unknown"] = count
 
     current_status_rows = (
-        db.query(Transaction.status, func.count(Transaction.id))
+        transaction_query.with_entities(Transaction.status, func.count(Transaction.id))
         .filter(Transaction.created_at >= start_dt, Transaction.created_at < end_dt)
         .group_by(Transaction.status)
         .all()
     )
     previous_status_rows = (
-        db.query(Transaction.status, func.count(Transaction.id))
+        transaction_query.with_entities(Transaction.status, func.count(Transaction.id))
         .filter(
             Transaction.created_at >= previous_start_dt,
             Transaction.created_at < start_dt,
@@ -81,18 +100,16 @@ def dashboard_summary(
     current_total = sum(current_by_status.values())
     previous_total = sum(previous_by_status.values())
     current_orgs = (
-        db.query(func.count(Organization.id))
-        .filter(Organization.created_at >= start_dt, Organization.created_at < end_dt)
-        .scalar()
+        organization_query.filter(
+            Organization.created_at >= start_dt, Organization.created_at < end_dt
+        ).with_entities(func.count(Organization.id)).scalar()
         or 0
     )
     previous_orgs = (
-        db.query(func.count(Organization.id))
-        .filter(
+        organization_query.filter(
             Organization.created_at >= previous_start_dt,
             Organization.created_at < start_dt,
-        )
-        .scalar()
+        ).with_entities(func.count(Organization.id)).scalar()
         or 0
     )
     trends = {
@@ -103,7 +120,7 @@ def dashboard_summary(
     }
 
     type_rows = (
-        db.query(Transaction.transaction_type, func.count(Transaction.id))
+        transaction_query.with_entities(Transaction.transaction_type, func.count(Transaction.id))
         .group_by(Transaction.transaction_type)
         .order_by(func.count(Transaction.id).desc())
         .limit(8)
@@ -116,7 +133,7 @@ def dashboard_summary(
 
     day_expression = func.date(Transaction.created_at)
     daily_rows = (
-        db.query(day_expression.label("day"), func.count(Transaction.id))
+        transaction_query.with_entities(day_expression.label("day"), func.count(Transaction.id))
         .filter(Transaction.created_at >= start_dt, Transaction.created_at < end_dt)
         .group_by(day_expression)
         .order_by(day_expression)
@@ -139,7 +156,7 @@ def dashboard_summary(
     ]
 
     recent_transactions = (
-        db.query(Transaction)
+        transaction_query
         .order_by(Transaction.created_at.desc())
         .limit(5)
         .all()
