@@ -9,7 +9,8 @@
     "test:unit": "vitest run --coverage",
     "test:unit:watch": "vitest",
     "preview": "vite preview",
-    "prebuild": "node scripts/copy-ocr-assets.mjs"
+    "prebuild": "node scripts/copy-ocr-assets.mjs",
+    "predev": "node scripts/copy-ocr-assets.mjs"
   },
   "dependencies": {
     "@zxing/browser": "^0.1.5",
