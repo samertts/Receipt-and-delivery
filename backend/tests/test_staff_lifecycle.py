@@ -86,7 +86,7 @@ def test_organization_responsible_can_be_replaced_and_transfer_is_guarded(client
         json={"responsible_user_id": str(first.id), "administrative_order_number": "BLS-RESP-2026-001",
             "administrative_order_date": "2026-12-24",
             "administrative_issuing_authority": "دائرة صحة بابل",
-            "administrative_effective_date": "2026-12-25",}
+            "administrative_effective_date": "2026-12-25",},
         headers=headers,
     )
     assert assigned.status_code == 200
