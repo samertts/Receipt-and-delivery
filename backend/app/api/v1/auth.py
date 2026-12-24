@@ -16,20 +16,29 @@ from app.core.rbac import ROLE_PERMISSIONS, ROLES, permissions_for_role
 from app.core.response_envelope import wrap_response
 from app.db.session import get_db
 from app.models.user import User
+from app.models.user_mfa import UserMFA
+from app.services.mfa_service import MFAService
 from app.schemas.auth import (
     ChangePasswordRequest,
     LoginRequest,
     RefreshTokenRequest,
     TokenResponse,
+    MFALoginVerifyRequest,
+    MFAEnrollmentVerifyRequest,
 )
 
 router = APIRouter(prefix="/auth", tags=["المصادقة"])
 
 
 def _auth_response(data: dict, request: Request, response: Response) -> dict:
+    if data.get("mfa_required"):
+        return data
     if is_browser_api_request(request):
         set_session_cookies(response, data, request)
-        return {"authenticated": True}
+        return {
+            "authenticated": True,
+            "mfa_enrollment_required": data.get("mfa_enrollment_required", False),
+        }
     return TokenResponse(**data).model_dump()
 
 
@@ -76,7 +85,7 @@ def refresh_token(
 
 
 @router.get("/me")
-def current_user_profile(current_user: User = Depends(get_current_user)):
+def current_user_profile(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     return wrap_response(
         data={
             "id": str(current_user.id),
@@ -85,6 +94,10 @@ def current_user_profile(current_user: User = Depends(get_current_user)):
             "full_name": current_user.full_name,
             "role": current_user.role,
             "must_change_password": current_user.must_change_password,
+            "mfa_enabled": bool(
+                db.query(UserMFA).filter(UserMFA.user_id == str(current_user.id), UserMFA.enabled.is_(True)).first()
+            ),
+            "mfa_enrollment_required": current_user.role in {"admin", "supervisor"},
             "permissions": permissions_for_role(current_user.role),
             "roles": list(ROLES),
             "role_permissions": {role: list(perms) for role, perms in ROLE_PERMISSIONS.items()},
@@ -129,3 +142,76 @@ def change_password(
         request=request,
     )
     return wrap_response(data=None, message="تم تغيير كلمة المرور بنجاح")
+
+@router.post("/mfa/verify-login")
+def verify_mfa_login(
+    payload: MFALoginVerifyRequest,
+    request: Request,
+    response: Response,
+    db: Session = Depends(get_db),
+):
+    svc = get_auth_service(db)
+    data = svc.verify_mfa_login(
+        payload.challenge_token,
+        code=payload.code,
+        recovery_code=payload.recovery_code,
+        request=request,
+    )
+    return wrap_response(
+        data=_auth_response(data, request, response),
+        message="تم التحقق من المصادقة الثنائية وتسجيل الدخول",
+    )
+
+
+@router.get("/mfa/status")
+def mfa_status(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    credential = (
+        db.query(UserMFA)
+        .filter(UserMFA.user_id == str(current_user.id))
+        .first()
+    )
+    return wrap_response(
+        data={
+            "enabled": bool(credential and credential.enabled),
+            "required": current_user.role in {"admin", "supervisor"},
+        },
+        message="حالة المصادقة الثنائية",
+    )
+
+
+@router.post("/mfa/enroll/start")
+def start_mfa_enrollment(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    if current_user.must_change_password:
+        from app.core.exceptions import ForbiddenError
+        raise ForbiddenError("يجب تغيير كلمة المرور قبل إعداد المصادقة الثنائية")
+    result = MFAService(db).start_enrollment(current_user)
+    return wrap_response(
+        data=result,
+        message="امسح رمز QR في تطبيق المصادقة ثم أدخل الرمز للتحقق",
+    )
+
+
+@router.post("/mfa/enroll/verify")
+def verify_mfa_enrollment(
+    payload: MFAEnrollmentVerifyRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    if current_user.must_change_password:
+        from app.core.exceptions import ForbiddenError
+        raise ForbiddenError("يجب تغيير كلمة المرور قبل إعداد المصادقة الثنائية")
+    codes = MFAService(db).verify_enrollment(current_user, payload.code)
+    from app.core.audit import log_audit
+    log_audit(
+        user_id=str(current_user.id),
+        action_type="mfa_enabled",
+        details=f"تفعيل المصادقة الثنائية للمستخدم: {current_user.username}",
+        db=db,
+    )
+    return wrap_response(
+        data={"enabled": True, "recovery_codes": codes},
+        message="تم تفعيل المصادقة الثنائية. احفظ رموز الاسترداد؛ لن تُعرض مرة أخرى",
+    )
