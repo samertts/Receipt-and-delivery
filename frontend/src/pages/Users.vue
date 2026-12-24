@@ -13,6 +13,9 @@
         <label class="text-sm">اسم المستخدم<input v-model.trim="form.username" required minlength="3" maxlength="80" autocomplete="off" class="mt-1 w-full rounded-lg border p-2" /></label>
         <label class="text-sm">الاسم الكامل<input v-model.trim="form.full_name" required maxlength="180" class="mt-1 w-full rounded-lg border p-2" /></label>
         <label class="text-sm">الرقم الوظيفي<input v-model.trim="form.employee_code" maxlength="80" class="mt-1 w-full rounded-lg border p-2" /></label>
+        <label class="text-sm">العنوان الوظيفي<input v-model.trim="form.job_title" maxlength="180" class="mt-1 w-full rounded-lg border p-2" /></label>
+        <label class="text-sm">الدرجة / المرحلة<input v-model.trim="form.grade" maxlength="40" class="mt-1 w-full rounded-lg border p-2" /></label>
+        <label class="text-sm">الرقم الوظيفي<input v-model.trim="form.employee_code" maxlength="80" class="mt-1 w-full rounded-lg border p-2" /></label>
         <label class="text-sm">العنوان الوظيفي<input v-model.trim="form.job_title" maxlength="180" placeholder="مثال: مسؤول مختبر / معاون مختبر" class="mt-1 w-full rounded-lg border p-2" /></label>
         <label class="text-sm">الدرجة الوظيفية<input v-model.trim="form.grade" maxlength="40" placeholder="مثال: الدرجة السابعة / المرحلة 3" class="mt-1 w-full rounded-lg border p-2" /></label>
         <label class="text-sm">كلمة المرور المؤقتة<input v-model="form.password" required type="password" minlength="8" maxlength="128" autocomplete="new-password" class="mt-1 w-full rounded-lg border p-2" /><span class="text-xs text-slate-500">يجب أن تحتوي على حرف كبير وصغير ورقم ورمز خاص.</span></label>
