@@ -91,6 +91,12 @@ def test_organization_responsible_can_be_replaced_and_transfer_is_guarded(client
     )
     assert assigned.status_code == 200
 
+    blocked_deactivation = client.delete(
+        f"/api/users/{first.id}",
+        headers=headers,
+    )
+    assert blocked_deactivation.status_code == 422
+
     blocked_transfer = client.put(
         f"/api/users/{first.id}",
         json={"organization_id": str(destination.id)},
