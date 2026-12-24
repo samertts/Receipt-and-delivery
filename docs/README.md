@@ -15,6 +15,7 @@ This directory is the canonical home for maintained product, architecture, secur
 | Technical team | [Architecture](../ARCHITECTURE.md) | System architecture and boundaries |
 | API consumers | [API reference](../API.md) | HTTP API contract |
 | Contributors | [Contributing](../CONTRIBUTING.md) | Local development and contribution workflow |
+| Maintainers | [Branch inventory](BRANCH_INVENTORY_2026-12-24.md) | Live PR graph, branch disposition and cleanup candidates |
 
 ## Security and privacy
 
