@@ -17,7 +17,14 @@ def upgrade() -> None:
     op.add_column("users", sa.Column("job_title", sa.String(length=180), nullable=False, server_default=""))
     op.add_column("users", sa.Column("grade", sa.String(length=40), nullable=False, server_default=""))
     op.add_column("users", sa.Column("employment_status", sa.String(length=24), nullable=False, server_default="active"))
-    op.create_index("ix_users_employee_code", "users", ["employee_code"], unique=False)
+    op.create_index(
+        "uq_users_employee_code_nonempty",
+        "users",
+        ["employee_code"],
+        unique=True,
+        sqlite_where=sa.text("employee_code <> ''"),
+        postgresql_where=sa.text("employee_code <> ''"),
+    )
     op.create_index("ix_users_employment_status", "users", ["employment_status"], unique=False)
     with op.batch_alter_table("organizations") as batch_op:
         batch_op.add_column(sa.Column("responsible_user_id", sa.String(length=36), nullable=True))
@@ -34,7 +41,7 @@ def downgrade() -> None:
         batch_op.drop_constraint("fk_organizations_responsible_user_id_users", type_="foreignkey")
         batch_op.drop_column("responsible_user_id")
     op.drop_index("ix_users_employment_status", table_name="users")
-    op.drop_index("ix_users_employee_code", table_name="users")
+    op.drop_index("uq_users_employee_code_nonempty", table_name="users")
     op.drop_column("users", "employment_status")
     op.drop_column("users", "grade")
     op.drop_column("users", "job_title")
