@@ -126,8 +126,8 @@ MFA enrollment, factor reset, password reset, account disablement, and recovery 
 
 ## Rollout
 
-1. Implement schema and crypto primitives behind a feature flag; test with synthetic data.
-2. Implement enrollment and login challenge endpoints, then UI.
+1. Validate the implemented schema and crypto primitives with exact-head CI and synthetic PostgreSQL data.
+2. Validate the implemented enrollment/login challenge endpoints and UI, including multi-worker replay and recovery behavior.
 3. Enforce MFA for admin/supervisor in staging and conduct recovery drills, including two-person reset and manual target-notification recording.
 4. Obtain security-owner approval and train institutional administrators.
 5. Enable only after backup/restore rehearsal and documented recovery ownership.
@@ -162,4 +162,4 @@ Not yet implemented / not accepted:
 - Execute and rehearse the key-rotation procedure against a sanitized PostgreSQL copy; full security review, multi-worker concurrency tests on PostgreSQL, backup/restore validation, and field acceptance.
 - UI modernization branch parity and deployment verification remain to be completed.
 
-The above implementation is not a production authorization. Keep PR #23 in Draft until all required gates pass.
+The above implementation is not a production authorization. Keep PR #38 and PR #49 in Draft until all required CI, independent review and operational recovery gates pass.
