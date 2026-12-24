@@ -91,7 +91,7 @@ def create_organization(payload: OrganizationCreate, request: Request,
         name=payload.name, code=payload.code, org_type=payload.org_type,
         governorate=payload.governorate, parent_organization_id=payload.parent_organization_id,
         facility_level=payload.facility_level, address=payload.address, phone=payload.phone,
-        email=payload.email, logo_path=payload.logo_path, request=request, current_user=current_user
+        email=payload.email, logo_path="", request=request, current_user=current_user
     )
 
 
