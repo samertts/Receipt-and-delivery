@@ -1,9 +1,19 @@
+from app.models.organization import Organization
+
+
 def _unwrap(body: dict) -> dict:
     return body.get("data", body)
 
 
 class TestUsers:
-    def test_create_user(self, client, admin_token):
+    def test_create_user(self, client, admin_token, db):
+        organization = Organization(
+            name="New User Test Facility",
+            code="NEW-USER-TEST",
+            status="active",
+        )
+        db.add(organization)
+        db.commit()
         response = client.post(
             "/api/users",
             json={
@@ -11,6 +21,7 @@ class TestUsers:
                 "full_name": "New User",
                 "password": "NewUser@123",
                 "role": "user",
+                "organization_id": str(organization.id),
             },
             headers={"Authorization": f"Bearer {admin_token}"},
         )
@@ -19,7 +30,14 @@ class TestUsers:
         assert data["username"] == "newuser"
         assert data["role"] == "user"
 
-    def test_create_user_duplicate(self, client, admin_token):
+    def test_create_user_duplicate(self, client, admin_token, db):
+        organization = Organization(
+            name="Duplicate User Test Facility",
+            code="DUP-USER-TEST",
+            status="active",
+        )
+        db.add(organization)
+        db.commit()
         client.post(
             "/api/users",
             json={
@@ -27,6 +45,7 @@ class TestUsers:
                 "full_name": "Dup",
                 "password": "DupUser@123",
                 "role": "user",
+                "organization_id": str(organization.id),
             },
             headers={"Authorization": f"Bearer {admin_token}"},
         )
@@ -37,6 +56,7 @@ class TestUsers:
                 "full_name": "Dup Again",
                 "password": "DupUser@123",
                 "role": "user",
+                "organization_id": str(organization.id),
             },
             headers={"Authorization": f"Bearer {admin_token}"},
         )
