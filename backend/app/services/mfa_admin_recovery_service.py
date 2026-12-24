@@ -256,7 +256,7 @@ class MFAAdminRecoveryService:
 
     def _locked_request_context(
         self, request_id: str, actor_id: str, request: Any = None
-    ) -> tuple[MFAAdminRecoveryRequest, User, User, User]:
+    ) -> tuple[MFAAdminRecoveryRequest, User | None, User | None, User]:
         snapshot = (
             self.db.query(MFAAdminRecoveryRequest)
             .filter(MFAAdminRecoveryRequest.id == request_id)
