@@ -35,6 +35,13 @@ def organization_scope(db: Session, user: User) -> set[str] | None:
     return {str(organization_id) for organization_id in rows}
 
 
+def data_access_scope(db: Session, user: User) -> set[str]:
+    """Return an operational data scope; infrastructure admins have no patient-data scope."""
+    if user.role == "admin":
+        return set()
+    return organization_scope(db, user) or set()
+
+
 def require_organization_access(
     db: Session, user: User, organization_id: str, *, active_only: bool = True
 ) -> Organization:
