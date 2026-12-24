@@ -39,3 +39,70 @@ class TestMemoryRateLimiter:
         from app.core.security import RedisRateLimiter
 
         assert RedisRateLimiter is not None
+
+
+
+class FakeRedisClient:
+    def __init__(self, result=0, error=None):
+        self.result = result
+        self.error = error
+        self.eval_call = None
+        self.ping_calls = 0
+
+    def eval(self, *args):
+        self.eval_call = args
+        if self.error:
+            raise self.error
+        return self.result
+
+    def ping(self):
+        self.ping_calls += 1
+        if self.error:
+            raise self.error
+        return True
+
+
+def test_redis_rate_limiter_uses_atomic_script_and_hashed_client_key():
+    from app.core.security import RedisRateLimiter
+
+    fake = FakeRedisClient(result=1)
+    limiter = RedisRateLimiter(
+        max_requests=4,
+        window_seconds=60,
+        redis_client=fake,
+    )
+
+    assert limiter.is_rate_limited("192.0.2.15") is True
+    assert fake.eval_call is not None
+    script, key_count, redis_key, now_ms, window_ms, maximum, member = fake.eval_call
+    assert key_count == 1
+    assert script == RedisRateLimiter._SCRIPT
+    assert redis_key.startswith("bls:api-rate-limit:")
+    assert "192.0.2.15" not in redis_key
+    assert int(window_ms) == 60_000
+    assert int(maximum) == 4
+    assert str(now_ms) in member
+
+
+def test_redis_rate_limiter_fails_closed_when_store_is_unavailable():
+    import pytest
+
+    from app.core.security import RateLimitBackendUnavailable, RedisRateLimiter
+
+    limiter = RedisRateLimiter(
+        max_requests=4,
+        window_seconds=60,
+        redis_client=FakeRedisClient(error=OSError("connection down")),
+    )
+
+    with pytest.raises(RateLimitBackendUnavailable):
+        limiter.is_rate_limited("192.0.2.15")
+
+
+def test_redis_rate_limiter_ping_checks_store_health():
+    from app.core.security import RedisRateLimiter
+
+    fake = FakeRedisClient()
+    limiter = RedisRateLimiter(redis_client=fake)
+    limiter.ping()
+    assert fake.ping_calls == 1
