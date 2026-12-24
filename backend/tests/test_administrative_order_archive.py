@@ -90,6 +90,68 @@ def test_archive_employee_order_upload_list_download_and_hash(
     ).count() == 1
 
 
+def test_archive_upload_blocks_malware_before_persistent_storage(
+    client, db, admin_token, monkeypatch, tmp_path
+):
+    from app.services.malware_scanner import MalwareDetectedError
+
+    monkeypatch.setattr(settings, "storage_root", str(tmp_path))
+
+    def malware(_payload):
+        raise MalwareDetectedError("Eicar-Test-Signature")
+
+    monkeypatch.setattr("app.api.v1.administrative_orders.scan_upload_bytes", malware)
+    employee = _employee(db)
+    response = client.post(
+        f"/api/v1/administrative-orders/employees/{employee.id}",
+        headers={"Authorization": f"Bearer {admin_token}"},
+        data={
+            "order_number": "MALWARE/2026",
+            "order_date": "2026-12-24",
+            "issuing_authority": "Test Authority",
+        },
+        files={"file": ("order.pdf", VALID_PDF, "application/pdf")},
+    )
+
+    assert response.status_code == 422
+    assert not (tmp_path / "administrative-orders").exists()
+    audit = db.query(AuditLog).filter(
+        AuditLog.action_type == "administrative_order_upload_blocked_malware"
+    ).one()
+    assert "Eicar-Test-Signature" in audit.details
+
+
+def test_archive_upload_fails_closed_when_scanner_is_unavailable(
+    client, db, admin_token, monkeypatch, tmp_path
+):
+    from app.services.malware_scanner import ScannerUnavailableError
+
+    monkeypatch.setattr(settings, "storage_root", str(tmp_path))
+
+    def unavailable(_payload):
+        raise ScannerUnavailableError("not reachable")
+
+    monkeypatch.setattr("app.api.v1.administrative_orders.scan_upload_bytes", unavailable)
+    employee = _employee(db)
+    response = client.post(
+        f"/api/v1/administrative-orders/employees/{employee.id}",
+        headers={"Authorization": f"Bearer {admin_token}"},
+        data={
+            "order_number": "UNSCANNED/2026",
+            "order_date": "2026-12-24",
+            "issuing_authority": "Test Authority",
+        },
+        files={"file": ("order.pdf", VALID_PDF, "application/pdf")},
+    )
+
+    assert response.status_code == 503
+    assert not (tmp_path / "administrative-orders").exists()
+    audit = db.query(AuditLog).filter(
+        AuditLog.action_type == "administrative_order_upload_rejected_scanner_unavailable"
+    ).one()
+    assert '"scanner_result": "unavailable"' in audit.changes_json
+
+
 def test_organization_archive_list_read_is_audited(client, db, admin_token):
     organization = Organization(
         name="Archive Test Organization",
