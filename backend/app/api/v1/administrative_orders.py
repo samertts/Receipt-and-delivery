@@ -11,7 +11,7 @@ import warnings
 from datetime import date
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse
 from PIL import Image, UnidentifiedImageError
 from sqlalchemy.orm import Session
@@ -29,7 +29,6 @@ router = APIRouter(prefix="/administrative-orders", tags=["أرشيف الأوا
 
 MAX_DOCUMENT_BYTES = 10 * 1024 * 1024
 MAX_IMAGE_PIXELS = 30_000_000
-CHUNK_SIZE = 1024 * 1024
 STORAGE_KEY = "administrative-orders"
 
 
@@ -58,6 +57,8 @@ def _normalize_document(payload: bytes, declared_type: str) -> tuple[bytes, str,
         raise ValidationError("حجم المستند يجب ألا يتجاوز 10 ميغابايت")
 
     if payload.startswith(b"%PDF-"):
+        if declared_type != "application/pdf":
+            raise ValidationError("نوع الملف المعلن لا يطابق محتوى PDF")
         if b"%%EOF" not in payload[-1024:]:
             raise ValidationError("ملف PDF غير مكتمل أو تالف")
         return payload, "application/pdf", ".pdf"
@@ -69,8 +70,9 @@ def _normalize_document(payload: bytes, declared_type: str) -> tuple[bytes, str,
         with warnings.catch_warnings():
             warnings.simplefilter("error", Image.DecompressionBombWarning)
             with Image.open(io.BytesIO(payload)) as image:
-                if image.format not in {"JPEG", "PNG"}:
-                    raise ValidationError("محتوى الصورة لا يطابق الصيغ المسموحة")
+                expected_format = {"image/jpeg": "JPEG", "image/png": "PNG"}.get(declared_type)
+                if image.format not in {"JPEG", "PNG"} or image.format != expected_format:
+                    raise ValidationError("محتوى الصورة لا يطابق النوع المعلن")
                 if image.width * image.height > MAX_IMAGE_PIXELS:
                     raise ValidationError("أبعاد الصورة تتجاوز الحد الآمن")
                 image.load()
@@ -116,7 +118,7 @@ async def _archive_order(
     file: UploadFile,
     current_user: User,
     db: Session,
-    request=None,
+    request: Request,
 ) -> dict:
     normalized_number = order_number.strip()
     normalized_authority = issuing_authority.strip()
@@ -208,6 +210,7 @@ async def archive_employee_order(
     notes: str = Form("", max_length=2000),
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
+    request: Request,
     current_user: User = Depends(require_permission("manage_users")),
 ):
     get_user_service(db).get_user(user_id, current_user=current_user)
@@ -215,7 +218,7 @@ async def archive_employee_order(
         target_type="employee", target_id=user_id, order_number=order_number,
         order_date=order_date, issuing_authority=issuing_authority,
         effective_date=effective_date, notes=notes, file=file,
-        current_user=current_user, db=db,
+        current_user=current_user, db=db, request=request,
     )
 
 
@@ -229,6 +232,7 @@ async def archive_organization_order(
     notes: str = Form("", max_length=2000),
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
+    request: Request,
     current_user: User = Depends(require_permission("manage_organizations")),
 ):
     get_organization_service(db).get_organization(org_id, current_user=current_user)
@@ -236,7 +240,7 @@ async def archive_organization_order(
         target_type="organization", target_id=org_id, order_number=order_number,
         order_date=order_date, issuing_authority=issuing_authority,
         effective_date=effective_date, notes=notes, file=file,
-        current_user=current_user, db=db,
+        current_user=current_user, db=db, request=request,
     )
 
 
@@ -260,7 +264,7 @@ def list_employee_orders(
 def list_organization_orders(
     org_id: str,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_permission("view_organizations")),
+    current_user: User = Depends(require_permission("manage_organizations")),
 ):
     get_organization_service(db).get_organization(org_id, current_user=current_user)
     rows = (
@@ -297,6 +301,9 @@ def download_administrative_order(
     path = _safe_document_path(document.path)
     if not path.is_file():
         raise NotFoundError("ملف الأمر الإداري غير موجود على الخادم")
+    payload = path.read_bytes()
+    if len(payload) != document.size_bytes or hashlib.sha256(payload).hexdigest() != document.sha256_hash:
+        raise HTTPException(status_code=409, detail="فشل التحقق من سلامة ملف الأمر الإداري")
     return FileResponse(
         path,
         media_type="application/octet-stream",
