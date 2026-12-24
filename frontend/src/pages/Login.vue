@@ -61,12 +61,12 @@
               v-model="mfaCode"
               :type="'text'"
               required
-              :minlength="recoveryMode ? 12 : 6"
-              :maxlength="recoveryMode ? 14 : 6"
+              :minlength="recoveryMode ? 32 : 6"
+              :maxlength="recoveryMode ? 39 : 6"
               :inputmode="recoveryMode ? 'text' : 'numeric'"
               autocomplete="one-time-code"
               class="gov-input"
-              :placeholder="recoveryMode ? 'XXXX-XXXX-XXXX' : '000000'"
+              :placeholder="recoveryMode ? 'XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX' : '000000'"
               :disabled="loading"
             />
           </div>
