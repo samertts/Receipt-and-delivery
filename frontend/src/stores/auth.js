@@ -31,7 +31,11 @@ export const useAuthStore = defineStore('auth', () => {
     if (response.data?.mfa_required) {
       return { mfaRequired: true, challengeToken: response.data.challenge_token }
     }
-    return loadProfile(true)
+    const profile = await loadProfile(true)
+    return {
+      mfaEnrollmentRequired: !!response.data?.mfa_enrollment_required,
+      profile,
+    }
   }
 
   async function verifyMfaLogin(challengeToken, payload) {
