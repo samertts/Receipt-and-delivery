@@ -176,7 +176,9 @@ class OrganizationService:
                     raise ConflictError("لا يمكن تعطيل مؤسسة لها مؤسسات تابعة نشطة؛ عطّلها أو انقلها أولاً")
             updates["status"] = status
         if updates:
-            org = self.repo.update(org_id, **updates)
+            for field, value in updates.items():
+                setattr(org, field, value)
+            self.db.flush()
         log_audit(user_id=str(current_user.id) if current_user else "system",
                   action_type="org_updated", request=request,
                   details=(
