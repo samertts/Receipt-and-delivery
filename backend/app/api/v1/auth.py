@@ -84,6 +84,7 @@ def current_user_profile(current_user: User = Depends(get_current_user)):
             "username": current_user.username,
             "full_name": current_user.full_name,
             "role": current_user.role,
+            "must_change_password": current_user.must_change_password,
             "permissions": permissions_for_role(current_user.role),
             "roles": list(ROLES),
             "role_permissions": {role: list(perms) for role, perms in ROLE_PERMISSIONS.items()},
