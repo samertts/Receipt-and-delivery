@@ -121,3 +121,53 @@ def test_recovery_code_is_one_time_and_challenge_has_limited_attempts(client, db
         json={"challenge_token": next_challenge, "recovery_code": recovery_codes[0]},
     )
     assert rejected.status_code == 401
+
+def test_mfa_challenge_is_revoked_when_account_security_version_changes(client, db):
+    user = _create_admin(db, "mfa-version")
+    login = client.post(
+        "/api/v1/auth/login",
+        json={"username": "mfa-version", "password": "Admin@123"},
+    )
+    token = _data(login).get("access_token") or client.cookies.get("lab_access_token")
+    secret, enrolled_step, _ = _enroll(client, "mfa-version", token)
+    next_login = client.post(
+        "/api/v1/auth/login",
+        json={"username": "mfa-version", "password": "Admin@123"},
+    )
+    challenge = _data(next_login)["challenge_token"]
+    user.token_version += 1
+    db.commit()
+    rejected = client.post(
+        "/api/v1/auth/mfa/verify-login",
+        json={
+            "challenge_token": challenge,
+            "code": _totp_at(secret, enrolled_step + 1),
+        },
+    )
+    assert rejected.status_code == 401
+
+
+def test_mfa_enrollment_verification_is_temporarily_locked_after_five_failures(client, db):
+    _create_admin(db, "mfa-lockout")
+    login = client.post(
+        "/api/v1/auth/login",
+        json={"username": "mfa-lockout", "password": "Admin@123"},
+    )
+    token = _data(login).get("access_token") or client.cookies.get("lab_access_token")
+    started = client.post("/api/v1/auth/mfa/enroll/start", headers=_bearer(token))
+    assert started.status_code == 200
+    for _ in range(5):
+        failed = client.post(
+            "/api/v1/auth/mfa/enroll/verify",
+            json={"code": "000000"},
+            headers=_bearer(token),
+        )
+        assert failed.status_code == 401
+    secret = _data(started)["secret"]
+    current_code = _totp_at(secret, int(time.time() // 30))
+    locked = client.post(
+        "/api/v1/auth/mfa/enroll/verify",
+        json={"code": current_code},
+        headers=_bearer(token),
+    )
+    assert locked.status_code == 401
