@@ -1,3 +1,5 @@
+import hashlib
+import hmac
 import os
 import re
 import time
@@ -138,9 +140,11 @@ class RedisRateLimiter:
             ) from exc
 
     def is_rate_limited(self, key: str) -> bool:
-        import hashlib
-
-        key_digest = hashlib.sha256(key.encode("utf-8")).hexdigest()
+        key_digest = hmac.new(
+            settings.effective_secret_key.encode("utf-8"),
+            key.encode("utf-8"),
+            hashlib.sha256,
+        ).hexdigest()
         redis_key = f"bls:api-rate-limit:{key_digest}"
         window_ms = self.window_seconds * 1000
         member = uuid4().hex
