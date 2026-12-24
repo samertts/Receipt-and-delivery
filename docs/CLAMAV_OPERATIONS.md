@@ -9,7 +9,7 @@ The ClamAV service scans administrative-order PDF/JPEG/PNG uploads before the ap
 - The scanner joins data_net for backend access and a dedicated egress network for FreshClam signature updates.
 - The signature database persists in the clamavdb volume to avoid re-downloading the complete database after container recreation.
 - Production configuration enforces scanning. If the scanner is absent, unreachable, returns an error, has an uninitialized database, or signatures are older than 72 hours, the upload is rejected with HTTP 503. An infected file is rejected with HTTP 422.
-- The upload bytes are held in memory only until a clean verdict is returned; infected or unscannable bytes are never written to a quarantine directory or permanent storage.
+- The upload bytes are held in memory only until a clean verdict is returned; infected or unscannable bytes are never written to a quarantine directory or permanent storage. A clean payload is then AES-256-GCM encrypted before it is written to the storage volume.
 - A clean ClamAV verdict is not PDF sanitization and does not guarantee detection of every malicious document.
 
 ## Start the production stack
@@ -39,6 +39,10 @@ The service health check uses the same clamdscan --ping mechanism. Wait for the 
 BLS-Track rejects scan results when the signature database timestamp is older than 72 hours. This is deliberate: an offline scanner with stale definitions must not silently certify new official documents as clean.
 
 For facilities with restricted internet access, deploy an approved internal FreshClam mirror or centrally distribute verified signature updates. That mirror workflow is not implemented in this PR. Until it exists, prolonged disconnection will block new administrative-order uploads; existing archived documents remain readable.
+
+## Encryption key requirement
+
+The production backend and migration process also require a valid AES-256-GCM keyring. Configure ADMIN_ORDER_ENCRYPTION_KEYS and ADMIN_ORDER_ENCRYPTION_ACTIVE_KEY_ID through Vault or an approved secret manager before startup. See [archive encryption and key management](ADMIN_ORDER_ENCRYPTION.md). The scanner verdict is not a substitute for encryption at rest.
 
 ## Resource and licensing notes
 
