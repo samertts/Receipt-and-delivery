@@ -62,4 +62,5 @@ Security fixes are developed on isolated branches and reviewed before merge. Pro
 - [ ] Complete an isolated restore drill and prove approved RPO/RTO before enabling production writes.
 - [ ] Do not set `AUTO_BACKUP_ENABLED=true` until a real backup agent is deployed and restore-verified.
 - [ ] Set log level to `WARNING` in production and verify that credentials/tokens/health data never enter logs.
+- [ ] Start the production Compose stack with the `malware-scan` profile; verify ClamAV is healthy and signatures are no older than 72 hours before accepting administrative-order uploads.
 - [ ] Regular security audits
