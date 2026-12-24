@@ -197,3 +197,38 @@ def test_organization_logo_rejects_non_image_upload(client, admin_token, db):
         headers={"Authorization": f"Bearer {admin_token}"},
     )
     assert response.status_code == 422
+
+
+def test_supervisor_cannot_upload_logo_outside_organization_scope(client, db):
+    from io import BytesIO
+
+    from PIL import Image
+
+    root = Organization(name="نطاق المشرف", code="LOGO-SCOPE-ROOT", status="active")
+    outside = Organization(name="مؤسسة خارج النطاق", code="LOGO-SCOPE-OUT", status="active")
+    db.add_all([root, outside])
+    db.flush()
+    supervisor = User(
+        username="logo-scope-supervisor",
+        full_name="مشرف اختبار",
+        password_hash=hash_password("LogoScope@123"),
+        role="supervisor",
+        status="active",
+        organization_id=str(root.id),
+    )
+    db.add(supervisor)
+    db.commit()
+    login = client.post(
+        "/api/auth/login",
+        json={"username": supervisor.username, "password": "LogoScope@123"},
+    )
+    token = login.json()["data"]["access_token"]
+
+    image = BytesIO()
+    Image.new("RGB", (24, 24), color=(50, 90, 120)).save(image, format="PNG")
+    response = client.post(
+        f"/api/organizations/{outside.id}/logo",
+        files={"file": ("outside.png", image.getvalue(), "image/png")},
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert response.status_code == 403
