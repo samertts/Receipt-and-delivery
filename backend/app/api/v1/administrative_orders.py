@@ -203,6 +203,7 @@ async def _archive_order(
 @router.post("/employees/{user_id}", status_code=201)
 async def archive_employee_order(
     user_id: str,
+    request: Request,
     order_number: str = Form(..., max_length=120),
     order_date: date = Form(...),
     issuing_authority: str = Form(..., max_length=180),
@@ -210,7 +211,6 @@ async def archive_employee_order(
     notes: str = Form("", max_length=2000),
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
-    request: Request,
     current_user: User = Depends(require_permission("manage_users")),
 ):
     get_user_service(db).get_user(user_id, current_user=current_user)
@@ -225,6 +225,7 @@ async def archive_employee_order(
 @router.post("/organizations/{org_id}", status_code=201)
 async def archive_organization_order(
     org_id: str,
+    request: Request,
     order_number: str = Form(..., max_length=120),
     order_date: date = Form(...),
     issuing_authority: str = Form(..., max_length=180),
@@ -232,7 +233,6 @@ async def archive_organization_order(
     notes: str = Form("", max_length=2000),
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
-    request: Request,
     current_user: User = Depends(require_permission("manage_organizations")),
 ):
     get_organization_service(db).get_organization(org_id, current_user=current_user)
