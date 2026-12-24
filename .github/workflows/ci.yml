@@ -431,6 +431,7 @@ jobs:
           sed -i 's/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=ci-test-admin-password-123456789/' .env
           sed -i 's/^POSTGRES_MIGRATOR_PASSWORD=.*/POSTGRES_MIGRATOR_PASSWORD=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/' .env
           sed -i 's/^POSTGRES_RUNTIME_PASSWORD=.*/POSTGRES_RUNTIME_PASSWORD=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/' .env
+          sed -i 's/^VALKEY_PASSWORD=.*/VALKEY_PASSWORD=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc/' .env
           sed -i 's/^SECRET_KEY=.*/SECRET_KEY=ci-test-secret-key-0123456789abcdef0123456789abcdef/' .env
           sed -i 's#^ALLOWED_ORIGINS=.*#ALLOWED_ORIGINS=https://bls.example.invalid#' .env
           docker compose -f docker-compose.prod.yml config --quiet
@@ -450,7 +451,11 @@ jobs:
           assert "POSTGRES_RUNTIME_PASSWORD" not in backend
           assert "BLS_MIGRATOR_PASSWORD" in database
           assert "BLS_RUNTIME_PASSWORD" in database
-          print("Production DB identity isolation: verified")
+          assert config["services"]["valkey"]["image"] == "valkey/valkey:9.2.2-alpine"
+          assert backend["REDIS_URL"].startswith("redis://default:")
+          assert "valkey" in [item["service"] for item in backend["depends_on"]]
+          assert "VALKEY_PASSWORD" not in backend
+          print("Production DB and Valkey isolation: verified")
           PY
 
       - name: Validate startup shell
