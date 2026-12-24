@@ -420,23 +420,18 @@ def list_specimens(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_permission("view_specimens")),
 ):
-    query = db.query(Specimen)
     scope = _data_access_scope(db, current_user)
-    if scope is not None:
-        query = query.filter(_specimen_scope_clause(db, scope))
-    if status:
-        query = query.filter(Specimen.status == status)
-    if search:
-        query = query.filter(
-            or_(
-                Specimen.specimen_no.ilike(f"%{search}%"),
-                Specimen.order_ref.ilike(f"%{search}%"),
-                Specimen.patient_ref.ilike(f"%{search}%"),
-            )
-        )
-    total = query.count()
-    rows = query.order_by(Specimen.created_at.desc()).offset((page - 1) * limit).limit(limit).all()
-    return {"items": [_specimen_dict(row) for row in rows], "total": total, "page": page, "per_page": limit}
+    rows, total = SpecimenService(db).list_specimens(
+        scope=scope, status=status, search=search, page=page, limit=limit
+    )
+    return {
+        "items": [_specimen_dict(row) for row in rows],
+        "total": total,
+        "page": page,
+        "per_page": limit,
+    }
+
+
 
 
 @router.get("/specimens/by-barcode/{barcode_value}")
@@ -445,17 +440,11 @@ def get_specimen_by_barcode(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_permission("view_specimens")),
 ):
-    specimen = db.query(Specimen).filter(
-        or_(Specimen.barcode_token == barcode_value, Specimen.specimen_no == barcode_value)
-    ).first()
-    if not specimen:
-        raise NotFoundError("رمز العينة غير موجود")
     scope = _data_access_scope(db, current_user)
-    if scope is not None and not db.query(Specimen.id).filter(
-        Specimen.id == str(specimen.id), _specimen_scope_clause(db, scope)
-    ).first():
-        raise ForbiddenError("لا تملك صلاحية الاطلاع على هذه العينة")
+    specimen = SpecimenService(db).get_specimen_by_barcode(barcode_value, scope)
     return _specimen_dict(specimen)
+
+
 
 
 @router.get("/specimens/{specimen_id}/label.pdf")
@@ -509,17 +498,8 @@ def get_specimen(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_permission("view_specimens")),
 ):
-    specimen = db.query(Specimen).filter(Specimen.id == specimen_id).first()
-    if not specimen:
-        raise NotFoundError("العينة غير موجودة")
     scope = _data_access_scope(db, current_user)
-    if scope is not None and not db.query(Specimen.id).filter(
-        Specimen.id == str(specimen.id), _specimen_scope_clause(db, scope)
-    ).first():
-        raise ForbiddenError("لا تملك صلاحية الاطلاع على هذه العينة")
-    events = db.query(CustodyEvent).filter(
-        CustodyEvent.sample_id == str(specimen.id)
-    ).order_by(CustodyEvent.created_at.asc(), CustodyEvent.id.asc()).all()
+    specimen, events = SpecimenService(db).get_specimen_detail(specimen_id, scope)
     return {
         **_specimen_dict(specimen),
         "custody_events": [
@@ -539,6 +519,8 @@ def get_specimen(
             for event in events
         ],
     }
+
+
 
 
 @router.get("/routes")
