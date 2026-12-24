@@ -42,6 +42,10 @@
         </tbody>
       </table>
     </section>
+    <footer class="flex flex-wrap items-center justify-between gap-3 text-sm text-slate-600">
+      <span>عدد الحسابات: {{totalUsers}} — الصفحة {{currentPage}} من {{pageCount}}</span>
+      <div class="flex gap-2"><button :disabled="currentPage<=1" @click="loadUsers(currentPage-1)" class="rounded border px-3 py-1.5 disabled:opacity-40">السابق</button><button :disabled="currentPage>=pageCount" @click="loadUsers(currentPage+1)" class="rounded border px-3 py-1.5 disabled:opacity-40">التالي</button></div>
+    </footer>
     <p class="text-xs text-slate-500">تعطيل الحساب لا يحذف سجل الموظف أو سجلات التدقيق وحيازة العينات. تبقى صلاحيات الخادم هي المرجع النهائي، ولا تكفي إخفاء عناصر الواجهة لحماية العمليات.</p>
   </main>
 </template>
@@ -53,6 +57,10 @@ import { useAuthStore } from '../stores/auth'
 
 const auth = useAuthStore()
 const users = ref([])
+const pageSize = 50
+const currentPage = ref(1)
+const totalUsers = ref(0)
+const pageCount = computed(() => Math.max(1, Math.ceil(totalUsers.value / pageSize)))
 const organizations = ref([])
 const organizationSearch = ref('')
 const showCreate = ref(false)
@@ -64,27 +72,27 @@ const roleFilter = ref('')
 const statusFilter = ref('')
 const canManage = computed(() => auth.hasPermission('manage_users'))
 const form = reactive({ username:'', full_name:'', password:'', role:'user', organization_id:'' })
-const filteredUsers = computed(() => users.value.filter(u => {
-  const q = search.value.toLowerCase()
-  return (!q || String(u.username || '').toLowerCase().includes(q) || String(u.full_name || '').toLowerCase().includes(q))
-    && (!roleFilter.value || u.role===roleFilter.value)
-    && (!statusFilter.value || u.status===statusFilter.value)
-}))
+const filteredUsers = computed(() => users.value)
 function roleLabel(role) { return ({admin:'مدير نظام',supervisor:'مشرف',user:'موظف تشغيل',auditor:'مدقق'})[role] || role }
 function organizationName(id) { return organizations.value.find(o=>o.id===id)?.name || (id?'مؤسسة غير معروفة':'غير مربوط') }
-async function loadUsers() {
+async function loadUsers(page = 1) {
   error.value=''
-  const response=await usersApi.list({page:1,limit:100})
-  users.value=response.data?.items || []
-  const total=response.data?.total || users.value.length
-  for(let page=2;page<=Math.ceil(total/100);page++) {
-    const next=await usersApi.list({page,limit:100})
-    users.value.push(...(next.data?.items || []))
-  }
+  const response=await usersApi.list({
+    page,
+    limit:pageSize,
+    role:roleFilter.value,
+    status:statusFilter.value,
+    q:search.value.trim(),
+  })
+  const rows=Array.isArray(response.data)?response.data:(response.data?.items || [])
+  users.value=rows
+  totalUsers.value=Number(response.meta?.total ?? response.data?.total ?? rows.length)
+  currentPage.value=page
 }
 async function loadOrganizations() {
   const response=await organizationsApi.list({page:1,limit:100,active_only:true,q:organizationSearch.value.trim()})
-  organizations.value=(response.data?.items || []).filter(o=>o.status==='active')
+  const rows=Array.isArray(response.data)?response.data:(response.data?.items || [])
+  organizations.value=rows.filter(o=>o.status==='active')
 }
 async function createUser() {
   saving.value=true;error.value='';notice.value=''
