@@ -56,19 +56,19 @@
 
     <section class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
       <table class="w-full min-w-[850px] text-right text-sm">
-        <thead class="bg-slate-50 text-slate-600"><tr><th class="p-3">المستخدم</th><th class="p-3">اسم الدخول</th><th class="p-3">الدور</th><th class="p-3">المؤسسة</th><th class="p-3">العنوان الوظيفي</th><th class="p-3">الدرجة</th><th class="p-3">الحالة الوظيفية</th><th class="p-3">حالة الحساب</th><th v-if="canManage" class="p-3">إجراءات الإدارة</th></tr></thead>
+        <thead class="bg-slate-50 text-slate-600"><tr><th class="p-3">المستخدم</th><th class="p-3">الرقم الوظيفي</th><th class="p-3">اسم الدخول</th><th class="p-3">الدور</th><th class="p-3">المؤسسة</th><th class="p-3">العنوان الوظيفي</th><th class="p-3">الدرجة</th><th class="p-3">الحالة الوظيفية</th><th class="p-3">حالة الحساب</th><th v-if="canManage" class="p-3">إجراءات الإدارة</th></tr></thead>
         <tbody>
           <tr v-for="u in filteredUsers" :key="u.id" class="border-t border-slate-100">
-            <td class="p-3 font-medium">{{u.full_name}}</td><td class="p-3 font-mono">{{u.username}}</td>
+            <td class="p-3 font-medium">{{u.full_name}}</td><td class="p-3"><input v-if="canManage" :value="u.employee_code || ''" maxlength="80" class="w-28 rounded border p-1" @change="changeUser(u,{employee_code:$event.target.value})"/><span v-else>{{u.employee_code || '—'}}</span></td><td class="p-3 font-mono">{{u.username}}</td>
             <td class="p-3"><select v-if="canManage && u.id!==auth.user?.id && (auth.isAdmin || ['user','auditor'].includes(u.role))" :value="u.role" class="rounded border p-1" @change="changeUser(u,{role:$event.target.value})"><option value="user">موظف</option><option v-if="auth.isAdmin" value="supervisor">مشرف</option><option value="auditor">مدقق</option><option v-if="auth.isAdmin" value="admin">مدير نظام</option></select><span v-else>{{roleLabel(u.role)}}</span></td>
-            <td class="p-3">{{organizationName(u.organization_id)}}</td>
+            <td class="p-3"><select v-if="canManage" :value="u.organization_id || ''" class="max-w-44 rounded border p-1" @change="changeUser(u,{organization_id:$event.target.value})"><option value="">غير مربوط</option><option v-for="o in organizations" :key="o.id" :value="o.id">{{o.name}}</option></select><span v-else>{{organizationName(u.organization_id)}}</span></td>
             <td class="p-3"><input v-if="canManage" :value="u.job_title || ''" maxlength="180" class="w-40 rounded border p-1" @change="changeUser(u,{job_title:$event.target.value})"/><span v-else>{{u.job_title || '—'}}</span></td>
             <td class="p-3"><input v-if="canManage" :value="u.grade || ''" maxlength="40" class="w-28 rounded border p-1" @change="changeUser(u,{grade:$event.target.value})"/><span v-else>{{u.grade || '—'}}</span></td>
             <td class="p-3"><select v-if="canManage" :value="u.employment_status || 'active'" class="rounded border p-1" @change="changeUser(u,{employment_status:$event.target.value})"><option value="active">على الملاك</option><option value="transferred">منقول</option><option value="seconded">منتدب</option><option value="leave">إجازة</option><option value="retired">متقاعد</option><option value="terminated">منتهي الخدمة</option></select><span v-else>{{u.employment_status || '—'}}</span></td>
             <td class="p-3"><span :class="u.status==='active'?'text-emerald-700':'text-red-700'">{{u.status==='active'?'فعال':'معطل'}}</span></td>
             <td v-if="canManage" class="p-3"><button v-if="u.id!==auth.user?.id && (auth.isAdmin || ['user','auditor'].includes(u.role))" @click="changeUser(u,{status:u.status==='active'?'inactive':'active'})" class="rounded border px-2 py-1 text-xs" :class="u.status==='active'?'border-red-200 text-red-700':'border-emerald-200 text-emerald-700'">{{u.status==='active'?'تعطيل الحساب':'إعادة التفعيل'}}</button><span v-else class="text-xs text-slate-400">{{u.id===auth.user?.id?'الحساب الحالي':'إدارة المدير فقط'}}</span></td>
           </tr>
-          <tr v-if="!filteredUsers.length"><td :colspan="canManage?9:8" class="p-8 text-center text-slate-400">لا توجد حسابات مطابقة.</td></tr>
+          <tr v-if="!filteredUsers.length"><td :colspan="canManage?10:9" class="p-8 text-center text-slate-400">لا توجد حسابات مطابقة.</td></tr>
         </tbody>
       </table>
     </section>
