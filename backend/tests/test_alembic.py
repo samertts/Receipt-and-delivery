@@ -52,6 +52,8 @@ def test_alembic_upgrade_is_forward_only_and_preserves_seeded_data(tmp_path):
         }
         assert expected_codes.issubset(set(seeded))
         assert all(seeded[code] == "draft" for code in expected_codes)
+        user_columns = {row[1] for row in conn.execute("PRAGMA table_info(users)")}
+        assert "must_change_password" in user_columns
         columns = {row[1] for row in conn.execute("PRAGMA table_info(sync_logs)")}
         assert "idempotency_key" in columns
         indexes = {
