@@ -224,3 +224,16 @@ def test_archive_metadata_is_append_only(db, admin_token):
             )
         )
     db.rollback()
+
+def test_archive_upload_fails_closed_in_deployed_environment_without_scanner(
+    monkeypatch,
+):
+    from fastapi import HTTPException
+
+    from app.api.v1.administrative_orders import _assert_archive_security_ready
+
+    monkeypatch.setattr(settings, "environment", "production")
+    with pytest.raises(HTTPException) as error:
+        _assert_archive_security_ready()
+    assert error.value.status_code == 503
+
