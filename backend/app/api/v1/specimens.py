@@ -22,6 +22,7 @@ from reportlab.pdfgen import canvas
 
 from app.api.deps import require_permission
 from app.core.config import settings
+from app.core.audit import log_audit
 from app.core.exceptions import ConflictError, ForbiddenError, NotFoundError, ValidationError
 from app.db.session import get_db
 from app.domain.specimen_workflow import (
@@ -875,6 +876,7 @@ def list_shipments(
 @router.get("/shipments/{shipment_id}/receipt.pdf")
 def shipment_receipt_pdf(
     shipment_id: str,
+    request: Request,
     paper_size: str = Query("a5", pattern="^(a5|a6|thermal80)$"),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_permission("view_specimens")),
@@ -974,6 +976,23 @@ def shipment_receipt_pdf(
         items=item_rows,
         storage_root=settings.storage_root,
         paper_size=paper_size,
+    )
+    log_audit(
+        user_id=str(current_user.id),
+        action_type="shipment_receipt_downloaded",
+        request=request,
+        details=json.dumps(
+            {
+                "shipment_id": str(shipment.id),
+                "shipment_no": shipment.shipment_no,
+                "sender_organization_id": str(shipment.sender_organization_id),
+                "receiver_organization_id": str(shipment.receiver_organization_id),
+                "paper_size": paper_size,
+            },
+            ensure_ascii=False,
+            sort_keys=True,
+        ),
+        db=db,
     )
     safe_number = "".join(ch for ch in shipment.shipment_no if ch.isalnum() or ch in "-_")[:80]
     filename = f"{safe_number or 'shipment'}-receipt-{paper_size}.pdf"
