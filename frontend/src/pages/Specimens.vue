@@ -7,7 +7,7 @@
  <section v-else-if="tab==='new'" class="max-w-3xl rounded-xl border bg-white p-5"><h2 class="mb-4 font-semibold">{{ t('specimens.sections.register') }}</h2><form @submit.prevent="createSample" class="grid gap-3 sm:grid-cols-2"><fieldset :disabled="!!pendingRegistration" class="contents">
  <label class="text-sm" >{{ t('specimens.fields.typeSelect') }}<select v-model="sample.specimen_type_id" required class="mt-1 w-full rounded border p-2.5"><option value="" >{{ t('specimens.labels.choose') }}</option><option v-for="x in types.filter(t=>t.is_active)" :key="x.id" :value="x.id">{{x.code}} — {{x.name}}</option></select></label>
  <label class="text-sm" >{{ t('specimens.fields.origin') }}<select v-model="sample.origin_organization_id" required class="mt-1 w-full rounded border p-2.5"><option value="" >{{ t('specimens.labels.choose') }}</option><option v-for="x in orgs" :key="x.id" :value="x.id">{{x.name}}</option></select></label>
- <label class="text-sm" >{{ t('specimens.fields.localRef') }}<input v-model.trim="sample.patient_ref" required maxlength="120" pattern="[A-Za-z]{2,10}-[A-Za-z0-9][A-Za-z0-9._:/-]{1,111}" placeholder="LOCAL-REF-0001" class="mt-1 w-full rounded border p-2.5"/><small class="text-slate-400">{{ t('specimens.labels.patientPrivacy') }}</small></label>
+ <label class="text-sm" >{{ t('specimens.fields.localRef') }}<input v-model="sample.patient_ref" required readonly minlength="46" maxlength="46" pattern="LOCAL-REF-[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-4[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}" placeholder="LOCAL-REF-xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx" dir="ltr" class="mt-1 w-full rounded border bg-slate-50 p-2.5 font-mono"/><small class="text-slate-400">{{ t('specimens.labels.patientPrivacy') }}</small></label>
  <label class="text-sm" >{{ t('specimens.fields.testOrder') }}<input v-model.trim="sample.order_ref" class="mt-1 w-full rounded border p-2.5"/></label>
  <label class="text-sm" >{{ t('specimens.fields.program') }}<select v-model="sample.program_code" class="mt-1 w-full rounded border p-2.5"><option value="">{{ t('specimens.labels.general') }}</option><option value="NBS">{{ t('specimens.labels.nbs') }}</option><option value="PHC">{{ t('specimens.labels.phc') }}</option><option value="CDS">{{ t('specimens.labels.cds') }}</option></select></label>
  <label class="text-sm" >{{ t('specimens.fields.priority') }}<select v-model="sample.priority" class="mt-1 w-full rounded border p-2.5"><option value="routine">{{ t('specimens.labels.routine') }}</option><option value="urgent">{{ t('specimens.labels.urgent') }}</option><option value="critical">{{ t('specimens.labels.critical') }}</option></select></label>
@@ -98,6 +98,7 @@
  </section>
 </main></template>
 <script setup>
+import { createOpaqueSpecimenReference } from '../utils/opaqueSpecimenReference'
 import {computed,onMounted,onBeforeUnmount,reactive,ref} from 'vue'
 import {blsApi,organizationsApi} from '../api'
 import {useAuthStore} from '../stores/auth'
@@ -107,7 +108,7 @@ import {createIdempotencyKey,enqueueSpecimen,acknowledgeSpecimen,flushSpecimenQu
 const auth=useAuthStore(),canManageRoutes=computed(()=>auth.hasPermission('manage_specimen_routes')),canManageCatalog=computed(()=>auth.hasPermission('manage_specimen_catalog')),canRecover=computed(()=>auth.hasPermission('receive_shipments')),canReview=computed(()=>canRecover.value&&orgs.value.some(o=>isLaboratoryOrg(o)))
 const tabs=computed(()=>[{id:'list',label:t('specimens.tabs.list')},{id:'new',label:t('specimens.tabs.create')},{id:'ship',label:t('specimens.tabs.shipments')},{id:'routes',label:t('specimens.tabs.routes')},...(canReview.value||canRecover.value?[{id:'review',label:t('specimens.tabs.review')}]:[]),...(canManageCatalog.value?[{id:'catalog',label:t('specimens.tabs.catalog')}]:[])])
 const tab=ref('list'),samples=ref([]),reviewSpecimens=ref([]),missingSpecimens=ref([]),reviewReason=reactive({}),recoveryOrganization=reactive({}),recoveryReason=reactive({}),pendingDecision=reactive({}),pendingRecovery=reactive({}),samplePage=ref(1),samplePageSize=ref(50),sampleTotal=ref(0),types=ref([]),orgs=ref([]),shipments=ref([]),routes=ref([]),selected=ref([]),barcode=ref(''),search=ref(''),pending=ref(0),pendingRegistration=ref(null),pendingDispatch=ref(null),online=ref(navigator.onLine),saving=ref(false),syncing=ref(false),error=ref(''),notice=ref('')
-const sample=reactive({specimen_type_id:'',origin_organization_id:'',patient_ref:'',order_ref:'',program_code:'',collected_at:new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,16),collected_by:'',priority:'routine'})
+const sample=reactive({specimen_type_id:'',origin_organization_id:'',patient_ref:createOpaqueSpecimenReference(),order_ref:'',program_code:'',collected_at:new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,16),collected_by:'',priority:'routine'})
 const shipment=reactive({sender_organization_id:'',receiver_organization_id:'',courier_name:'',temperature_at_dispatch_c:null,seal_code:'',notes:''})
 const route=reactive({sender_organization_id:'',receiver_organization_id:'',specimen_type_id:'',program_code:''})
 const typeForm=reactive({code:'',name:'',category:'blood',matrix:'',container_type:'',transport_temp_min_c:null,transport_temp_max_c:null,max_transport_minutes:null,requires_temperature_record:false,handling_instructions:'',acceptance_rules_json:'{}'})
@@ -202,6 +203,7 @@ async function createSample(){
  saving.value=true;error.value='';notice.value='';
  try{
   if(!pendingRegistration.value){
+   if(!sample.patient_ref)throw Error(t('specimens.messages.secureReferenceUnavailable'));
    pendingRegistration.value={...sample,collected_at:new Date(sample.collected_at).toISOString(),origin_device_id:await getBlsDeviceId(),idempotency_key:createIdempotencyKey(),metadata:{}}
   }
   const p=pendingRegistration.value;
@@ -210,7 +212,7 @@ async function createSample(){
   catch(storageError){storageWarning=true;if(!online.value)throw storageError}
   if(!online.value){
    if(!queued)throw Error(t('specimens.labels.noCatalogOffline'));
-   pendingRegistration.value=null;sample.patient_ref='';sample.order_ref='';
+   pendingRegistration.value=null;sample.patient_ref=createOpaqueSpecimenReference();sample.order_ref='';
    notice.value=t('specimens.labels.localSaved');
   }else{
    let created;
@@ -222,7 +224,7 @@ async function createSample(){
      throw e;
     }
     if(queued){
-     pendingRegistration.value=null;sample.patient_ref='';sample.order_ref='';
+     pendingRegistration.value=null;sample.patient_ref=createOpaqueSpecimenReference();sample.order_ref='';
      if(e.response?.status===409)error.value=e.apiMessage||t('specimens.messages.duplicate');
      else notice.value=t('specimens.messages.queueSaved');
     }else{
@@ -232,7 +234,7 @@ async function createSample(){
    if(created){
     let acknowledged=!queued;
     if(queued){try{await acknowledgeSpecimen(p.idempotency_key)}catch{acknowledged=false}}
-    pendingRegistration.value=null;sample.patient_ref='';sample.order_ref='';samplePage.value=1;
+    pendingRegistration.value=null;sample.patient_ref=createOpaqueSpecimenReference();sample.order_ref='';samplePage.value=1;
     notice.value=(acknowledged?t('specimens.messages.sampleCreated')+created.data.specimen_no:t('specimens.messages.sampleQueued'))+(storageWarning?' ('+t('specimens.labels.noLocalStorage')+')':'');
     try{await loadSamples()}catch(e){error.value=e.apiMessage||t('specimens.messages.samplesLoad')}
    }
