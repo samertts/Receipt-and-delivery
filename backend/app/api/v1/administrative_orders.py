@@ -90,7 +90,10 @@ def _normalize_document(payload: bytes, declared_type: str) -> tuple[bytes, str,
                 normalized = image.convert("RGB")
                 output = io.BytesIO()
                 normalized.save(output, format="JPEG", quality=92, optimize=True)
-                return output.getvalue(), "image/jpeg", ".jpg"
+                normalized_payload = output.getvalue()
+                if len(normalized_payload) > MAX_DOCUMENT_BYTES:
+                    raise ValidationError("حجم الصورة بعد المعالجة يتجاوز الحد الآمن")
+                return normalized_payload, "image/jpeg", ".jpg"
     except ValidationError:
         raise
     except (UnidentifiedImageError, OSError, Image.DecompressionBombError, Image.DecompressionBombWarning) as exc:
@@ -165,7 +168,7 @@ async def _archive_order(
     payload = await file.read(MAX_DOCUMENT_BYTES + 1)
     if len(payload) > MAX_DOCUMENT_BYTES:
         raise ValidationError("حجم المستند يجب ألا يتجاوز 10 ميغابايت")
-    normalized, content_type, suffix = _normalize_document(payload, file.content_type or "")
+    normalized, content_type, _ = _normalize_document(payload, file.content_type or "")
     digest = hashlib.sha256(normalized).hexdigest()
     document_id = str(uuid.uuid4())
 
