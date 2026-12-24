@@ -502,7 +502,15 @@ jobs:
           assert backend["REDIS_URL"].startswith("redis://default:")
           assert "valkey" in config["services"]["backend"]["depends_on"]
           assert "VALKEY_PASSWORD" not in backend
-          print("Production DB and Valkey isolation: verified")
+          networks = config["networks"]
+          assert networks["data_net"]["internal"] is True
+          assert set(config["services"]["db"]["networks"]) == {"data_net"}
+          assert set(config["services"]["valkey"]["networks"]) == {"data_net"}
+          assert set(config["services"]["migrate"]["networks"]) == {"data_net"}
+          assert set(config["services"]["backend"]["networks"]) == {"data_net", "app_net"}
+          assert set(config["services"]["frontend"]["networks"]) == {"app_net"}
+          assert not config["services"]["valkey"].get("ports")
+          print("Production DB, Valkey and network segmentation: verified")
           PY
 
       - name: Validate startup shell
