@@ -6,8 +6,8 @@ This is a point-in-time inventory, not a permanent list. Re-query GitHub before 
 
 - Default branch: main
 - Active BLS integration lane: feature/bls-track-specimen-v2
-- Branch count observed: 40
-- Open PRs observed: 12
+- Branch count observed: 43
+- Open PRs observed: 13
 - Repository rulesets observed: none
 - Main branch protection: not confirmed/enabled in the observed ruleset snapshot
 
@@ -22,6 +22,7 @@ This is a point-in-time inventory, not a permanent list. Re-query GitHub before 
 | #37 | docs/bls-dr-backup-security-runbook-2026-12 | BLS integration | Backup/DR docs | No production backup/restore evidence yet |
 | #38 | feature/security-dependency-refresh-2026-12 | BLS integration | Dependencies and MFA key rotation | Exact-head full CI and dependency exception review |
 | #39 | experiment/sqlalchemy-2.1-compat-2026-12 | PR #38 head | SQLAlchemy 2.1 experiment | Isolated; must not block security refresh |
+| #40 | chore/repository-governance-2026-12 | BLS integration | Repository organization | Documentation, templates and repository hygiene; Draft pending exact-head CI |
 | #25 | feature/bls-ui-modernization-2026 | BLS integration | UI modernization | Backend CI failures must be resolved before review |
 | #26 | feature/bls-receipts-staff-ai-2026 | BLS integration | Receipts/staff | Parent of stacked PR chain |
 | #28 | feature/bls-staff-lifecycle-2026 | PR #26 head | Staff lifecycle | Stacked; review after parent |
@@ -30,7 +31,7 @@ This is a point-in-time inventory, not a permanent list. Re-query GitHub before 
 
 ## Non-PR branches
 
-Other branches were present, including legacy Codex-generated branches, older UI/release branches, previous security-fix branches and GULA custody work. They were not deleted or force-updated.
+Other branches were present, including legacy Codex-generated branches, older UI/release branches, previous security-fix branches and GULA custody work. The 29 branches not represented by an open PR head require individual commit comparison and owner classification; they were not deleted or force-updated. The scratch branch chore/repository-organization-2026-12 has no open PR and must be checked for unique commits before removal.
 
 Before classifying any such branch:
 1. Compare its merge base and unique commits against the current BLS integration branch.
