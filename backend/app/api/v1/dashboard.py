@@ -11,7 +11,7 @@ from app.models.organization import Organization
 from app.models.transaction import Transaction
 from app.models.user import User
 from app.schemas.transaction import TransactionResponse
-from app.services.organization_access import organization_scope
+from app.services.organization_access import data_access_scope
 
 router = APIRouter(prefix="/dashboard", tags=["لوحة التحكم"])
 
@@ -45,7 +45,7 @@ def dashboard_summary(
     end_dt = _end_of_day(today)
     previous_start_dt = start_dt - timedelta(days=days)
 
-    allowed = organization_scope(db, current_user)
+    allowed = data_access_scope(db, current_user)
     transaction_query = db.query(Transaction)
     organization_query = db.query(Organization)
     if allowed is not None:
