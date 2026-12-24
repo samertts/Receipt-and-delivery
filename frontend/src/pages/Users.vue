@@ -1,0 +1,104 @@
+<template>
+  <main dir="rtl" class="space-y-5">
+    <header class="flex flex-wrap items-center justify-between gap-3">
+      <div><h1 class="text-2xl font-bold text-slate-900">إدارة المستخدمين والحسابات</h1><p class="mt-1 text-sm text-slate-500">إنشاء حسابات الموظفين وربطها بالمؤسسات وإدارة الأدوار وحالة الحساب.</p></div>
+      <button v-if="canManage" class="rounded-lg bg-blue-700 px-4 py-2 text-sm font-medium text-white disabled:opacity-50" @click="showCreate=!showCreate">{{showCreate?'إغلاق':'إنشاء حساب'}}</button>
+    </header>
+    <div v-if="error" role="alert" class="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{{error}}</div>
+    <div v-if="notice" role="status" class="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700">{{notice}}</div>
+
+    <section v-if="showCreate && canManage" class="rounded-xl border border-slate-200 bg-white p-5">
+      <h2 class="mb-4 font-semibold">حساب موظف جديد</h2>
+      <form class="grid gap-3 sm:grid-cols-2" @submit.prevent="createUser">
+        <label class="text-sm">اسم المستخدم<input v-model.trim="form.username" required minlength="3" maxlength="80" autocomplete="off" class="mt-1 w-full rounded-lg border p-2" /></label>
+        <label class="text-sm">الاسم الكامل<input v-model.trim="form.full_name" required maxlength="180" class="mt-1 w-full rounded-lg border p-2" /></label>
+        <label class="text-sm">كلمة المرور المؤقتة<input v-model="form.password" required type="password" minlength="8" maxlength="128" autocomplete="new-password" class="mt-1 w-full rounded-lg border p-2" /><span class="text-xs text-slate-500">يجب أن تحتوي على حرف كبير وصغير ورقم ورمز خاص.</span></label>
+        <label class="text-sm">الدور الوظيفي<select v-model="form.role" class="mt-1 w-full rounded-lg border p-2"><option value="user">موظف تشغيل</option><option value="supervisor">مشرف قطاع / مختبر</option><option value="auditor">مدقق</option><option v-if="auth.isAdmin" value="admin">مدير نظام</option></select></label>
+        <label class="text-sm sm:col-span-2">المؤسسة / المركز الصحي<select v-model="form.organization_id" :required="form.role!=='admin'" class="mt-1 w-full rounded-lg border p-2"><option value="">اختر المؤسسة المرتبط بها الحساب</option><option v-for="o in organizations" :key="o.id" :value="o.id">{{o.name}} — {{o.code}}</option></select></label>
+        <div class="sm:col-span-2 flex flex-wrap items-center gap-2"><button :disabled="saving" class="rounded-lg bg-blue-700 px-5 py-2 text-sm text-white disabled:opacity-50">{{saving?'جارٍ الحفظ...':'إنشاء الحساب'}}</button><span class="text-xs text-slate-500">لا يتم إرسال كلمة المرور إلى أي مستخدم آخر أو إظهارها بعد الإنشاء.</span></div>
+      </form>
+    </section>
+
+    <section class="flex flex-wrap gap-2 rounded-xl border border-slate-200 bg-white p-3">
+      <input v-model.trim="search" placeholder="بحث باسم المستخدم أو الاسم الكامل" class="min-w-[220px] flex-1 rounded-lg border p-2 text-sm" />
+      <select v-model="roleFilter" class="rounded-lg border p-2 text-sm"><option value="">كل الأدوار</option><option value="admin">مدير نظام</option><option value="supervisor">مشرف</option><option value="user">موظف</option><option value="auditor">مدقق</option></select>
+      <select v-model="statusFilter" class="rounded-lg border p-2 text-sm"><option value="">كل الحالات</option><option value="active">فعال</option><option value="inactive">معطل</option></select>
+      <button @click="loadUsers" class="rounded-lg border px-4 py-2 text-sm">تحديث</button>
+    </section>
+
+    <section class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+      <table class="w-full min-w-[850px] text-right text-sm">
+        <thead class="bg-slate-50 text-slate-600"><tr><th class="p-3">المستخدم</th><th class="p-3">اسم الدخول</th><th class="p-3">الدور</th><th class="p-3">المؤسسة</th><th class="p-3">الحالة</th><th v-if="canManage" class="p-3">إجراءات الإدارة</th></tr></thead>
+        <tbody>
+          <tr v-for="u in filteredUsers" :key="u.id" class="border-t border-slate-100">
+            <td class="p-3 font-medium">{{u.full_name}}</td><td class="p-3 font-mono">{{u.username}}</td>
+            <td class="p-3"><select v-if="canManage && u.id!==auth.user?.id" :value="u.role" class="rounded border p-1" @change="changeUser(u,{role:$event.target.value})"><option value="user">موظف</option><option value="supervisor">مشرف</option><option value="auditor">مدقق</option><option v-if="auth.isAdmin" value="admin">مدير نظام</option></select><span v-else>{{roleLabel(u.role)}}</span></td>
+            <td class="p-3">{{organizationName(u.organization_id)}}</td>
+            <td class="p-3"><span :class="u.status==='active'?'text-emerald-700':'text-red-700'">{{u.status==='active'?'فعال':'معطل'}}</span></td>
+            <td v-if="canManage" class="p-3"><button v-if="u.id!==auth.user?.id" @click="changeUser(u,{status:u.status==='active'?'inactive':'active'})" class="rounded border px-2 py-1 text-xs" :class="u.status==='active'?'border-red-200 text-red-700':'border-emerald-200 text-emerald-700'">{{u.status==='active'?'تعطيل الحساب':'إعادة التفعيل'}}</button><span v-else class="text-xs text-slate-400">الحساب الحالي</span></td>
+          </tr>
+          <tr v-if="!filteredUsers.length"><td :colspan="canManage?6:5" class="p-8 text-center text-slate-400">لا توجد حسابات مطابقة.</td></tr>
+        </tbody>
+      </table>
+    </section>
+    <p class="text-xs text-slate-500">تعطيل الحساب لا يحذف سجل الموظف أو سجلات التدقيق وحيازة العينات. تبقى صلاحيات الخادم هي المرجع النهائي، ولا تكفي إخفاء عناصر الواجهة لحماية العمليات.</p>
+  </main>
+</template>
+
+<script setup>
+import { computed, onMounted, reactive, ref } from 'vue'
+import { usersApi, organizationsApi } from '../api'
+import { useAuthStore } from '../stores/auth'
+
+const auth = useAuthStore()
+const users = ref([])
+const organizations = ref([])
+const showCreate = ref(false)
+const saving = ref(false)
+const error = ref('')
+const notice = ref('')
+const search = ref('')
+const roleFilter = ref('')
+const statusFilter = ref('')
+const canManage = computed(() => auth.hasPermission('manage_users'))
+const form = reactive({ username:'', full_name:'', password:'', role:'user', organization_id:'' })
+const filteredUsers = computed(() => users.value.filter(u => {
+  const q = search.value.toLowerCase()
+  return (!q || u.username.toLowerCase().includes(q) || u.full_name.toLowerCase().includes(q))
+    && (!roleFilter.value || u.role===roleFilter.value)
+    && (!statusFilter.value || u.status===statusFilter.value)
+}))
+function roleLabel(role) { return ({admin:'مدير نظام',supervisor:'مشرف',user:'موظف تشغيل',auditor:'مدقق'})[role] || role }
+function organizationName(id) { return organizations.value.find(o=>o.id===id)?.name || (id?'مؤسسة غير معروفة':'غير مربوط') }
+async function loadUsers() {
+  error.value=''
+  const response=await usersApi.list({page:1,limit:100})
+  users.value=response.data?.items || []
+  const total=response.data?.total || users.value.length
+  for(let page=2;page<=Math.ceil(total/100);page++) {
+    const next=await usersApi.list({page,limit:100})
+    users.value.push(...(next.data?.items || []))
+  }
+}
+async function loadOrganizations() {
+  const response=await organizationsApi.list({page:1,limit:100})
+  organizations.value=(response.data?.items || []).filter(o=>o.status==='active')
+}
+async function createUser() {
+  saving.value=true;error.value='';notice.value=''
+  try {
+    await usersApi.create({...form,organization_id:form.organization_id || null})
+    notice.value='تم إنشاء الحساب بنجاح. سلّم كلمة المرور المؤقتة للموظف عبر قناة آمنة واطلب تغييرها عند أول دخول.'
+    Object.assign(form,{username:'',full_name:'',password:'',role:'user',organization_id:''})
+    showCreate.value=false
+    await loadUsers()
+  } catch(e) { error.value=e.apiMessage || 'تعذر إنشاء الحساب. تحقق من البيانات والصلاحيات.' }
+  finally { saving.value=false }
+}
+async function changeUser(user, patch) {
+  error.value='';notice.value=''
+  try { await usersApi.update(user.id,patch);notice.value='تم تحديث الحساب.';await loadUsers() }
+  catch(e) { error.value=e.apiMessage || 'تعذر تحديث الحساب.';await loadUsers().catch(()=>{}) }
+}
+onMounted(async()=>{try{await Promise.all([loadUsers(),loadOrganizations()])}catch(e){error.value=e.apiMessage||'تعذر تحميل بيانات المستخدمين والمؤسسات.'}})
+</script>
