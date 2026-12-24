@@ -18,7 +18,20 @@ class TestRBAC:
         )
         assert response.status_code == 200
 
-    def test_user_can_view_dashboard_but_not_reports(self, client, user_token):
+    def test_user_can_view_dashboard_but_not_reports(self, client, user_token, db):
+        user = db.query(User).filter(User.username == "user1").one()
+        organization = Organization(
+            name="Dashboard Test Facility",
+            code="RBAC-DASHBOARD-01",
+            org_type="health_center",
+            facility_level="health_center",
+            status="active",
+        )
+        db.add(organization)
+        db.flush()
+        user.organization_id = str(organization.id)
+        db.commit()
+
         headers = {"Authorization": f"Bearer {user_token}"}
         dashboard = client.get("/api/dashboard/summary", headers=headers)
         reports = client.get("/api/reports/summary", headers=headers)
