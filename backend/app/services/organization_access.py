@@ -35,6 +35,18 @@ def organization_scope(db: Session, user: User) -> set[str] | None:
     return {str(organization_id) for organization_id in rows}
 
 
+def data_access_scope(db: Session, user: User) -> set[str]:
+    """Return an operational data scope; infrastructure admins have no data scope.
+
+    System administrators manage platform configuration, not transaction or
+    patient-level records. No break-glass grant is implemented, so access is
+    denied by default for this role.
+    """
+    if user.role == "admin":
+        return set()
+    return organization_scope(db, user) or set()
+
+
 def require_organization_access(
     db: Session, user: User, organization_id: str, *, active_only: bool = True
 ) -> Organization:
