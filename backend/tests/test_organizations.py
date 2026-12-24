@@ -144,3 +144,56 @@ def test_cannot_deactivate_parent_with_active_grandchild_under_inactive_child(db
         )
     db.refresh(root)
     assert root.status == "active"
+
+
+def test_admin_can_upload_and_retrieve_organization_logo(client, admin_token, db, tmp_path, monkeypatch):
+    import io
+    from pathlib import Path
+
+    from PIL import Image
+
+    from app.core.config import settings
+    from app.models.organization import Organization
+
+    organization = Organization(name="مختبر تجريبي", code="LOGO-TEST", status="active")
+    db.add(organization)
+    db.commit()
+    org_id = str(organization.id)
+
+    image_buffer = io.BytesIO()
+    Image.new("RGB", (48, 32), color=(20, 80, 140)).save(image_buffer, format="PNG")
+    image_buffer.seek(0)
+    headers = {"Authorization": f"Bearer {admin_token}"}
+
+    uploaded = client.post(
+        f"/api/organizations/{org_id}/logo",
+        files={"file": ("official-logo.png", image_buffer.getvalue(), "image/png")},
+        headers=headers,
+    )
+    assert uploaded.status_code == 200
+    assert uploaded.json()["data"]["content_type"] == "image/png"
+
+    db.refresh(organization)
+    assert organization.logo_path.startswith("organization-logos/")
+    assert organization.logo_path.endswith(".png")
+
+    downloaded = client.get(f"/api/organizations/{org_id}/logo", headers=headers)
+    assert downloaded.status_code == 200
+    assert downloaded.headers["content-type"].startswith("image/png")
+    assert downloaded.content.startswith(b"\\x89PNG\\r\\n\\x1a\\n")
+
+    stored_file = Path(settings.storage_root) / organization.logo_path
+    stored_file.unlink(missing_ok=True)
+
+
+def test_organization_logo_rejects_non_image_upload(client, admin_token, db):
+    organization = Organization(name="مختبر تجريبي", code="LOGO-BAD", status="active")
+    db.add(organization)
+    db.commit()
+
+    response = client.post(
+        f"/api/organizations/{organization.id}/logo",
+        files={"file": ("not-image.png", b"not an image", "image/png")},
+        headers={"Authorization": f"Bearer {admin_token}"},
+    )
+    assert response.status_code == 422
