@@ -25,7 +25,8 @@ class OrganizationService:
 
     def list_organizations(self, page: int = 1, limit: int = 20,
                            current_user: User | None = None,
-                           active_only: bool = False) -> tuple[list[Organization], int]:
+                           active_only: bool = False,
+                           search: str = "") -> tuple[list[Organization], int]:
         query = self.db.query(Organization)
         if active_only:
             query = query.filter(Organization.status == "active")
@@ -33,6 +34,11 @@ class OrganizationService:
             allowed = organization_scope(self.db, current_user)
             if allowed is not None:
                 query = query.filter(Organization.id.in_(allowed))
+        if search.strip():
+            query = query.filter(
+                Organization.name.contains(search.strip(), autoescape=True)
+                | Organization.code.contains(search.strip(), autoescape=True)
+            )
         total = query.count()
         rows = (query.order_by(Organization.name.asc())
                 .offset((page - 1) * limit).limit(limit).all())
