@@ -15,7 +15,7 @@ from app.db.session import get_db
 from app.models.attachment import Attachment
 from app.models.transaction import Transaction
 from app.models.user import User
-from app.services.organization_access import organization_scope
+from app.services.organization_access import data_access_scope
 
 router = APIRouter(prefix="/attachments", tags=["المرفقات"])
 
@@ -93,7 +93,7 @@ async def upload_attachment(
     transaction = db.query(Transaction).filter(Transaction.id == transaction_id).first()
     if not transaction:
         raise HTTPException(status_code=404, detail="المعاملة غير موجودة")
-    allowed = organization_scope(db, current_user)
+    allowed = data_access_scope(db, current_user)
     if allowed is not None and not (
         str(transaction.sender_organization_id) in allowed
         or str(transaction.receiver_organization_id) in allowed
@@ -141,7 +141,7 @@ async def download_attachment(
     ).first()
     if not transaction:
         raise HTTPException(status_code=404, detail="المرفق غير موجود")
-    allowed = organization_scope(db, current_user)
+    allowed = data_access_scope(db, current_user)
     if allowed is not None and not (
         str(transaction.sender_organization_id) in allowed
         or str(transaction.receiver_organization_id) in allowed
