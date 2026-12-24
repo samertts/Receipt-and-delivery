@@ -1105,6 +1105,20 @@ def test_specimen_reference_must_be_a_pseudonymous_code(client, admin_token, db)
     )
     assert rejected_national_id.status_code == 422
 
+    base_payload["patient_ref"] = "PATIENT-JaneDoe"
+    base_payload["idempotency_key"] = "registration-pii-ref-key-03"
+    rejected_patient_name = client.post(
+        "/api/bls/specimens", json=base_payload, headers=_headers(admin_token)
+    )
+    assert rejected_patient_name.status_code == 422
+
+    base_payload["patient_ref"] = "LOCAL-REF-JaneDoe"
+    base_payload["idempotency_key"] = "registration-pii-ref-key-04"
+    rejected_name_like_local_ref = client.post(
+        "/api/bls/specimens", json=base_payload, headers=_headers(admin_token)
+    )
+    assert rejected_name_like_local_ref.status_code == 422
+
 
 def test_bls_report_summary_is_aggregated_and_contains_no_patient_reference(
     client, admin_token, db
