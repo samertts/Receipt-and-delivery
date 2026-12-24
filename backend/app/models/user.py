@@ -1,4 +1,4 @@
-from sqlalchemy import Boolean, ForeignKey, String, Text
+from sqlalchemy import Boolean, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.session import Base
@@ -17,6 +17,9 @@ class User(UUIDMixin, TimestampMixin, Base):
     status: Mapped[str] = mapped_column(String(20), default="active", index=True)
     must_change_password: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default="false"
+    )
+    token_version: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
     )
     organization_id: Mapped[str | None] = mapped_column(
         ForeignKey("organizations.id", ondelete="RESTRICT"),
