@@ -107,13 +107,11 @@ def generate_recovery_codes(count: int = 10) -> list[str]:
     """Generate one-time recovery codes; callers must display them only once."""
     if count < 1 or count > 20:
         raise ValueError("Recovery code count must be between 1 and 20")
-    return [
-        "-".join(
-            secrets.token_hex(16).upper()[index : index + 4]
-            for index in range(0, 32, 4)
-        )
-        for _ in range(count)
-    ]
+    def _new_code() -> str:
+        raw = secrets.token_hex(16).upper()
+        return "-".join(raw[index : index + 4] for index in range(0, 32, 4))
+
+    return [_new_code() for _ in range(count)]
 
 
 def hash_recovery_code(code: str) -> str:
