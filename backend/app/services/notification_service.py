@@ -122,11 +122,11 @@ def build_transaction_notification(
 def transaction_notification_recipients(
     db: Session, transaction: Any
 ) -> set[str]:
-    """Return active users whose facility scope intersects this transaction.
+    """Return operational users whose facility scope intersects this transaction.
 
-    Administrators are global recipients. Facility users receive notifications
-    for their assigned facility. Supervisors and auditors also receive events
-    for descendant facilities within their organization subtree.
+    Infrastructure administrators are deliberately excluded from transaction
+    notifications. Facility users receive events for assigned facilities;
+    supervisors and auditors receive events for descendant facilities.
     """
     endpoint_ids = {
         str(transaction.sender_organization_id),
@@ -144,8 +144,8 @@ def transaction_notification_recipients(
         db.query(User.id)
         .filter(
             User.status == "active",
+            User.role != "admin",
             or_(
-                User.role == "admin",
                 User.organization_id.in_(endpoint_ids),
                 and_(
                     User.role.in_(("supervisor", "auditor")),
