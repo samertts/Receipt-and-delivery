@@ -303,6 +303,7 @@ def list_organization_orders(
         ),
         db=db,
     )
+    response.headers["Cache-Control"] = "private, no-store"
     return [_document_summary(row) for row in rows]
 
 
