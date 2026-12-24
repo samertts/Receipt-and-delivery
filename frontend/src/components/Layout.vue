@@ -12,7 +12,7 @@
         @close="closeMobileSidebar"
       />
       <main class="app-main flex-1 min-w-0 min-h-0 app-scroll-container">
-        <div class="w-full min-w-0 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        <div class="w-full min-w-0 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-16 pb-6 lg:py-6">
           <router-view />
         </div>
       </main>
