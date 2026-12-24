@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
@@ -76,7 +77,6 @@ def test_archive_employee_order_upload_list_download_and_hash(
 def test_archive_rejects_pdf_with_wrong_mime_or_truncated_content():
     from app.api.v1.administrative_orders import _normalize_document
     from app.core.exceptions import ValidationError
-    import pytest
 
     with pytest.raises(ValidationError):
         _normalize_document(VALID_PDF, "image/png")
