@@ -420,7 +420,7 @@ def approve_admin_mfa_recovery_request(
 
 @router.post("/mfa/admin-recovery/requests/{request_id}/reject")
 def reject_admin_mfa_recovery_request(
-    request_id: str,
+    request_id: UUID,
     payload: MFAAdminRecoveryDecisionRequest,
     request: Request,
     response: Response,
@@ -433,7 +433,7 @@ def reject_admin_mfa_recovery_request(
     from app.services.mfa_admin_recovery_service import MFAAdminRecoveryService
 
     row = MFAAdminRecoveryService(db).reject(
-        request_id=request_id,
+        request_id=str(request_id),
         approver_id=str(current_user.id),
         current_password=payload.current_password,
         code=payload.code,
@@ -462,7 +462,7 @@ def record_admin_mfa_recovery_notification_outcome(
     from app.services.mfa_admin_recovery_service import MFAAdminRecoveryService
 
     row = MFAAdminRecoveryService(db).record_notification_outcome(
-        request_id=request_id,
+        request_id=str(request_id),
         actor_id=str(current_user.id),
         current_password=payload.current_password,
         code=payload.code,
