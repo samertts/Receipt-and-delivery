@@ -94,6 +94,7 @@ Copy `deploy/.env.prod.example` to `.env`, set `SECRET_KEY`, and generate **thre
 openssl rand -hex 32   # POSTGRES_PASSWORD
 openssl rand -hex 32   # POSTGRES_MIGRATOR_PASSWORD
 openssl rand -hex 32   # POSTGRES_RUNTIME_PASSWORD
+openssl rand -hex 32   # VALKEY_PASSWORD
 ```
 
 Put each independently generated value in its matching `.env` field. Do not reuse values or send them in chat, GitHub issues, logs or source control. Keep `.env` readable only by the deployment operator (`chmod 600 .env`).
@@ -102,6 +103,8 @@ The database identities are deliberately separated:
 - `lab_user` is the PostgreSQL bootstrap administrator; only the database container's initialization process receives it.
 - `bls_migrator` owns the application schema and is used only by the one-shot Alembic migration service.
 - `bls_runtime` is used by FastAPI. It is not a superuser or schema owner, and it cannot update, delete or truncate `sample_custody_events`.
+
+The API's distributed request limiter uses a private, password-protected Valkey service (BSD-licensed, Redis-protocol compatible). The application performs each sliding-window check in one Lua script, and production startup requires a healthy shared store. If the store becomes unavailable, API requests fail with HTTP 503 rather than falling back to per-process memory. Valkey is a single service in this Compose profile, so production high availability still requires a separately provisioned/monitored second Valkey node or an approved redundant topology.
 
 The initialization script in `deploy/postgres/init` runs **only when PostgreSQL initializes an empty data directory**. It does not run again when an existing `pgdata` volume is mounted. For an existing installation, do not delete the volume and do not start the new application against it until a verified backup, a sanitized-clone rehearsal and a DBA-led role/ownership migration have been completed. See [Database role migration for existing data](#database-role-migration-for-existing-data).
 
@@ -396,6 +399,7 @@ The FastAPI service environment must contain only the runtime database URL and a
 |---|---|---|
 | `SECRET_KEY` | JWT signing key (generate with `secrets.token_hex(32)`) | protected 64-hex value |
 | `DATABASE_URL` | Limited application connection | `postgresql+psycopg://bls_runtime:…@localhost:5432/lab_txn` |
+| `REDIS_URL` | Authenticated private Valkey connection (required in production) | `redis://default:…@valkey:6379/0` |
 | `ALLOWED_ORIGINS` | Comma-separated allowed CORS origins | `https://lab.yourdomain.com` |
 | `DEBUG` | Must be `false` in production | `false` |
 | `LOG_LEVEL` | `INFO` or `WARNING` | `INFO` |
