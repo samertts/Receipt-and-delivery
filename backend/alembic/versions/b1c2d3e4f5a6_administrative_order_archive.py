@@ -65,6 +65,11 @@ def upgrade() -> None:
             BEFORE UPDATE OR DELETE ON administrative_order_documents
             FOR EACH ROW EXECUTE FUNCTION prevent_admin_order_archive_mutation()
         """)
+        op.execute("""
+            CREATE TRIGGER trg_admin_order_archive_no_truncate
+            BEFORE TRUNCATE ON administrative_order_documents
+            FOR EACH STATEMENT EXECUTE FUNCTION prevent_admin_order_archive_mutation()
+        """)
     elif bind.dialect.name == "sqlite":
         op.execute("""
             CREATE TRIGGER trg_admin_order_archive_no_update
