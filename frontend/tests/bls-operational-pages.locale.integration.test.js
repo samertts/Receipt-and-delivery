@@ -26,6 +26,7 @@ import FormTemplates from '../src/pages/FormTemplates.vue'
 import SpecimenReports from '../src/pages/SpecimenReports.vue'
 import { blsApi, organizationsApi } from '../src/api'
 import { setLocale } from '../src/composables/useLocale'
+import { useBlsLocale } from '../src/composables/useBlsLocale'
 
 const emptyList = { data: { items: [], total: 0 } }
 const emptySummary = {
@@ -117,6 +118,32 @@ describe('BLS operational pages locale parity', () => {
     expect(wrapper.text()).toContain('Laboratory specimen reports')
     expect(wrapper.text()).toContain('Newborn screening coverage cannot be calculated without a reliable denominator')
     wrapper.unmount()
+  })
+
+  it('resolves specimen workflow translations from their documented namespaces in both languages', () => {
+    const { t } = useBlsLocale()
+    const requiredKeys = [
+      'specimens.labels.choose',
+      'specimens.fields.testOrder',
+      'specimens.labels.searchPlaceholder',
+      'specimens.labels.finalReject',
+      'specimens.labels.labReviewHelp',
+      'specimens.labels.recoveryHelp',
+      'specimens.labels.blood',
+      'specimens.labels.maxTransport',
+      'specimens.labels.noTypesYet',
+      'specimens.totalSamples',
+      'specimens.pendingCount',
+      'specimens.syncButton',
+      'specimens.tabsLabel',
+    ]
+
+    for (const locale of ['ar', 'en']) {
+      setLocale(locale)
+      for (const key of requiredKeys) {
+        expect(t(key), `${locale} translation missing for ${key}`).not.toBe(key)
+      }
+    }
   })
 
   it('does not render a coverage note when the summary has no note', async () => {
