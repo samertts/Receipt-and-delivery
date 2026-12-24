@@ -42,11 +42,15 @@ class MFAService:
         return user.role in {"admin", "supervisor"}
 
     def create_login_challenge(self, user: User) -> str:
+        now = _utcnow()
+        self.db.query(MFAChallenge).filter(
+            MFAChallenge.expires_at < now - timedelta(days=1)
+        ).delete(synchronize_session=False)
         raw_token = secrets.token_urlsafe(32)
         challenge = MFAChallenge(
             user_id=str(user.id),
             token_hash=hashlib.sha256(raw_token.encode("utf-8")).hexdigest(),
-            expires_at=_utcnow() + self.CHALLENGE_TTL,
+            expires_at=now + self.CHALLENGE_TTL,
             token_version=user.token_version,
             attempts=0,
         )
