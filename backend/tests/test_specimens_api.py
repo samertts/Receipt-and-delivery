@@ -1126,6 +1126,19 @@ def test_specimen_reference_must_be_a_pseudonymous_code(client, bls_supervisor_t
     )
     assert rejected_national_id.status_code == 422
 
+    for index, invalid_reference in enumerate(
+        ("SITE-123456789012", "LOCAL-JaneDoe1984", "LOCAL-REF-JaneDoe"),
+        start=3,
+    ):
+        base_payload["patient_ref"] = invalid_reference
+        base_payload["idempotency_key"] = f"registration-pii-ref-key-{index:02d}"
+        rejected_reference = client.post(
+            "/api/bls/specimens",
+            json=base_payload,
+            headers=_headers(bls_supervisor_token),
+        )
+        assert rejected_reference.status_code == 422
+
 
 def test_system_admin_cannot_access_patient_level_specimen_data(
     client, admin_token, bls_supervisor_token, db
