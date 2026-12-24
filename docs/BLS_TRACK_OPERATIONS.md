@@ -1,3 +1,204 @@
+# الملحق العربي الكامل | Arabic Operational Reference
+
+## 1. النطاق
+
+يسجل BLS-Track هوية العينة المختبرية المادية وموقعها والتعامل معها وتسليمها واستلامها. لا يعد LIMS ولا يستبدل التحليل المختبري أو اعتماد النتائج أو التقارير السريرية.
+
+يمنع استخدام بيانات مرضى أو عينات حقيقية قبل اجتياز بوابات الإصدار وموافقة دائرة صحة بابل والجهة المختبرية المخولة.
+
+## 2. بنية الاستضافة المستهدفة
+
+- **الخادم الأساسي:** تطبيق وقاعدة PostgreSQL مركزية داخل مركز بيانات معتمد لدائرة صحة بابل.
+- **الخادم الثانوي:** موقع استعادة منفصل بالطاقة والاتصال وتحت الحوكمة العراقية ذاتها.
+- **الشبكة المحلية:** تصل المؤسسات إلى الخادم المركزي عبر شبكة الدائرة الخاصة حتى عند انقطاع الإنترنت العام، إذا بقي المسار الداخلي متاحاً.
+- **الاتصال الخارجي:** عبر TLS من خلال بوابة حكومية أو VPN معتمد. يمنع كشف PostgreSQL للإنترنت.
+- **العمل المحلي دون اتصال:** يحتفظ PWA بطلب تسجيل العينة في قائمة مشفرة؛ لا تصبح العينة مؤكدة مركزياً حتى إقرار الخادم بالمزامنة.
+- **خادم القطاع المحلي:** قدرة مستقبلية اختيارية لا تفعل إلا بعد دراسة ميدانية تثبت الحاجة؛ ليست جزءاً من قائمة PWA الحالية.
+
+إرسال الشحنات وتأكيد الاستلام يتطلبان اتصالاً بالخادم في الإصدار الحالي. أي دعم مستقبلي لحيازة دون اتصال يجب أن يستخدم أحداثاً موقعة append-only ومعرفات فريدة ومراجعة تعارضات واختبارات مصالحة.
+
+## 3. التعافي من الكوارث
+
+يستهدف التصميم replication في PostgreSQL بين الموقعين، ويفضل البدء بالتكرار غير المتزامن. لا تفعل الترقية التلقائية قبل fencing للخادم القديم واختبار منع split-brain.
+
+أهداف أولية وليست ضمانات حالية:
+- RPO لا يتجاوز 5 دقائق، ويقاس بتأخر WAL أثناء تمرين فشل.
+- RTO لا يتجاوز 60 دقيقة، ويقاس بتمرين تحويل واستعادة خدمة.
+- نسخة كاملة مشفرة يومياً وأرشفة WAL مستمرة.
+- تمرين استعادة معزول شهري، وتمرين تعافٍ من الكوارث ربع سنوي.
+- هدف الإتاحة 99.9% شهرياً، غير محقق أو معتمد حتى الآن.
+
+يجب على مالك الخدمة اعتماد RPO/RTO بعد قياس الشبكة والطاقة والموارد البشرية. لا تعتبر هذه القيم ضماناً تشغيلياً.
+
+### سياسة النسخ الاحتياطي
+
+1. نسخة PostgreSQL كاملة مشفرة يومياً.
+2. أرشفة WAL مستمرة إلى الموقع الثانوي.
+3. الاحتفاظ بـ30 نقطة يومية و12 نقطة شهرية، وفق جدول الاحتفاظ العراقي المعتمد.
+4. نسخة immutable/offline منفصلة عن اعتماديات وشبكة الإنتاج.
+5. حفظ مفاتيح التشفير منفصلة عن ملفات النسخ وحصرها بأشخاص مسمين.
+6. مراقبة اكتمال النسخ وتأخر WAL والسعة وآخر استعادة ناجحة.
+7. لا يعد نجاح مهمة النسخ دليلاً على الاستعادة؛ الاستعادة المعزولة الناجحة هي الدليل.
+
+### تسلسل التحويل
+
+1. إعلان الحادث وإيقاف الكتابة إذا كانت سلامة الأساسي غير مؤكدة.
+2. عزل أو إطفاء الأساسي القديم لمنع split-brain.
+3. التحقق من موضع إعادة التشغيل وRPO للموقع الثانوي.
+4. ترقية الثانوي وفق runbook معتمد.
+5. تحويل عنوان الخدمة عبر البوابة أو DNS المعتمد.
+6. التحقق من قاعدة البيانات والترحيلات والمصادقة ونطاق المؤسسات والبحث والاستلام وسجل التدقيق.
+7. إعادة الكتابة بعد موافقة قائد الحادث.
+8. إعادة بناء الخادم القديم كنسخة تابعة؛ لا تشغل خادمين قابلين للكتابة بالتوازي.
+
+## 4. قواعد العمل دون اتصال والمزامنة
+
+- لكل تسجيل محلي مفتاح idempotency عشوائي ومعرف جهاز.
+- تخزن البيانات المحلية مشفرة بمفتاح متصفح غير قابل للتصدير حيث يدعم المتصفح ذلك.
+- ترتب القائمة، وتستخدم كل إعادة محاولة نفس الحمولة والمفتاح.
+- يعيد الخادم العينة الموجودة عند إعادة إرسال متطابقة، ويرفض إعادة استخدام المفتاح مع محتوى مختلف.
+- إذا تجاوز التأخير من الجمع إلى التسجيل الحد المسموح، تحول العينة للحجر والمراجعة ولا تحذف بصمت.
+- القائمة محلية للجهاز وملف المتصفح؛ فقد الجهاز أو حذف الملف أو إخلاء التخزين قد يفقد العمليات غير المتزامنة.
+- لا يؤكد الإرسال أو الاستلام دون اتصال في الإصدار الحالي.
+
+## 5. خط الأساس الأمني
+
+- TLS لكل اتصال خارج حدود المضيف المحمية.
+- PostgreSQL ضمن شبكة خاصة، ويسمح بالاتصال فقط لخوادم التطبيق والنسخ.
+- فرض الدور ونطاق المؤسسة في كل عملية عرض أو تعديل.
+- MFA للحسابات الحساسة شرط إلزامي لكنه غير منفذ في هذا الفرع بتاريخ 2026-12-24؛ مانع إنتاجي.
+- إدارة الأسرار عبر secret manager أو حقن بيئي محمي.
+- سجل الحيازة والتدقيق append-only؛ التصحيح حدث جديد مع السبب والمنفذ.
+- QR يحتوي رمزاً مبهمًا فقط، وCode 128 يحمل مرجع العينة دون اسم أو رقم وطني أو هاتف أو تشخيص.
+- تشفير النسخ، وأقل صلاحية لقاعدة البيانات، وتحديث الأنظمة، وتقييد الوصول للسجلات.
+- تبقى البيانات الصحية ضمن نطاق الاستضافة العراقية المعتمد إلا بإذن قانوني خطي.
+
+## 6. تسلسل التجربة الميدانية
+
+1. اعتماد الهيكل التنظيمي وأنواع العينات وحدود النقل وقواعد القبول من المختبر المختص.
+2. تجهيز الأساسي والثانوي وإكمال تمارين الاستعادة والتحويل.
+3. إنشاء مؤسسة اختبار وبيانات عينات اصطناعية.
+4. تجربة مركز صحي واحد وقطاعه ومختبر استلام محدد.
+5. اختبار طباعة QR وCode 128 على الملصقات والماسحات الفعلية.
+6. محاكاة انقطاع الإنترنت والشبكة المحلية وإعادة تشغيل التطبيق والتكرار والتأخر والمستلم الخطأ وتجاوز الحرارة وفقد العينة وفشل قاعدة البيانات.
+7. مقارنة السجلات الورقية والإلكترونية لفترة مضبوطة.
+8. الحصول على موافقة خطية من المختبر والصحة العامة وتقنية المعلومات والأمن وإدارة الدائرة.
+9. التوسع قطاعاً بعد قطاع فقط بعد اجتياز مؤشرات القبول.
+
+## 7. بوابات الإصدار
+
+لا يعد الإصدار جاهزاً للإنتاج حتى يثبت:
+- نجاح CI على commit الإصدار نفسه.
+- نجاح ترقية PostgreSQL وتجربة downgrade/forward recovery وفحص schema drift.
+- نجاح الاستعادة والتحويل للموقع الثانوي ضمن RPO/RTO المعتمدين.
+- نجاح عزل المؤسسات والصلاحيات ومنع الوصول بين المؤسسات.
+- عدم تكرار التسجيلات عند إعادة مزامنة قائمة offline وعدم فقد السجلات المؤكدة.
+- قابلية تدقيق انتقالات الحيازة والفقد والاسترداد والحجر.
+- نجاح المسح والطباعة على الأجهزة الفعلية.
+- اعتماد المختبر لفهرس العينات وكل إصدار نموذج منشور.
+- نجاح اختبارات الحمل على أجهزة الدائرة المرجعية ضمن حدود latency والذاكرة المتفق عليها.
+- عدم وجود ثغرات حرجة/عالية غير معالجة، وأي استثناء يتطلب قبول مخاطر خطياً.
+
+## 8. حدود التنفيذ الحالية
+
+يتضمن الفرع أساسيات تسجيل العينة والشحنات وأحداث الحيازة والهيكل التنظيمي وإصدارات النماذج ومسودات NBS/PHC وملصقات الباركود/QR وقائمة تسجيل عينات محلية مشفرة.
+
+واجهة Vue PWA هي العميل الوحيد في هذا الفرع الذي يملك مسار العينة الفردية. تطبيق PySide6/SQLite هو تطبيق الإيصالات/المعاملات القديم ولا يثبت تكافؤ مسار العينات، كما أن قاعدة SQLite ومرفقاتها غير مشفرة بالكامل. يبقى خارج الاستخدام الإنتاجي لبيانات المرضى والعينات حتى استبعاده رسمياً من النطاق أو إكمال التشفير واستعادة المفاتيح والتحقق من مسار BLS.
+
+الموقع الثانوي وreplication والنسخ الإنتاجية وfailover الآلي وخوادم القطاعات واختبارات الأجهزة الميدانية أعمال نشر وتشغيل لم يثبت اكتمالها بتغيير الكود. كما أن MFA غير موجود بعد.
+
+## 9. ضوابط نشر الحاويات
+
+- يربط ملف Compose الإنتاجي واجهة الويب على `127.0.0.1:8080`؛ يجب أن ينهي reverse proxy موثوق TLS ويمرر ترويسات البروتوكول والعميل الأصلية.
+- تولد الأسرار القوية عبر أداة آمنة وتحفظ في `.env` غير المتعقب. تضبط CORS على أصل HTTPS الدقيق.
+- لا ينشر منفذ Backend مباشرة على المضيف، وتبقى PostgreSQL على شبكة خاصة/loopback للإدارة والنسخ.
+- يفرض Compose الإنتاجي `ENVIRONMENT=production` و`DEBUG=false` ومفتاحاً قوياً وأصول CORS صريحة.
+- لا يسمح للنسخة الاحتياطية بترقية نفسها تلقائياً قبل fencing.
+- أوامر Compose في ملف النشر تصلح لاختبار staging لموقع واحد فقط؛ لا تنشئ الموقع الثانوي أو replication أو النسخ أو TLS أو DNS أو failover، ولا تمثل نشر الدائرة الكامل.
+
+## 10. عدم قابلية تعديل سجل الحيازة
+
+تضيف migration `f5c8e3d0b721` مشغلات PostgreSQL تمنع UPDATE وDELETE وTRUNCATE على `sample_custody_events`. يسجل التصحيح كحدث تعويضي جديد مع السبب. لا يحق للمشغلين تعديل أو محو الدليل التاريخي. الترحيل خاص بـPostgreSQL ويغطيه مسار اختبارات قاعدة البيانات.
+
+## 11. تسجيل العينات دون اتصال والتوقيت
+
+- تستخدم عملية التسجيل قائمة كتابة محلية WAL؛ يحفظ الأمر المشفر ومفتاح idempotency في IndexedDB قبل محاولة API، لمنع فقد المفتاح عند انقطاع الاستجابة.
+- يرتبط الأمر بحساب المستخدم الذي أنشأه؛ يجب تسجيل الدخول بالحساب نفسه للمزامنة. يمنع حساب آخر من إرسال الأوامر.
+- القائمة تدعم تسجيل العينات فقط. إرسال الشحنات والاستلام وإرسال النماذج تتطلب اتصالاً.
+- يفحص زمن الجمع إلى المختبر عندما تكون الجهة المستلمة مختبراً، وليس عند تسجيل المركز أو استلام القطاع الوسيط.
+- تخزن أوقات العينات والشحنات الجديدة UTC. وتفسر التقارير تواريخ المستخدم وفق `Asia/Baghdad` وتحول حدودها إلى UTC قبل الاستعلام.
+- تشفير IndexedDB يحمي القائمة المحلية في ملف المتصفح، لكنه لا يغني عن تشفير الجهاز وقفل الشاشة وحماية الحساب والطرفية. يلزم HTTPS.
+
+## 12. سياسة قبول أنواع العينات
+
+يفرض الفهرس حدود زمن النقل والحرارة واشتراط تسجيل الحرارة. يحتفظ `acceptance_rules` بمرجع سياسة إصدارية للمختبر، لكنه **ليس محرك قواعد سريرية قابلاً للتنفيذ**. يبقى قرار القبول أو الرفض أو الحجر بيد مختص مختبر مخول. لا تنشر نوع عينة قبل مراجعة واعتماد مرجع التعامل والقبول.
+
+## 13. العينات المحجورة
+
+لا يجوز إرسال العينة المحجورة إلى مركز صحي أو قطاع آخر. يمكن إحالتها فقط إلى مختبر مخول للتقييم. يبقى الحجر قائماً أثناء النقل والاستلام المختبري، ولا يرفع إلا بقرار مختبر مسجل. تجاوز الحرارة في القطاع الوسيط لا ينبغي أن يترك العينة عالقة فيه نهائياً.
+
+## 14. ذاكرة التخزين المؤقت للفهرس دون اتصال
+
+- يخزن فهرس أنواع العينات والمؤسسات النشطة المصرح بها مشفراً في IndexedDB بعد تحديث online ناجح.
+- يرتبط التخزين بمعرف المستخدم ومؤسسته ودوره وينتهي بعد 24 ساعة؛ لا يعاد استخدامه لحساب أو دور مختلف.
+- إذا لم يوجد cache حديث مطابق، يمنع التسجيل المحلي بدلاً من استخدام فهرس مجهول أو قديم.
+- لا تعرف الأجهزة غير المتصلة تغييرات الهيكل أو الصلاحيات حتى الاتصال؛ يعيد الخادم التحقق من كل طلب قبل قبوله.
+
+## 15. استرداد العينة المفقودة
+
+تبقى العينة المفقودة مرتبطة بآخر موقع مؤكد. عند العثور عليها يسجل مستخدم مخول المؤسسة الفعلية التي عثر عليها فيها والسبب ومفتاح منع التكرار. يضيف النظام حدث حيازة جديداً ولا يعيد كتابة حدث الفقد أو الشحنة الأصلية.
+
+## 16. الجلسة الموثقة دون اتصال
+
+- بعد تحميل ملف المستخدم online بنجاح، يخزن الحد الأدنى من الملف والصلاحيات مشفراً في IndexedDB لمدة تصل إلى 24 ساعة لإعادة فتح PWA أثناء الانقطاع.
+- هذا تسهيل محلي فقط وليس اعتماداً للخادم ولا يتيح API online؛ يعيد الخادم التحقق من cookie ونطاق المؤسسة عند المزامنة.
+- تسجيل الخروج الصريح يحذف الملف المحلي لكنه يبقي أوامر العينات المشفرة مرتبطة بالمستخدم الأصلي. يجب أن يصادق المستخدم الأصلي online قبل مزامنتها.
+- استخدم أجهزة عمل مخصصة ومسيطر عليها مادياً مع قفل نظام التشغيل وتسجيل خروج عند تسليم الوردية. يمنع استخدام أجهزة عامة مشتركة للتسجيل offline.
+
+## 17. التحويل عبر القطاع الوسيط ورؤية الحيازة
+
+يمكن للقطاع الوسيط تجهيز عينة استلمها لإرسالها عبر مسار معتمد دون اعتبارها مقبولة نهائياً من المختبر. يحتفظ المركز بحق قراءة العينة التي تعامل معها في سجل الحيازة حتى إذا أعلنت جهة الاستلام فقد الشحنة. يربط حدث الفقد بنقطتي الشحنة دون ادعاء استلام مادي غير حاصل. يتطلب الاسترداد صلاحية على سجل الحيازة والمؤسسة الفعلية التي وجدت العينة فيها.
+
+## 18. نشر الإنتاج وترحيلات قاعدة البيانات
+
+لا تشغل حاويات الويب ترحيلات قاعدة البيانات تلقائياً؛ لمنع تشغيل الأساسي والاحتياطي لترحيل Alembic نفسه بالتزامن.
+قبل ترحيل إنتاج مضبوط:
+1. تحقق من سلامة PostgreSQL الأساسي.
+2. تأكد من وجود نسخة احتياطية قابلة للاستعادة.
+3. نفذ خدمة الترحيل لمرة واحدة وفق إجراء معتمد.
+4. تحقق من رقم migration الحالي.
+5. شغل خدمات التطبيق بعد نجاح الترحيل.
+6. اجعل `RUN_MIGRATIONS=false` على كل عقدة ويب واحتياطية.
+7. اختبر الترقية والتراجع/الاسترداد على نسخة حديثة منزوعة البيانات الحساسة.
+
+لا تطبق migration على قاعدة الإنتاج الوحيدة دون نسخة قابلة للاستعادة. ولا توجه موقعين قابلين للكتابة إلى قواعد منفصلة وتتوقع الحفاظ على سلامة الحيازة بالمزامنة التطبيقية.
+
+### شبكة replication الخاصة
+
+يبقى منفذ قاعدة البيانات على loopback افتراضياً. إذا تطلب الموقع الاحتياطي streaming replication، لا تغير عنوان الربط إلا بعد تجهيز VPN وجدار الحماية و`pg_hba.conf` وحساب replication محدود الصلاحيات. اسمح بـTCP 5432 من عنوان خاص ثابت للموقع الاحتياطي فقط؛ لا تكشف PostgreSQL للإنترنت.
+
+## 19. بوابة تحديد معدل الطلبات
+
+تستخدم محاولات تسجيل الدخول عداداً ذرياً مشتركاً مبنياً على PostgreSQL وتخزن HMAC لعناوين IP بدلاً من العنوان الخام. إذا تعذر العداد المشترك تفشل المصادقة مغلقة بـ503 ولا تعود إلى ذاكرة كل عملية.
+
+محدد المعدل العام للـAPI يبقى محلياً لكل عملية ما لم يضبط Redis ويعمل. محول Redis الحالي قد يعود إلى الذاكرة المحلية إذا تعذر Redis؛ لذلك ليس حداً موزعاً مضموناً بين العمال أو المواقع. حتى اعتماد بوابة مركزية:
+- أبقِ عاملاً واحداً لكل حاوية Uvicorn.
+- فرض حدود API مشتركة عند reverse proxy أو API gateway المركزي.
+- لا تعتمد على المحدد المحلي وحده لمنع إغراق الطلبات.
+- اختبر حدود البوابة وثقة عنوان العميل المحول وسلوك failover.
+
+## 20. حالة النسخ الاحتياطي الآلي
+
+لا تثبت حاويات Compose الحالية وجود وكيل نسخ PostgreSQL أو جدولته. يبقى `AUTO_BACKUP_ENABLED` معطلاً في أمثلة الإنتاج. تصميم pgBackRest/WAL هو هدف تشغيلي لا خدمة منشورة. لا تفعّل المتغير ولا تدعِ أن النسخ فعالة حتى نشر الوكيل واعتماد بياناته ومفاتيحه واجتياز تمرين استعادة.
+
+## 21. الحفاظ على بيانات المعاملات القديمة
+
+تحتفظ قاعدة البيانات بجداول وسجلات الإيصالات/المعاملات القديمة. لا يحول BLS-Track تلقائياً كميات `TransactionItem` الإجمالية إلى سجلات `Specimen` فردية؛ فالعدد لا يثبت هوية كل عينة أو وقت جمعها أو سلسلة حيازتها أو طريقة التعامل معها. تحويلها إلى عينات وهمية يصنع تتبعاً زائفاً.
+
+تبدأ التجربة بعينات مسجلة بصورة فردية. لا يسمح بالترحيل التاريخي إلا إذا احتوت المصادر هوية موثقة لكل عينة وأدلة الحيازة، وبعد خطة استيراد قابلة للتراجع واختبارها على نسخة منزوعة البيانات الحساسة. تبقى السجلات القديمة تاريخية ولا تخلط مع أعداد العينات الحية أو مؤشرات الحيازة.
+
+---
+
 # BLS-Track — Operational Architecture and Release Controls
 
 ## 1. Scope
@@ -33,7 +234,7 @@ Provisional service objectives for the pilot:
 
 These are acceptance targets, not current service guarantees. The Directorate must approve final RPO/RTO based on its network, power and staffing capability.
 
-**Unresolved target mismatch:** this document proposes an RTO of 60 minutes, while `DEPLOYMENT.md` proposes 2 hours. The service owner must select and approve one target before production acceptance; neither value is currently measured or guaranteed.
+**Target status:** older project documents contained different provisional RTO proposals. The service owner must approve one target after infrastructure measurement; the 60-minute value above is not currently measured or guaranteed.
 
 ### Backup policy
 
@@ -187,7 +388,7 @@ A specimen marked missing remains assigned to its last confirmed location. If fo
 A specimen received at an intermediate sector may be prepared for dispatch and forwarded along an approved route without being marked finally accepted by a laboratory. A facility retains read access to a specimen it handled in the custody history, including a shipment declared missing at the receiving end; missing shipment events are linked to the recorded shipment endpoints without falsely claiming physical receipt. Recovery requires the operator to be authorized for the specimen's custody history and for the actual organization where it was found.
 
 
-## 17. Production deployment and database migrations
+## 18. Production deployment and database migrations
 
 Production web containers do not run schema migrations automatically. This is deliberate: a primary node and a standby node must never race to apply the same Alembic migration during simultaneous startup or failover.
 
@@ -208,7 +409,7 @@ Never apply migrations to the only production database without a verified, resto
 The Compose database port binds to loopback by default. If a separate standby site requires physical streaming replication, set `POSTGRES_BIND_ADDRESS` to the primary site's private VPN/interface IP only after the network tunnel, host firewall, PostgreSQL `pg_hba.conf`, and a dedicated least-privilege replication account have been configured. Permit TCP 5432 only from the standby's fixed private address; never publish PostgreSQL to the public Internet. If no approved replication link is configured, leave the loopback default unchanged.
 
 
-## 18. Rate-limiting deployment gate
+## 19. Rate-limiting deployment gate
 
 Login attempts now use an atomic PostgreSQL-backed fixed-window counter shared by application workers and the replicated database. Client addresses are HMAC-hashed before storage; raw IP addresses are not persisted. If the shared counter store is unavailable, login requests fail closed with HTTP 503 rather than falling back to per-process memory.
 
@@ -221,12 +422,12 @@ The general API limiter remains process-local unless Redis is explicitly configu
 Login counters use fixed windows (default 5 attempts per 60 seconds) and stale hashed keys are periodically cleaned. The shared database is required for login rate-limit decisions; loss of that database already prevents normal authentication and is surfaced explicitly as a 503.
 
 
-## 19. Automated backup status
+## 20. Automated backup status
 
 The current Compose stack does not install or schedule a PostgreSQL backup agent. Therefore `AUTO_BACKUP_ENABLED` remains false in production examples. The documented pgBackRest/WAL-archive design is an operational target, not an implemented service. Do not set this flag to true or claim backups are active until the approved backup agent is deployed, its credentials and encryption keys are provisioned, and a restore drill has passed.
 
 
-## 20. Legacy transaction data preservation
+## 21. Legacy transaction data preservation
 
 The legacy receipt/transaction tables and their records are retained. The BLS-Track specimen module does not automatically convert old aggregate `TransactionItem` quantities into individual `Specimen` records: aggregate counts do not prove the identity, collection time, custody chain, or handling history of each physical sample. Converting them into synthetic specimens would create false traceability.
 
