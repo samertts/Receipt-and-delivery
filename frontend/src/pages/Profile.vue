@@ -1,31 +1,82 @@
 <template>
-<main dir="rtl" class="mx-auto max-w-3xl space-y-5">
- <header><h1 class="text-2xl font-bold">الملف الشخصي وأمان الحساب</h1><p class="mt-1 text-sm text-slate-500">بيانات الحساب وتغيير كلمة المرور.</p></header>
+<main :dir="direction" class="mx-auto max-w-3xl space-y-5">
+ <header>
+  <h1 class="text-2xl font-bold">{{ locale === 'ar' ? 'الملف الشخصي وأمان الحساب' : 'Profile and account security' }}</h1>
+  <p class="mt-1 text-sm text-slate-500">{{ locale === 'ar' ? 'بيانات الحساب وإجراءات حماية الدخول.' : 'Account details and sign-in security controls.' }}</p>
+ </header>
  <section class="rounded-xl border bg-white p-5 space-y-3">
-  <h2 class="font-semibold">بيانات الحساب</h2>
-  <dl class="grid gap-3 sm:grid-cols-2 text-sm"><div><dt class="text-slate-500">الاسم</dt><dd class="font-medium">{{auth.user?.full_name||'—'}}</dd></div><div><dt class="text-slate-500">اسم المستخدم</dt><dd class="font-mono">{{auth.user?.username||'—'}}</dd></div><div><dt class="text-slate-500">الدور</dt><dd>{{roleLabel(auth.user?.role)}}</dd></div><div><dt class="text-slate-500">المؤسسة</dt><dd class="font-mono">{{auth.user?.organization_id||'غير محددة'}}</dd></div></dl>
+  <h2 class="font-semibold">{{ locale === 'ar' ? 'بيانات الحساب' : 'Account details' }}</h2>
+  <dl class="grid gap-3 sm:grid-cols-2 text-sm">
+   <div><dt class="text-slate-500">{{ locale === 'ar' ? 'الاسم' : 'Name' }}</dt><dd class="font-medium">{{auth.user?.full_name||'—'}}</dd></div>
+   <div><dt class="text-slate-500">{{ locale === 'ar' ? 'اسم المستخدم' : 'Username' }}</dt><dd class="font-mono">{{auth.user?.username||'—'}}</dd></div>
+   <div><dt class="text-slate-500">{{ locale === 'ar' ? 'الدور' : 'Role' }}</dt><dd>{{roleLabel(auth.user?.role)}}</dd></div>
+   <div><dt class="text-slate-500">{{ locale === 'ar' ? 'المؤسسة' : 'Organization' }}</dt><dd class="font-mono">{{auth.user?.organization_id||'—'}}</dd></div>
+  </dl>
  </section>
  <section v-if="auth.user?.must_change_password" role="alert" class="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
-  <strong>إجراء إلزامي قبل استخدام النظام</strong>
-  <p class="mt-1">هذا حساب جديد بكلمة مرور مؤقتة. يجب تعيين كلمة مرور شخصية قبل فتح العينات أو التقارير أو أي وظيفة تشغيلية.</p>
+  <strong>{{ locale === 'ar' ? 'إجراء إلزامي قبل استخدام النظام' : 'Required before using the system' }}</strong>
+  <p class="mt-1">{{ locale === 'ar' ? 'هذا حساب جديد بكلمة مرور مؤقتة. يجب تعيين كلمة مرور شخصية قبل فتح العينات أو التقارير أو أي وظيفة تشغيلية.' : 'This account has a temporary password. Set a personal password before accessing specimens, reports or operational functions.' }}</p>
  </section>
  <section class="rounded-xl border bg-white p-5">
-  <h2 class="mb-3 font-semibold">{{auth.user?.must_change_password?'تعيين كلمة المرور الشخصية':'تغيير كلمة المرور'}}</h2>
-  <p v-if="error" role="alert" class="mb-3 rounded bg-red-50 p-3 text-sm text-red-700">{{error}}</p><p v-if="notice" role="status" class="mb-3 rounded bg-emerald-50 p-3 text-sm text-emerald-700">{{notice}}</p>
+  <h2 class="mb-3 font-semibold">{{auth.user?.must_change_password?(locale==='ar'?'تعيين كلمة المرور الشخصية':'Set personal password'):(locale==='ar'?'تغيير كلمة المرور':'Change password')}}</h2>
+  <p v-if="error" role="alert" class="mb-3 rounded bg-red-50 p-3 text-sm text-red-700">{{error}}</p>
+  <p v-if="notice" role="status" class="mb-3 rounded bg-emerald-50 p-3 text-sm text-emerald-700">{{notice}}</p>
   <form @submit.prevent="change" class="grid gap-3">
-   <label class="text-sm">كلمة المرور الحالية<input v-model="current" type="password" required autocomplete="current-password" class="mt-1 w-full rounded border p-2"/></label>
-   <label class="text-sm">كلمة المرور الجديدة<input v-model="next" type="password" required minlength="8" maxlength="128" autocomplete="new-password" class="mt-1 w-full rounded border p-2"/></label>
-   <label class="text-sm">تأكيد كلمة المرور الجديدة<input v-model="confirm" type="password" required minlength="8" maxlength="128" autocomplete="new-password" class="mt-1 w-full rounded border p-2"/></label>
-   <p class="text-xs text-slate-500">استخدم كلمة مرور طويلة وفريدة، تتضمن حرفاً كبيراً وصغيراً ورقماً ورمزاً خاصاً.</p>
-   <button :disabled="saving" class="w-fit rounded-lg bg-blue-700 px-5 py-2 text-sm text-white disabled:opacity-50">{{saving?'جارٍ التحديث...':'تحديث كلمة المرور'}}</button>
+   <label class="text-sm">{{ locale==='ar'?'كلمة المرور الحالية':'Current password' }}<input v-model="current" type="password" required autocomplete="current-password" class="mt-1 w-full rounded border p-2"/></label>
+   <label class="text-sm">{{ locale==='ar'?'كلمة المرور الجديدة':'New password' }}<input v-model="next" type="password" required minlength="8" maxlength="128" autocomplete="new-password" class="mt-1 w-full rounded border p-2"/></label>
+   <label class="text-sm">{{ locale==='ar'?'تأكيد كلمة المرور الجديدة':'Confirm new password' }}<input v-model="confirm" type="password" required minlength="8" maxlength="128" autocomplete="new-password" class="mt-1 w-full rounded border p-2"/></label>
+   <p class="text-xs text-slate-500">{{ locale==='ar'?'استخدم كلمة مرور طويلة وفريدة، تتضمن حرفاً كبيراً وصغيراً ورقماً ورمزاً خاصاً.':'Use a long, unique password with upper/lowercase letters, a number and a symbol.' }}</p>
+   <button :disabled="saving" class="w-fit rounded-lg bg-blue-700 px-5 py-2 text-sm text-white disabled:opacity-50">{{saving?(locale==='ar'?'جارٍ التحديث...':'Updating...'):(locale==='ar'?'تحديث كلمة المرور':'Update password')}}</button>
   </form>
+ </section>
+ <section class="rounded-xl border bg-white p-5 space-y-4">
+  <div class="flex flex-wrap items-center justify-between gap-2">
+   <div>
+    <h2 class="font-semibold">{{ locale==='ar'?'المصادقة الثنائية (TOTP)':'Two-factor authentication (TOTP)' }}</h2>
+    <p class="mt-1 text-sm text-slate-500">{{ locale==='ar'?'تضيف رمزاً مؤقتاً من تطبيق مصادقة عند تسجيل الدخول. مطلوبة للمديرين والمشرفين.':'Use a time-based code from an authenticator app when signing in. Required for administrators and supervisors.' }}</p>
+   </div>
+   <span class="rounded-full px-3 py-1 text-xs font-medium" :class="mfaEnabled?'bg-emerald-100 text-emerald-800':'bg-amber-100 text-amber-800'">{{mfaEnabled?(locale==='ar'?'مفعّلة':'Enabled'):(locale==='ar'?'غير مفعّلة':'Not enabled')}}</span>
+  </div>
+  <p v-if="mfaError" role="alert" class="rounded bg-red-50 p-3 text-sm text-red-700">{{mfaError}}</p>
+  <button v-if="!mfaEnabled && !enrollment" type="button" @click="startEnrollment" :disabled="mfaLoading || auth.user?.must_change_password" class="rounded-lg bg-blue-700 px-4 py-2 text-sm text-white disabled:opacity-50">
+   {{mfaLoading?(locale==='ar'?'جارٍ الإعداد...':'Preparing...'):(locale==='ar'?'إعداد المصادقة الثنائية':'Set up two-factor authentication')}}
+  </button>
+  <div v-if="enrollment" class="grid gap-4 sm:grid-cols-[180px_1fr]">
+   <img :src="enrollment.qr_data_url" alt="TOTP enrollment QR code" class="h-44 w-44 border bg-white p-2"/>
+   <div class="space-y-2 text-sm">
+    <p>{{ locale==='ar'?'امسح الرمز باستخدام تطبيق مثل Aegis أو Google Authenticator أو Microsoft Authenticator.':'Scan with an authenticator app such as Aegis, Google Authenticator or Microsoft Authenticator.' }}</p>
+    <p>{{ locale==='ar'?'إذا تعذر المسح، أدخل المفتاح يدوياً:':'If scanning fails, enter this setup key manually:' }}</p>
+    <code dir="ltr" class="block break-all rounded bg-slate-100 p-2 font-mono">{{enrollment.secret}}</code>
+    <label class="block">{{ locale==='ar'?'رمز التحقق المكوّن من 6 أرقام':'6-digit verification code' }}
+     <input v-model="mfaCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" minlength="6" class="mt-1 w-full rounded border p-2 font-mono" placeholder="000000"/>
+    </label>
+    <button type="button" @click="verifyEnrollment" :disabled="mfaLoading || mfaCode.length!==6" class="rounded-lg bg-blue-700 px-4 py-2 text-white disabled:opacity-50">{{ locale==='ar'?'تأكيد وتفعيل':'Verify and enable' }}</button>
+   </div>
+  </div>
+  <div v-if="recoveryCodes.length" class="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950 space-y-2">
+   <strong>{{ locale==='ar'?'رموز الاسترداد — تظهر مرة واحدة فقط':'Recovery codes — shown only once' }}</strong>
+   <p>{{ locale==='ar'?'احفظها في مكان آمن خارج هذا الجهاز. كل رمز يستخدم مرة واحدة عند فقدان تطبيق المصادقة.':'Store these securely outside this device. Each code can be used once if you lose access to your authenticator.' }}</p>
+   <div class="grid grid-cols-2 gap-2 sm:grid-cols-3" dir="ltr"><code v-for="code in recoveryCodes" :key="code" class="rounded bg-white p-2 text-center font-mono">{{code}}</code></div>
+   <button type="button" @click="copyRecoveryCodes" class="rounded border border-amber-700 px-3 py-1.5">{{ locale==='ar'?'نسخ الرموز':'Copy codes' }}</button>
+   <button type="button" @click="recoveryCodes=[]" class="ms-2 rounded border px-3 py-1.5">{{ locale==='ar'?'إخفاء الرموز':'Hide codes' }}</button>
+  </div>
  </section>
 </main>
 </template>
 <script setup>
-import {ref} from 'vue'
+import {onMounted,ref} from 'vue'
 import {useAuthStore} from '../stores/auth'
-const auth=useAuthStore(),current=ref(''),next=ref(''),confirm=ref(''),saving=ref(false),error=ref(''),notice=ref('')
-function roleLabel(r){return ({admin:'مدير النظام',supervisor:'مشرف',user:'موظف تشغيل',auditor:'مدقق'})[r]||'—'}
-async function change(){error.value='';notice.value='';if(next.value!==confirm.value){error.value='كلمتا المرور الجديدتان غير متطابقتين.';return}if(current.value===next.value){error.value='يجب اختيار كلمة مرور مختلفة عن الحالية.';return}saving.value=true;try{await auth.changePassword(current.value,next.value);current.value='';next.value='';confirm.value='';notice.value='تم تغيير كلمة المرور بنجاح.'}catch(e){error.value=e.apiMessage||'تعذر تغيير كلمة المرور.'}finally{saving.value=false}}
+import {authApi} from '../api'
+import {useLocale} from '../composables/useLocale'
+const auth=useAuthStore()
+const {locale,direction}=useLocale()
+const current=ref(''),next=ref(''),confirm=ref(''),saving=ref(false),error=ref(''),notice=ref('')
+const mfaEnabled=ref(false),mfaLoading=ref(false),mfaError=ref(''),enrollment=ref(null),mfaCode=ref(''),recoveryCodes=ref([])
+function roleLabel(r){return ({admin:locale.value==='ar'?'مدير النظام':'Administrator',supervisor:locale.value==='ar'?'مشرف':'Supervisor',user:locale.value==='ar'?'موظف تشغيل':'Operator',auditor:locale.value==='ar'?'مدقق':'Auditor'})[r]||'—'}
+async function change(){error.value='';notice.value='';if(next.value!==confirm.value){error.value=locale.value==='ar'?'كلمتا المرور الجديدتان غير متطابقتين.':'New passwords do not match.';return}if(current.value===next.value){error.value=locale.value==='ar'?'يجب اختيار كلمة مرور مختلفة عن الحالية.':'Choose a password different from the current one.';return}saving.value=true;try{await auth.changePassword(current.value,next.value);current.value='';next.value='';confirm.value='';notice.value=locale.value==='ar'?'تم تغيير كلمة المرور بنجاح.':'Password changed successfully.'}catch(e){error.value=e.apiMessage|| (locale.value==='ar'?'تعذر تغيير كلمة المرور.':'Could not change password.')}finally{saving.value=false}}
+async function loadMfaStatus(){try{const response=await authApi.mfaStatus();mfaEnabled.value=!!response.data?.enabled}catch(e){mfaError.value=e.apiMessage||'Unable to load MFA status'}}
+async function startEnrollment(){mfaLoading.value=true;mfaError.value='';try{const response=await authApi.mfaEnrollStart();enrollment.value=response.data;mfaCode.value=''}catch(e){mfaError.value=e.apiMessage||'Could not start MFA enrollment'}finally{mfaLoading.value=false}}
+async function verifyEnrollment(){mfaLoading.value=true;mfaError.value='';try{const response=await authApi.mfaEnrollVerify({code:mfaCode.value});mfaEnabled.value=true;recoveryCodes.value=response.data?.recovery_codes||[];enrollment.value=null;mfaCode.value='';await auth.loadProfile(true)}catch(e){mfaError.value=e.apiMessage||'MFA verification failed'}finally{mfaLoading.value=false}}
+async function copyRecoveryCodes(){try{await navigator.clipboard.writeText(recoveryCodes.value.join('\n'))}catch{mfaError.value=locale.value==='ar'?'تعذر النسخ؛ انسخ الرموز يدوياً.':'Copy failed; copy the codes manually.'}}
+onMounted(loadMfaStatus)
 </script>
