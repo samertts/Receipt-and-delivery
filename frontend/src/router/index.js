@@ -9,7 +9,7 @@ const routes = [
   { path: '/specimen-reports', name: 'SpecimenReports', component: () => import('../pages/SpecimenReports.vue'), meta: { requiresAuth: true, permission: 'view_specimens' } },
   { path: '/form-templates', name: 'FormTemplates', component: () => import('../pages/FormTemplates.vue'), meta: { requiresAuth: true, permission: 'view_specimens' } },
   { path: '/users', name: 'Users', component: () => import('../pages/Users.vue'), meta: { requiresAuth: true, permission: 'view_users' } },
-  { path: '/dashboard', redirect: '/specimens' },
+  { path: '/dashboard', name: 'Dashboard', component: () => import('../pages/BlsDashboard.vue'), meta: { requiresAuth: true, permission: 'view_dashboard' } },
   { path: '/newtransaction', redirect: '/specimens' },
   { path: '/transactionslist', redirect: '/specimens' },
   { path: '/transactiondetails', redirect: '/specimens' },
