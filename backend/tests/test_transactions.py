@@ -236,3 +236,46 @@ class TestTransactionDeepUpdate:
         )
         assert response.status_code == 200
         assert len(_unwrap(response.json())["items"]) == 0
+
+def test_system_admin_cannot_read_or_create_transaction_records(
+    client, admin_token, transaction_supervisor_token
+):
+    payload = {
+        "transaction_type": "Sample Receipt",
+        "sender_organization_id": "00000000-0000-0000-0000-000000000001",
+        "receiver_organization_id": "00000000-0000-0000-0000-000000000002",
+        "sender_name": "Sender",
+        "receiver_name": "Receiver",
+        "transaction_date": "2026-05-27",
+        "status": "draft",
+        "items": [
+            {
+                "sample_type": "Serum",
+                "total_count": 1,
+                "valid_count": 1,
+                "damaged_count": 0,
+                "rejected_count": 0,
+                "nonconforming_count": 0,
+                "transport_condition": "Cooler box",
+            }
+        ],
+    }
+    created = client.post(
+        "/api/transactions",
+        json=payload,
+        headers={"Authorization": f"Bearer {transaction_supervisor_token}"},
+    )
+    assert created.status_code == 201
+    transaction_id = _unwrap(created.json())["id"]
+
+    admin_headers = {"Authorization": f"Bearer {admin_token}"}
+    listing = client.get("/api/transactions", headers=admin_headers)
+    assert listing.status_code == 200
+    assert _unwrap(listing.json()) == []
+
+    detail = client.get(f"/api/transactions/{transaction_id}", headers=admin_headers)
+    assert detail.status_code == 404
+
+    creation = client.post("/api/transactions", json=payload, headers=admin_headers)
+    assert creation.status_code == 404
+
