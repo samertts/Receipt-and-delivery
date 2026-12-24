@@ -29,13 +29,6 @@ function labeledValue(text, labels) {
         if (value) return value;
       }
     }
-    const normalizedLine = normalize(line);
-    for (const label of wanted) {
-      if (normalizedLine.startsWith(label + ' ')) {
-        const value = line.slice(label.length).trim();
-        if (value) return value;
-      }
-    }
   }
   return '';
 }
