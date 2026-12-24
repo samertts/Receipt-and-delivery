@@ -88,6 +88,7 @@ def test_archive_metadata_is_append_only(db, admin_token):
     if db.bind is not None and db.bind.dialect.name == "sqlite":
         # Apply guards on the exact connection used by this test session.
         connection = db.connection()
+        connection.exec_driver_sql("PRAGMA recursive_triggers = ON")
         connection.exec_driver_sql("""
             CREATE TRIGGER IF NOT EXISTS trg_admin_order_archive_no_update
             BEFORE UPDATE ON administrative_order_documents
@@ -103,6 +104,18 @@ def test_archive_metadata_is_append_only(db, admin_token):
             END
         """)
         db.commit()
+        trigger_names = {
+            row[0]
+            for row in db.execute(
+                text("SELECT name FROM sqlite_master WHERE type = 'trigger' "
+                     "AND tbl_name = 'administrative_order_documents'")
+            ).all()
+        }
+        assert {
+            "trg_admin_order_archive_no_update",
+            "trg_admin_order_archive_no_delete",
+            "trg_admin_order_archive_no_replace",
+        }.issubset(trigger_names)
 
     employee = _employee(db)
     from datetime import date
