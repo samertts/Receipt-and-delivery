@@ -18,7 +18,7 @@
    <section class="rounded-xl border bg-white p-4"><h2 class="mb-3 font-semibold">{{ t('reports.types') }}</h2><div v-for="item in report.specimens_by_type" :key="item.code" class="flex justify-between border-t py-2 text-sm"><span>{{item.code}}</span><b>{{item.count}}</b></div><p v-if="!report.specimens_by_type.length" class="text-sm text-slate-400">{{ t('reports.noData') }}</p></section>
    <section class="rounded-xl border bg-white p-4"><h2 class="mb-3 font-semibold">{{ t('reports.shipments') }}</h2><div v-for="(count,key) in report.shipments_by_status" :key="key" class="flex justify-between border-t py-2 text-sm"><span>{{shipmentLabel(key)}}</span><b>{{count}}</b></div><p v-if="!Object.keys(report.shipments_by_status).length" class="text-sm text-slate-400">{{ t('reports.noShipments') }}</p></section>
   </div>
-  <p class="rounded-lg bg-slate-50 p-3 text-xs text-slate-600">{{report.summary.nbs_coverage_note}}</p>
+  <p v-if="nbsCoverageNote" class="rounded-lg bg-slate-50 p-3 text-xs text-slate-600">{{ nbsCoverageNote }}</p>
  </section>
 </main></template>
 <script setup>
@@ -29,6 +29,7 @@ const {t,direction}=useBlsLocale()
 const localNow=new Date(),today=new Date(localNow.getTime()-localNow.getTimezoneOffset()*60000).toISOString().slice(0,10)
 const filters=reactive({start_date:today,end_date:today,organization_id:''})
 const report=ref(null),organizations=ref([]),loading=ref(false),error=ref('')
+const nbsCoverageNote=computed(()=>report.value?.summary?.nbs_coverage_note?t('reports.nbsCoverageNote'):'')
 const cards=computed(()=>report.value?[
  {key:'specimens',label:t('reports.specimensTotal'),value:report.value.summary.specimens_total},
  {key:'shipments',label:t('reports.shipmentsTotal'),value:report.value.summary.shipments_total},
