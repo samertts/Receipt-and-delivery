@@ -21,9 +21,10 @@
     </section>
 
     <section class="flex flex-wrap gap-2 rounded-xl border border-slate-200 bg-white p-3">
-      <input v-model.trim="search" placeholder="بحث باسم المستخدم أو الاسم الكامل" class="min-w-[220px] flex-1 rounded-lg border p-2 text-sm" />
-      <select v-model="roleFilter" class="rounded-lg border p-2 text-sm"><option value="">كل الأدوار</option><option value="admin">مدير نظام</option><option value="supervisor">مشرف</option><option value="user">موظف</option><option value="auditor">مدقق</option></select>
-      <select v-model="statusFilter" class="rounded-lg border p-2 text-sm"><option value="">كل الحالات</option><option value="active">فعال</option><option value="inactive">معطل</option></select>
+      <input v-model.trim="search" @keydown.enter.prevent="loadUsers(1)" placeholder="بحث باسم المستخدم أو الاسم الكامل" class="min-w-[220px] flex-1 rounded-lg border p-2 text-sm" />
+      <button @click="loadUsers(1)" class="rounded-lg border px-4 py-2 text-sm">بحث</button>
+      <select v-model="roleFilter" @change="loadUsers(1)" class="rounded-lg border p-2 text-sm"><option value="">كل الأدوار</option><option value="admin">مدير نظام</option><option value="supervisor">مشرف</option><option value="user">موظف</option><option value="auditor">مدقق</option></select>
+      <select v-model="statusFilter" @change="loadUsers(1)" class="rounded-lg border p-2 text-sm"><option value="">كل الحالات</option><option value="active">فعال</option><option value="inactive">معطل</option></select>
       <button @click="loadUsers" class="rounded-lg border px-4 py-2 text-sm">تحديث</button>
     </section>
 
