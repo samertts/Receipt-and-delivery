@@ -36,7 +36,7 @@ class TransactionService:
         search: str = "",
         current_user: User | None = None,
     ) -> tuple[list[Transaction], int]:
-        allowed = data_access_scope(self.db, current_user) if current_user is not None else None
+        allowed = data_access_scope(self.db, current_user) if current_user is not None else set()
         return self.repo.list_with_filters(
             page=page, limit=limit, status=status, search=search,
             institution_ids=allowed,
@@ -46,9 +46,9 @@ class TransactionService:
         self, txn: Transaction, current_user: User | None
     ) -> None:
         if current_user is None:
-            return
+            raise NotFoundError("المعاملة غير موجودة")
         allowed = data_access_scope(self.db, current_user)
-        if allowed is not None and not (
+        if not (
             str(txn.sender_organization_id) in allowed
             or str(txn.receiver_organization_id) in allowed
         ):
@@ -59,11 +59,9 @@ class TransactionService:
         self, sender_id: str, receiver_id: str, current_user: User | None
     ) -> None:
         if current_user is None:
-            return
+            raise NotFoundError("المعاملة غير موجودة")
         allowed = data_access_scope(self.db, current_user)
-        if allowed is not None and not (
-            str(sender_id) in allowed or str(receiver_id) in allowed
-        ):
+        if not (str(sender_id) in allowed or str(receiver_id) in allowed):
             raise NotFoundError("المعاملة غير موجودة")
 
     def create_transaction(
