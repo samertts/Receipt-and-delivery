@@ -10,6 +10,8 @@ Last reviewed: 2026-12-24.
 | Tesseract.js Core | https://github.com/naptha/tesseract.js-core | 7.0.0 | Apache-2.0 | WebAssembly OCR engine variants | Required SIMD/non-SIMD core assets are copied from the locked package to same-origin static assets. |
 | ZXing Browser | https://github.com/zxing-js/browser | 0.1.5 (lockfile) | MIT | Browser camera and barcode/QR decoding | Existing project dependency. Upstream package metadata currently advertises 0.2.1; this is outside the existing ^0.1.5 range and requires a deliberate package + lockfile update and regression testing before adoption. |
 | Workbox | https://github.com/GoogleChrome/workbox | 7.4.1 (lockfile) | MIT | PWA service worker, precaching and runtime caching through vite-plugin-pwa | Used for lazy OCR asset caching; authenticated API responses are excluded from shared runtime caches. |
+| cryptography | https://github.com/pyca/cryptography | 51.0.1 (backend and desktop requirements) | Apache-2.0 OR BSD-3-Clause | AES-256-GCM authenticated encryption for official administrative-order archive blobs | Pin verified against PyPI 51.0.1; key material is external to the database and file storage. |
+| ClamAV | https://github.com/Cisco-Talos/clamav | 1.5.5 (`clamav/clamav:1.5.5-debian-unprivileged`) | GPL-2.0 | Internal server-side malware scanning for administrative-order uploads via clamd INSTREAM | Internal-only service on Docker `data_net`; no published host port; CI verifies real EICAR detection. Preserve GPL obligations for any redistribution of the scanner image or binaries. |
 
 ## License and redistribution handling
 
@@ -19,6 +21,9 @@ Last reviewed: 2026-12-24.
 - No upstream source file is copied into the application as an untracked fork. Runtime assets are copied from exact lockfile-resolved npm packages during build.
 - Before adopting another upstream project, review repository activity, security posture, package release history, license, transitive dependencies, supported runtimes, and compatibility with BLS-Track. Record the upstream URL, exact version, license, changed files and tests.
 
-## Evaluated but not adopted
+## Adoption and operational boundaries
 
-- ClamAV (https://github.com/Cisco-Talos/clamav) is a candidate server-side scanner. Upstream `COPYING.txt` identifies GPL-2.0; the official image repository is https://github.com/Cisco-Talos/clamav-docker and its documentation publishes the `clamav/clamav` image. Upstream ClamAV latest release checked on 2026-12-24 is 1.5.5. It is not yet integrated. Because it is GPL-2.0 and requires signature-database storage/update bandwidth plus material RAM/CPU, adopt it only as a separate internal scanner service after license/distribution review and load testing. The archive currently validates format and hashes but does not perform malware scanning or PDF sanitization. A separate security PR must add bounded scanning, fail-closed quarantine, timeout/resource limits, signature freshness policy, and operational monitoring before production.
+- ClamAV is integrated as a separate internal scanner service. It is not exposed through a host port; backend uploads use the INSTREAM protocol, reject scanner outages, and are scanned before persistence. The scanner's signature database requires outbound update access, persistent storage, resource monitoring, and freshness checks.
+- ClamAV is a malware screening layer, not a guarantee that a document is safe. PDF structure validation and malware scanning do not equal full PDF sanitization. Production archive uploads remain blocked unless ClamAV and the AES-256-GCM key are configured.
+- ClamAV is GPL-2.0. The repository consumes the official container image rather than copying ClamAV source into the application. Review redistribution and deployment obligations before redistributing the image or binaries.
+- cryptography 51.0.1 was checked against PyPI metadata and provides the AES-GCM primitive. Keep it pinned and let Dependabot propose later updates; do not auto-merge cryptographic library changes without the encryption regression suite.
