@@ -302,7 +302,7 @@ def test_recovery_code_rotation_invalidates_previous_codes_and_sessions(client, 
         json={"username": "mfa-rotate-codes", "password": "Admin@123"},
     )
     token = _data(first)["access_token"]
-    secret, enrolled_step, old_codes, _ = _enroll(client, "mfa-rotate-codes", token)
+    secret, enrolled_step, old_codes, fresh_token = _enroll(client, "mfa-rotate-codes", token)
 
     rotated = client.post(
         "/api/v1/auth/mfa/recovery-codes/rotate",
@@ -310,7 +310,7 @@ def test_recovery_code_rotation_invalidates_previous_codes_and_sessions(client, 
             "current_password": "Admin@123",
             "code": _totp_at(secret, enrolled_step + 1),
         },
-        headers=_bearer(token),
+        headers=_bearer(fresh_token),
     )
     assert rotated.status_code == 200, rotated.text
     new_codes = _data(rotated)["recovery_codes"]
@@ -348,18 +348,18 @@ def test_recovery_code_rotation_requires_current_password_and_factor(client, db)
         json={"username": "mfa-rotate-reauth", "password": "Admin@123"},
     )
     token = _data(first)["access_token"]
-    secret, enrolled_step, _, _ = _enroll(client, "mfa-rotate-reauth", token)
+    secret, enrolled_step, _, fresh_token = _enroll(client, "mfa-rotate-reauth", token)
 
     wrong_password = client.post(
         "/api/v1/auth/mfa/recovery-codes/rotate",
         json={"current_password": "Wrong@123", "code": _totp_at(secret, enrolled_step + 1)},
-        headers=_bearer(token),
+        headers=_bearer(fresh_token),
     )
     assert wrong_password.status_code == 401
 
     no_factor = client.post(
         "/api/v1/auth/mfa/recovery-codes/rotate",
         json={"current_password": "Admin@123"},
-        headers=_bearer(token),
+        headers=_bearer(fresh_token),
     )
     assert no_factor.status_code == 422
