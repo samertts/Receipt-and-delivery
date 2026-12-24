@@ -2,103 +2,123 @@
 
 **Babylon Laboratory Specimen Tracking System**
 
-نظام متخصص لتسجيل وتتبع العينات المختبرية الفردية وسلسلة حيازتها أثناء انتقالها بين **المراكز الصحية والقطاعات والمختبرات المختصة**. يوحّد النظام بيانات العينة والشحنة والاستلام والتسليم والاستثناءات والنماذج المرتبطة بها، مع سجل تدقيق قابل للتحقق.
+> **حالة المشروع | Project status:** تطوير وتأهيل — غير معتمد للإنتاج.  
+> Development and rehabilitation — not approved for production.
 
-**النطاق:** تتبع العينات المختبرية واستماراتها فقط. لا يُعد هذا المشروع نظام معلومات مختبرياً (LIMS)، ولا ينفذ التحاليل أو يعتمد النتائج الطبية أو يستبدل أنظمة إدارة المختبرات.
+## العربية
 
-> [!WARNING]
-> **حالة المشروع: تطوير وتأهيل — غير معتمد للاستخدام الإنتاجي.** لا تدخل بيانات مرضى أو عينات حقيقية ولا تعتمد النظام في العمل السريري قبل إكمال بوابات الأمن والنسخ الاحتياطي والاستعادة والاختبارات الميدانية والحصول على موافقة الجهة الصحية المختصة.
+### تعريف المشروع ونطاقه
 
-> [!IMPORTANT]
-> **حدود العمل دون اتصال:** يدعم المسار الحالي التسجيل المحلي للعينة في قائمة مشفرة مع مزامنة لاحقة. أما إرسال الشحنات وتأكيد التسليم والاستلام وإرسال النماذج فتتطلب اتصالاً بالخادم في الإصدار الحالي. لا تُعد العملية المحلية تأكيداً مركزياً قبل إقرار الخادم بالمزامنة.
+BLS-Track نظام متخصص لتسجيل وتتبع **العينات المختبرية الفردية** وسلسلة حيازتها أثناء انتقالها بين المراكز الصحية والقطاعات والمختبرات المستلمة. يدير هوية العينة والشحنة والاستلام والتسليم والاستثناءات والنماذج المرتبطة وسجل التدقيق.
 
----
+هذا المشروع **ليس LIMS**، ولا ينفذ التحاليل أو يعتمد النتائج أو يصدر تشخيصاً، ولا يستبدل نظام إدارة المختبر.
 
-## ما الذي يعالجه النظام؟
+### الوظائف المستهدفة
 
-- تسجيل **كل عينة بصورة فردية** بمعرّف فريد، بدلاً من الاكتفاء بعدّ إجمالي للعينات.
-- تجميع العينات في شحنات قابلة للتتبع بين المركز الصحي والقطاع والمختبر.
-- توثيق سلسلة الحيازة: من أنشأ العينة، ومن سلّمها، ومن استلمها، ومتى، وفي أي مؤسسة.
-- دعم رموز QR والباركود لتسريع التعرف على العينة والشحنة وتقليل أخطاء الإدخال.
-- إدارة المؤسسات ضمن تسلسل تنظيمي وصلاحيات مرتبطة بالمؤسسة ونطاقها.
-- إدارة الاستثناءات، مثل العينة المفقودة أو المستردة أو المحجورة، مع تسجيل القرارات كأحداث جديدة دون محو التاريخ السابق.
-- نماذج مختبرية قابلة للإدارة والإصدار، بما فيها نماذج فحوص المراكز الصحية ومسارات فحص حديثي الولادة **NBS**؛ وتبقى النماذج مسودات إلى أن تعتمدها الجهة المختبرية المخولة.
-- تقارير تشغيلية وسجل تدقيق لدعم المتابعة والمساءلة.
+- تسجيل كل عينة فعلية بمعرف فريد؛ لا تُنشأ عينات مصطنعة من إجماليات تاريخية.
+- تجميع العينات في شحنات وتتبع الجهة المرسلة والمستلمة.
+- توثيق سلسلة الحيازة بأحداث غير قابلة للتعديل أو الحذف من المسار الاعتيادي.
+- دعم QR/Barcode دون تضمين اسم المريض أو رقمه الوطني أو هاتفه أو تشخيصه.
+- إدارة المؤسسات ضمن هيكل تنظيمي وصلاحيات يفرضها الخادم.
+- إدارة النماذج وإصداراتها، ومنها نماذج غربلة حديثي الولادة NBS/DBS ونماذج فحوص الرعاية الصحية الأولية؛ ولا تعد النماذج معتمدة سريرياً قبل موافقة الجهة المختصة.
+- تقارير تشغيلية مجمعة وسجل تدقيق.
 
-## المبادئ التشغيلية
+### حدود الاتصال
 
-1. **العينة هي وحدة التتبع الأساسية:** لا تُنشأ عينات افتراضية من أعداد إجمالية تاريخية لا تثبت هوية كل عينة ومسارها.
-2. **سلسلة الحيازة لا تُمحى:** تصحيح الخطأ يكون بإضافة حدث تصحيحي مسبب، لا بتعديل أو حذف الحدث التاريخي.
-3. **الصلاحيات حسب الدور والمؤسسة:** لا يكفي إخفاء عناصر الواجهة؛ يجب التحقق من الصلاحية ونطاق المؤسسة في الخادم لكل عملية.
-4. **العمل المحلي ليس بديلاً عن الإقرار المركزي:** تبقى العمليات غير المتزامنة معلقة حتى قبول الخادم لها.
-5. **الخصوصية أولاً:** لا تتضمن رموز QR أو الباركود بيانات تعريف المريض أو التشخيص.
-6. **لا تشغيل إنتاجي بلا دليل:** الاختبارات وتقارير الاستعادة والموافقة المختبرية الموثقة شروط إصدار وليست وعوداً تسويقية.
+يدعم المسار الحالي تسجيل العينة محلياً في قائمة مشفرة ومزامنتها لاحقاً. لا يعني ذلك أن النظام يعمل دون إنترنت بالكامل. إرسال الشحنات وتأكيد التسليم والاستلام وإرسال النماذج تتطلب اتصالاً بالخادم في الإصدار الحالي. لا تصبح العملية المحلية مؤكدة مركزياً قبل إقرار الخادم.
 
-## التقنية
+### التقنية
 
 | الطبقة | التقنية |
 |---|---|
-| واجهة المستخدم | Vue 3 / Progressive Web App (PWA) |
-| واجهة الخدمات | Python / FastAPI |
-| قاعدة البيانات المركزية | PostgreSQL |
-| العمل المحلي | تخزين متصفح مشفر لقائمة تسجيل العينات المدعومة |
-| النشر والتحقق | Docker / GitHub Actions |
-| التعريف والطباعة | QR / Barcode، وفق دعم الأجهزة والإعدادات |
+| الواجهة | Vue 3 / PWA |
+| API | Python / FastAPI |
+| قاعدة البيانات | PostgreSQL |
+| المزامنة المحلية المحدودة | تخزين متصفح مشفر لتسجيل العينة فقط |
+| التحقق والنشر | Docker / GitHub Actions |
+| التعريف | QR / Barcode |
 
-يمكن تثبيت واجهة PWA على الأجهزة المتوافقة، لكن ذلك **لا يعني وجود تطبيق Android أو iOS أصلي مستقل**.
+تطبيق PySide6/SQLite الموجود في المستودع تطبيق تاريخي منفصل، لا يحقق تكافؤ مسار BLS الفردي، وتشفير قاعدة بياناته ومرفقاته بالكامل غير مكتمل. لا يستخدم مع بيانات صحية حقيقية. ولا يعني وجود PWA توفر تطبيق Android أو iOS أصلي.
 
-### تطبيق سطح المكتب القديم
+### الاستضافة والاستمرارية
 
-يحتوي المستودع أيضاً على تطبيق PySide6/SQLite تاريخي لإدارة معاملات الاستلام. وهو ليس بديلاً مكافئاً لمسار BLS لتتبع العينة الفردية. تشفير قاعدة SQLite ومرفقاتها بالكامل غير مكتمل؛ لذلك لا يُعتمد هذا التطبيق لمعالجة بيانات صحية أو عينات حقيقية إلى حين إكمال التقييم الأمني أو استبعاده رسمياً من نطاق التشغيل.
+الهدف خادم مركزي داخل بيئة صحية/حكومية عراقية معتمدة وخادم استعادة في موقع منفصل. هذا هدف معماري وليس إثباتاً على نشر النسخ الاحتياطي أو replication أو failover. يجب عدم كشف PostgreSQL على الإنترنت، ويجب قياس RPO/RTO واختبار الاستعادة قبل اعتمادها.
 
-## الاستمرارية والاستضافة المستهدفة
+### موانع الإنتاج
 
-التصميم التشغيلي المستهدف هو **خادم مركزي داخل بيئة الجهة الصحية العراقية المعتمدة، مع خادم احتياطي في موقع جغرافي منفصل**، وربط المؤسسات عبر الشبكات الحكومية أو الخاصة المعتمدة. تفاصيل النسخ الاحتياطي والتكرار والتحويل إلى الموقع الاحتياطي أهداف تشغيلية موثقة، وليست دليلاً على أنها منشورة أو مفعلة حالياً.
+- MFA للحسابات الحساسة.
+- اختبار عزل المؤسسات والصلاحيات وIDOR.
+- ترحيلات PostgreSQL واختبارات التزامن ومنع التكرار.
+- نشر النسخ الاحتياطية المشفرة واختبار الاستعادة وموقع DR.
+- اعتماد أنواع العينات والنماذج ومسارات النقل.
+- اختبار ميداني للملصقات والطابعات والماسحات.
+- تجربة مضبوطة وموافقة خطية من الجهة الصحية المختصة.
 
-لا يُعرض PostgreSQL مباشرة على الإنترنت. ويجب اعتماد أهداف RPO/RTO بعد قياس الشبكة والطاقة وإجراء اختبارات استعادة وتحويل فعلية.
+لا تستخدم بيانات مرضى أو عينات حقيقية ولا تعلن الجاهزية الإنتاجية قبل إغلاق هذه الموانع بدليل موثق.
 
-## حالة التنفيذ وحدود الادعاءات
+### الوثائق الأساسية
 
-هذا المستودع في مرحلة إعادة التأهيل والتطوير. وجود كود أو اختبار لوظيفة لا يعني وحده اعتمادها تشغيلياً.
+- [العمارة التقنية | Architecture](ARCHITECTURE.md)
+- [سياسة الأمن | Security](SECURITY.md)
+- [ضوابط التشغيل والإصدار | Operations](docs/BLS_TRACK_OPERATIONS.md)
+- [خطة التأهيل | Rehabilitation plan](docs/BLS_TRACK_REHABILITATION_PLAN.md)
+- [معيار الواجهة | UI standard](docs/BLS_TRACK_UI_MODERNIZATION.md)
+- [دليل المستخدم | User guide](USER_GUIDE.md)
+- [دليل مسؤول النظام | Administrator guide](ADMIN_GUIDE.md)
+- [فهرس النماذج | Form catalogue](docs/BLS_TRACK_FORM_CATALOG.md)
+- [المساهمة | Contributing](CONTRIBUTING.md)
 
-**المتاح في مسار التطوير:** أساسيات تسجيل العينات الفردية والشحنات وسلسلة الحيازة، الهيكل التنظيمي، مسودات النماذج، واجهة PWA، ورموز التعريف، وقائمة تسجيل محلية مشفرة ضمن الحدود الموضحة أعلاه.
+## English
 
-**بوابات ما قبل الإنتاج التي يجب إغلاقها وإثباتها:** المصادقة متعددة العوامل للحسابات الحساسة، مراجعة الصلاحيات متعددة المؤسسات، تشفير البيانات والنسخ الاحتياطية، نشر النسخ الاحتياطي والتكرار في موقع منفصل، اختبار الاستعادة والتحويل، اعتماد النماذج من المختبرات المختصة، اختبار الأجهزة والطابعات، واختبار ميداني مضبوط. لا يُفهم من هذه القائمة أن تلك المتطلبات مكتملة.
+### Product definition and scope
 
-## بنية المستودع
+BLS-Track is a focused system for registering and tracking **individual laboratory specimens** and their chain of custody as they move between health centres, sectors and receiving laboratories. It manages specimen identity, shipments, handover and receipt, exceptions, associated forms and audit evidence.
 
-- `backend/` — خدمات API والمنطق الخلفي.
-- `frontend/` — واجهة Vue 3 / PWA.
-- `lab_system/` — تطبيق سطح المكتب التاريخي.
-- `docs/` — وثائق التشغيل والتأهيل والبناء.
-- `tests/` وملفات CI — اختبارات والتحقق الآلي.
-- `scripts/` و`installer/` — أدوات البناء والتثبيت.
+This project is **not a LIMS**. It does not perform laboratory tests, approve results, issue diagnoses or replace a laboratory information system.
 
-قد تتغير تفاصيل البنية مع استمرار إعادة التأهيل؛ راجع ملفات العمارة والتشغيل قبل تنفيذ أي نشر.
+### Intended capabilities
 
-## الوثائق الأساسية
+- Register each physical specimen with a unique identifier; never fabricate individual specimens from historical aggregate counts.
+- Group specimens into shipments and track sending and receiving organizations.
+- Record custody as append-only events; ordinary workflows must not edit or delete historical custody.
+- Support QR/barcodes without patient names, national IDs, phone numbers or diagnoses in their payloads.
+- Manage organizations in a hierarchy with server-enforced authorization scopes.
+- Manage versioned forms, including newborn screening NBS/DBS and primary-health-care laboratory forms. Forms are not clinically approved until the responsible authority approves them.
+- Provide aggregated operational reports and audit logs.
 
-- [دليل التشغيل وحدود الجاهزية](docs/BLS_TRACK_OPERATIONS.md)
-- [العمارة التقنية](ARCHITECTURE.md)
-- [سياسة الأمن](SECURITY.md)
-- [عقود API](API.md)
-- [دليل إدارة النظام](ADMIN_GUIDE.md)
-- [دليل المستخدم](USER_GUIDE.md)
-- [تكامل الأجهزة والباركود](DEVICE_INTEGRATION.md)
-- [سجل التغييرات](CHANGELOG.md)
-- [دليل المساهمة](CONTRIBUTING.md)
+### Connectivity boundary
 
-## التطوير والمساهمة
+The current workflow supports local specimen-registration requests in an encrypted queue with later synchronization. This is not full offline operation. Shipment dispatch, delivery/receipt confirmation and form submission require server connectivity in the current release. A local request is not centrally confirmed until acknowledged by the server.
 
-- لا تطور مباشرة على `main`.
-- استخدم فرع تطوير مستقل، واطلب مراجعة التغييرات قبل الدمج.
-- شغّل الاختبارات والفحوص على التغيير نفسه، وأرفق الدليل المناسب.
-- لا تضع بيانات مرضى أو عينات حقيقية أو كلمات مرور أو مفاتيح أو ملفات بيئة في المستودع أو تقارير CI.
-- لا تنفذ ترحيلاً أو حذفاً أو إعادة بناء لقاعدة البيانات الأصلية دون نسخة قابلة للاستعادة وخطة موثقة.
-- لا ترفع إصداراً أو تعلن الجاهزية الإنتاجية اعتماداً على نجاح البناء وحده.
+### Technology
 
-راجع [CONTRIBUTING.md](CONTRIBUTING.md) و[AGENTS.md](AGENTS.md) قبل المساهمة.
+| Layer | Technology |
+|---|---|
+| User interface | Vue 3 / PWA |
+| API | Python / FastAPI |
+| Database | PostgreSQL |
+| Limited local synchronization | Encrypted browser storage for specimen registration only |
+| Validation and delivery | Docker / GitHub Actions |
+| Identification | QR / Barcode |
 
-## الترخيص
+The repository also contains a legacy PySide6/SQLite application. It does not provide equivalent individual BLS specimen workflows, and full database/attachment encryption is incomplete. Do not use it with real health data. A PWA is not a native Android or iOS application.
 
-راجع ملف [LICENSE](LICENSE) لمعرفة شروط الاستخدام والتوزيع. يجب التحقق من الصفة القانونية والجهة المالكة وحق نشر اسمها قبل اعتماد أي بيان مؤسسي رسمي.
+### Hosting and continuity
+
+The target is a central service in an approved Iraqi public-sector/health environment with a recovery server at a separate site. This is a target architecture, not proof that backups, replication or failover are deployed. PostgreSQL must never be exposed directly to the public Internet. RPO/RTO must be measured and recovery tested before approval.
+
+### Production blockers
+
+- MFA for privileged accounts.
+- Organization-isolation, authorization and IDOR tests.
+- PostgreSQL migrations, concurrency and idempotency tests.
+- Deployed encrypted backups, verified restore and a DR site.
+- Approval of specimen types, forms and transport routes.
+- Field tests for labels, printers and scanners.
+- A controlled pilot and written approval from the responsible health authority.
+
+Do not use real patient/specimen data or claim production readiness until every blocker is closed with documented evidence.
+
+### Repository documentation
+
+See the links in the Arabic section above. The same documents contain the corresponding English requirements and instructions.
