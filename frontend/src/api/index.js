@@ -13,6 +13,7 @@ export const blsApi={
  specimenLabel:id=>client.get(`/bls/specimens/${id}/label.pdf`,{responseType:'blob'}),
  createSpecimen:d=>client.post('/bls/specimens',d),
  shipments:p=>client.get('/bls/shipments',{params:p||{}}),
+ shipmentReceipt:(id,paperSize='a5')=>client.get(`/bls/shipments/${id}/receipt.pdf`,{params:{paper_size:paperSize},responseType:'blob'}),
  createShipment:d=>client.post('/bls/shipments',d),
  receiveShipment:(id,d)=>client.post(`/bls/shipments/${id}/receive`,d),
  decideSpecimen:(id,d)=>client.post(`/bls/specimens/${id}/decision`,d),
