@@ -31,6 +31,9 @@ router = APIRouter(prefix="/auth", tags=["المصادقة"])
 
 
 def _auth_response(data: dict, request: Request, response: Response) -> dict:
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Pragma"] = "no-cache"
+    response.headers["Referrer-Policy"] = "no-referrer"
     if data.get("mfa_required"):
         return data
     if is_browser_api_request(request):
@@ -181,12 +184,16 @@ def mfa_status(current_user: User = Depends(get_current_user), db: Session = Dep
 
 @router.post("/mfa/enroll/start")
 def start_mfa_enrollment(
+    response: Response,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     if current_user.must_change_password:
         from app.core.exceptions import ForbiddenError
         raise ForbiddenError("يجب تغيير كلمة المرور قبل إعداد المصادقة الثنائية")
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Pragma"] = "no-cache"
+    response.headers["Referrer-Policy"] = "no-referrer"
     result = MFAService(db).start_enrollment(current_user)
     import base64
     from io import BytesIO
