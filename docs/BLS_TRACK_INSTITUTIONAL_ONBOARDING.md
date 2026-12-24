@@ -49,13 +49,15 @@ Public self-registration is intentionally disabled. Uncontrolled signup is unsui
 - User management supports server-side search, role/status filtering and pagination.
 - A system administrator can create accounts and assign organizations.
 - A supervisor can create employee and auditor accounts within the supervisor's subtree.
+- Newly provisioned accounts are marked to require a password change at first login.
+- Until the temporary password is changed, the backend denies permission-protected operational APIs; the profile and password-change endpoints remain available.
+- After a successful password change, the mandatory flag is cleared and the application reloads the authenticated profile before allowing normal navigation.
 - Login uses the existing backend authentication flow and browser session cookies.
 - Role permissions are resolved by the backend; hiding a button in the UI does not grant or revoke server permission.
 - Deactivation preserves user identity and historical custody/audit references.
 
 ### Not yet implemented
 
-- Mandatory password change at first login.
 - MFA/TOTP enrollment and recovery codes.
 - A time-limited invitation flow that lets a staff member activate an account without an administrator handing over a reusable temporary password.
 - A formally verified password-recovery process.
