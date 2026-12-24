@@ -25,6 +25,13 @@ from app.core.exceptions import NotFoundError, ValidationError
 from app.db.session import get_db
 from app.models.administrative_order_document import AdministrativeOrderDocument
 from app.services.administrative_order_service import AdministrativeOrderService
+from app.services.archive_crypto import (
+    ArchiveEncryptionError,
+    decrypt_archive_bytes,
+    encrypt_archive_bytes,
+    is_encrypted_archive,
+)
+from app.services.malware_scanner import MalwareDetected, MalwareScannerUnavailable, scan_bytes
 from app.models.user import User
 
 router = APIRouter(prefix="/administrative-orders", tags=["أرشيف الأوامر الإدارية"])
@@ -109,15 +116,19 @@ def _document_summary(document: AdministrativeOrderDocument) -> dict:
 
 
 def _assert_archive_security_ready() -> None:
-    """Fail closed in deployed environments until malware scanning and encrypted storage exist."""
+    """Fail closed in deployed environments unless scanning and authenticated encryption are configured."""
     if settings.environment.lower() in {"prod", "production", "staging"}:
-        raise HTTPException(
-            status_code=503,
-            detail=(
-                "رفع الأوامر الإدارية معطل في بيئات النشر حتى تفعيل الفحص الخادمي للبرمجيات "
-                "الخبيثة والتخزين المشفر وإثبات نجاحهما"
-            ),
-        )
+        if not settings.clamav_host or not settings.archive_encryption_key:
+            raise HTTPException(
+                status_code=503,
+                detail="أرشيف الأوامر الإدارية يتطلب تفعيل ClamAV ومفتاح تشفير التخزين قبل الاستخدام",
+            )
+        try:
+            # Validate key format before accepting an upload.
+            encrypt_archive_bytes(b"configuration-check", encoded_key=settings.archive_encryption_key,
+                                  storage_name="configuration-check")
+        except ArchiveEncryptionError as exc:
+            raise HTTPException(status_code=503, detail="مفتاح تشفير الأرشيف غير صالح") from exc
 
 
 async def _archive_order(
@@ -147,6 +158,21 @@ async def _archive_order(
     if len(payload) > MAX_DOCUMENT_BYTES:
         raise ValidationError("حجم المستند يجب ألا يتجاوز 10 ميغابايت")
     normalized, content_type, suffix = _normalize_document(payload, file.content_type or "")
+    if settings.clamav_host:
+        try:
+            scan_bytes(
+                normalized,
+                host=settings.clamav_host,
+                port=settings.clamav_port,
+                timeout=settings.clamav_timeout_seconds,
+            )
+        except MalwareDetected as exc:
+            raise HTTPException(status_code=422, detail="تم رفض الملف: اكتشف ClamAV محتوى ضاراً") from exc
+        except MalwareScannerUnavailable as exc:
+            raise HTTPException(status_code=503, detail="خدمة فحص الملفات غير متاحة؛ لم يتم حفظ المستند") from exc
+    elif settings.environment.lower() in {"prod", "production", "staging"}:
+        raise HTTPException(status_code=503, detail="فحص ClamAV غير مهيأ؛ لم يتم حفظ المستند")
+
     digest = hashlib.sha256(normalized).hexdigest()
 
     root = _storage_root()
@@ -156,12 +182,22 @@ async def _archive_order(
     if not target.is_relative_to(root):
         raise ValidationError("مسار التخزين غير صالح")
 
+    stored_payload = (
+        encrypt_archive_bytes(
+            normalized,
+            encoded_key=settings.archive_encryption_key,
+            storage_name=storage_name,
+        )
+        if settings.archive_encryption_key
+        else normalized
+    )
+
     fd, temporary_name = tempfile.mkstemp(prefix="order-", suffix=".tmp", dir=root)
     temporary = Path(temporary_name)
     try:
         os.fchmod(fd, 0o600)
         with os.fdopen(fd, "wb") as stream:
-            stream.write(normalized)
+            stream.write(stored_payload)
             stream.flush()
             os.fsync(stream.fileno())
         os.replace(temporary, target)
@@ -336,7 +372,22 @@ def download_administrative_order(
     path = _safe_document_path(document.path)
     if not path.is_file():
         raise NotFoundError("ملف الأمر الإداري غير موجود على الخادم")
-    payload = path.read_bytes()
+    stored_payload = path.read_bytes()
+    try:
+        if is_encrypted_archive(stored_payload):
+            if not settings.archive_encryption_key:
+                raise ArchiveEncryptionError("Archive encryption key is not configured")
+            payload = decrypt_archive_bytes(
+                stored_payload,
+                encoded_key=settings.archive_encryption_key,
+                storage_name=document.storage_name,
+            )
+        elif settings.environment.lower() in {"prod", "production", "staging"}:
+            raise ArchiveEncryptionError("Unencrypted archive blob rejected in deployed environment")
+        else:
+            payload = stored_payload
+    except ArchiveEncryptionError as exc:
+        raise HTTPException(status_code=409, detail="تعذر فك تشفير ملف الأمر الإداري والتحقق منه") from exc
     if len(payload) != document.size_bytes or hashlib.sha256(payload).hexdigest() != document.sha256_hash:
         raise HTTPException(status_code=409, detail="فشل التحقق من سلامة ملف الأمر الإداري")
     # Audit only after authorization and integrity checks succeed. Serve the
