@@ -163,6 +163,17 @@ class UserService:
             raise ValidationError("لا يمكن تعطيل المستخدم الحالي")
 
         target_role = role or user.role
+        leaving_responsibility = (
+            (organization_id is not None and organization_id != user.organization_id)
+            or status == "inactive"
+            or (employment_status is not None and employment_status != "active")
+        )
+        if leaving_responsibility:
+            assigned_org = self.db.query(Organization.id).filter(
+                Organization.responsible_user_id == user.id
+            ).first()
+            if assigned_org:
+                raise ValidationError("عيّن مسؤولاً بديلاً للمؤسسة أولاً قبل نقل الموظف أو تعطيله أو تغيير حالته الوظيفية")
         if organization_id is not None:
             self._validate_org(organization_id, target_role)
         elif target_role != "admin" and not user.organization_id:
