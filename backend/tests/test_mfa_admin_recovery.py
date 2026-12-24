@@ -252,7 +252,7 @@ def test_target_cannot_approve_and_requester_cannot_target_self(client, db):
     assert denied.status_code == 403
 
 
-def test_duplicate_pending_request_and_expired_request_are_rejected(client, db):
+def test_duplicate_pending_request_and_expired_request_are_rejected(client, db, monkeypatch):
     _, requester_secret, requester_token, requester_step, _ = _enroll_admin(
         client, db, "recovery-expiry-requester"
     )
@@ -279,9 +279,15 @@ def test_duplicate_pending_request_and_expired_request_are_rejected(client, db):
 
     row = db.query(MFAAdminRecoveryRequest).filter_by(id=request_id).one()
     from datetime import timedelta
+    from app.services import mfa_admin_recovery_service
 
-    row.expires_at = row.expires_at - timedelta(minutes=31)
+    row.expires_at = row.created_at + timedelta(seconds=1)
     db.commit()
+    monkeypatch.setattr(
+        mfa_admin_recovery_service,
+        "_utcnow",
+        lambda: row.created_at + timedelta(seconds=2),
+    )
 
     expired = client.post(
         f"/api/v1/auth/mfa/admin-recovery/requests/{request_id}/approve",
