@@ -12,6 +12,10 @@ concurrency:
 
 jobs:
   dependency-review:
+    # The dependency-review API compares against the PR base dependency graph.
+    # Stacked feature-branch PRs use the existing npm audit/pip-audit CI gates;
+    # run this API-backed comparison once a change targets the default branch.
+    if: github.event.pull_request.base.ref == 'main'
     name: Block high-severity vulnerable dependencies
     runs-on: ubuntu-latest
     steps:
