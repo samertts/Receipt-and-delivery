@@ -152,6 +152,21 @@ class UserService:
         user = self.repo.get(user_id)
         if not user:
             raise NotFoundError("المستخدم غير موجود")
+        if current_user is not None and current_user.role == "admin":
+            requested_role = role or user.role
+            if user.role != "admin" and any(
+                value is not None for value in (role, status, password, organization_id)
+            ):
+                raise ForbiddenError(
+                    "لا يجوز لمسؤول النظام ترقية حساب تشغيلي أو تعطيله أو تغيير مؤسسته "
+                    "أو كلمة مروره؛ تُدار هذه العمليات من خلال مشرف المؤسسة"
+                )
+            if user.role == "admin" and (
+                requested_role != "admin" or organization_id is not None
+            ):
+                raise ForbiddenError(
+                    "لا يجوز تحويل حساب مسؤول النظام إلى حساب تشغيلي أو ربطه بمؤسسة"
+                )
         if current_user is not None and current_user.role == "supervisor":
             if user.role not in {"user", "auditor"} or not user.organization_id:
                 raise ForbiddenError("لا يملك المشرف إدارة حسابات مديري النظام أو المشرفين")
@@ -274,6 +289,12 @@ class UserService:
             update_kwargs["password_hash"] = hash_password(password)
             update_kwargs["must_change_password"] = True
         if update_kwargs:
+            security_changed = any(
+                key in update_kwargs
+                for key in ("role", "status", "organization_id", "password_hash")
+            )
+            if security_changed:
+                update_kwargs["token_version"] = user.token_version + 1
             for field, value in update_kwargs.items():
                 setattr(user, field, value)
             self.db.flush()
@@ -296,6 +317,10 @@ class UserService:
         user = self.repo.get(user_id)
         if not user:
             raise NotFoundError("المستخدم غير موجود")
+        if current_user is not None and current_user.role == "admin" and user.role != "admin":
+            raise ForbiddenError(
+                "لا يجوز لمسؤول النظام تعطيل حساب تشغيلي؛ يتولى مشرف المؤسسة ذلك ضمن نطاقه"
+            )
         if current_user is not None and current_user.role == "supervisor":
             if user.role not in {"user", "auditor"} or not user.organization_id:
                 raise ForbiddenError("لا يملك المشرف تعطيل حسابات مديري النظام أو المشرفين")
@@ -317,6 +342,7 @@ class UserService:
                 raise ValidationError("لا يمكن حذف آخر مدير نظام")
         # Preserve user references in audit/custody records: disable instead of delete.
         user.status = "inactive"
+        user.token_version += 1
         log_audit(
             user_id=str(current_user.id) if current_user else "system",
             action_type="user_deactivated",
