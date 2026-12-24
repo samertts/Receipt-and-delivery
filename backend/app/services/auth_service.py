@@ -52,8 +52,12 @@ class AuthService:
             )
             raise UnauthorizedError("الحساب غير نشط")
 
-        access_token = create_access_token(sub=user.username, role=user.role, token_version=user.token_version)
-        refresh_token = create_refresh_token(sub=user.username, token_version=user.token_version)
+        access_token = create_access_token(
+            sub=user.username, role=user.role, token_version=user.token_version
+        )
+        refresh_token = create_refresh_token(
+            sub=user.username, token_version=user.token_version
+        )
         log_audit(
             user_id=str(user.id),
             action_type="login_success",
@@ -88,8 +92,12 @@ class AuthService:
 
         self._blacklist_token(token)
 
-        new_access = create_access_token(sub=user.username, role=user.role)
-        new_refresh = create_refresh_token(sub=user.username)
+        new_access = create_access_token(
+            sub=user.username, role=user.role, token_version=user.token_version
+        )
+        new_refresh = create_refresh_token(
+            sub=user.username, token_version=user.token_version
+        )
         log_audit(
             user_id=str(user.id),
             action_type="token_refreshed",
