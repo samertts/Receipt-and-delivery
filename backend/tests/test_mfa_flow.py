@@ -276,7 +276,7 @@ def test_mfa_pending_enrollment_expires_after_ten_minutes(client, db):
 
     credential = (
         db.query(UserMFA)
-        .filter(UserMFA.user_id == _data(login)["user"]["id"])
+        .filter(UserMFA.user_id == str(db.query(User).filter(User.username == "mfa-enrollment-expiry").one().id))
         .first()
     )
     assert credential is not None
