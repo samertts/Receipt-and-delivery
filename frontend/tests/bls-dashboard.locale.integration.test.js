@@ -70,6 +70,7 @@ describe('BLS dashboard bilingual interface', () => {
   })
 
   it('shows a retryable error without discarding the page shell', async () => {
+    setLocale('en')
     vi.mocked(blsApi.reportSummary).mockRejectedValueOnce(new Error('network down'))
     const wrapper = mountDashboard()
     await flushPromises()
