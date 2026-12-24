@@ -55,6 +55,15 @@ def test_alembic_upgrade_is_forward_only_and_preserves_seeded_data(tmp_path):
         user_columns = {row[1] for row in conn.execute("PRAGMA table_info(users)")}
         assert "must_change_password" in user_columns
         assert "token_version" in user_columns
+        assert conn.execute(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name='user_mfa'"
+        ).fetchone()
+        assert conn.execute(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name='mfa_challenges'"
+        ).fetchone()
+        assert conn.execute(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name='mfa_recovery_codes'"
+        ).fetchone()
         columns = {row[1] for row in conn.execute("PRAGMA table_info(sync_logs)")}
         assert "idempotency_key" in columns
         indexes = {
