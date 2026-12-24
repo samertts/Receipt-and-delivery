@@ -6,6 +6,7 @@ from pypdf import PdfReader
 from app.models.organization import Organization
 from app.models.specimen import ShipmentItem, Specimen, SpecimenShipment, SpecimenType
 from app.models.user import User
+from app.models.audit_log import AuditLog
 
 
 def test_shipment_receipt_pdf_download_is_scoped_and_uses_a5(client, admin_token, db):
@@ -39,6 +40,19 @@ def test_shipment_receipt_pdf_download_is_scoped_and_uses_a5(client, admin_token
     assert response.headers["content-type"] == "application/pdf"
     assert "attachment" in response.headers["content-disposition"].lower()
     assert response.content.startswith(b"%PDF")
+    audit = (
+        db.query(AuditLog)
+        .filter(
+            AuditLog.user_id == str(admin.id),
+            AuditLog.action_type == "shipment_receipt_downloaded",
+        )
+        .order_by(AuditLog.created_at.desc(), AuditLog.id.desc())
+        .first()
+    )
+    assert audit is not None
+    assert str(shipment.id) in audit.details
+    assert '"paper_size": "a5"' in audit.details
+    assert "LOCAL-REF" not in audit.details
 
     document = PdfReader(BytesIO(response.content))
     assert len(document.pages) >= 1
