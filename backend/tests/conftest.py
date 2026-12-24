@@ -83,6 +83,7 @@ def setup_db():
                 SELECT RAISE(ABORT, 'administrative order archive is append-only');
             END
         """)
+        connection.commit()
     try:
         yield
     finally:
