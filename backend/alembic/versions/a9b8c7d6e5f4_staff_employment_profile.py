@@ -19,9 +19,18 @@ def upgrade() -> None:
     op.add_column("users", sa.Column("employment_status", sa.String(length=24), nullable=False, server_default="active"))
     op.create_index("ix_users_employee_code", "users", ["employee_code"], unique=False)
     op.create_index("ix_users_employment_status", "users", ["employment_status"], unique=False)
+    op.add_column("organizations", sa.Column("responsible_user_id", sa.String(length=36), nullable=True))
+    op.create_foreign_key(
+        "fk_organizations_responsible_user_id_users",
+        "organizations", "users", ["responsible_user_id"], ["id"], ondelete="SET NULL"
+    )
+    op.create_index("ix_organizations_responsible_user_id", "organizations", ["responsible_user_id"], unique=False)
 
 
 def downgrade() -> None:
+    op.drop_index("ix_organizations_responsible_user_id", table_name="organizations")
+    op.drop_constraint("fk_organizations_responsible_user_id_users", "organizations", type_="foreignkey")
+    op.drop_column("organizations", "responsible_user_id")
     op.drop_index("ix_users_employment_status", table_name="users")
     op.drop_index("ix_users_employee_code", table_name="users")
     op.drop_column("users", "employment_status")
