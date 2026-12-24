@@ -192,11 +192,16 @@ def analyze_staff_workbook(
         matched_count, header_row, headers = best
         mapping = suggest_column_mapping(headers)
         non_empty_rows = 0
-        for row in worksheet.iter_rows(min_row=header_row + 1, values_only=True):
+        physical_last_row = worksheet.max_row or header_row
+        if physical_last_row - header_row > max_rows:
+            raise ValueError(f"عدد الصفوف يتجاوز الحد المسموح ({max_rows})")
+        for row in worksheet.iter_rows(
+            min_row=header_row + 1,
+            max_row=min(physical_last_row, header_row + max_rows),
+            values_only=True,
+        ):
             if any(value not in (None, "") for value in row):
                 non_empty_rows += 1
-                if non_empty_rows > max_rows:
-                    raise ValueError(f"عدد السجلات يتجاوز الحد المسموح ({max_rows})")
         return {
             "sheet_name": worksheet.title,
             "header_row": header_row,
