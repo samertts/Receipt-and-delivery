@@ -120,6 +120,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       DATABASE_URL: postgresql+psycopg://lab_user:lab_pass@localhost:5432/lab_txn
+      REDIS_URL: redis://localhost:6379/0
       ENVIRONMENT: test
     services:
       postgres:
@@ -132,6 +133,15 @@ jobs:
           - 5432:5432
         options: >-
           --health-cmd "pg_isready -U lab_user -d lab_txn"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      valkey:
+        image: valkey/valkey:9.2.2-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "valkey-cli ping"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
@@ -402,6 +412,35 @@ jobs:
         run: |
           alembic -c backend/alembic.ini upgrade head --sql > alembic-upgrade.sql
           test -s alembic-upgrade.sql
+
+      - name: Verify real Valkey atomic rate limiting
+        run: |
+          python - <<'PY'
+          import hashlib
+          import os
+          import uuid
+          from concurrent.futures import ThreadPoolExecutor
+
+          import redis
+          from app.core.security import RedisRateLimiter
+
+          client = redis.from_url(os.environ["REDIS_URL"], decode_responses=True)
+          assert client.ping() is True
+
+          key = f"ci-valkey-concurrency:{uuid.uuid4().hex}"
+          limiter = RedisRateLimiter(max_requests=5, window_seconds=60, redis_client=client)
+          with ThreadPoolExecutor(max_workers=25) as pool:
+              results = list(pool.map(lambda _: limiter.is_rate_limited(key), range(25)))
+
+          allowed = results.count(False)
+          limited = results.count(True)
+          assert allowed == 5, (allowed, limited)
+          assert limited == 20, (allowed, limited)
+
+          digest = hashlib.sha256(key.encode("utf-8")).hexdigest()
+          client.delete(f"bls:api-rate-limit:{digest}")
+          print("Valkey shared atomic limiter concurrency: verified (5 allowed, 20 limited)")
+          PY
 
       - name: Backend Tests with Coverage
         run: |
