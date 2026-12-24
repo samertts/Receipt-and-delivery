@@ -184,6 +184,7 @@ class MFAService:
             self.db.commit()
             raise UnauthorizedError("رمز المصادقة غير صحيح")
         credential.enabled = True
+        user.token_version += 1
         credential.enrollment_attempts = 0
         credential.enrollment_locked_until = None
         credential.last_totp_step = matched_step
