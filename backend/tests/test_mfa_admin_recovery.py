@@ -220,7 +220,7 @@ def test_requester_cannot_self_approve_and_reject_keeps_target_mfa(client, db):
 
 
 def test_target_cannot_approve_and_requester_cannot_target_self(client, db):
-    requester, requester_secret, requester_token, requester_step = _enroll_admin(
+    requester, requester_secret, requester_token, requester_step, _ = _enroll_admin(
         client, db, "recovery-self-target"
     )
     self_target = client.post(
@@ -248,11 +248,11 @@ def test_target_cannot_approve_and_requester_cannot_target_self(client, db):
 
 
 def test_duplicate_pending_request_and_expired_request_are_rejected(client, db):
-    requester, requester_secret, requester_token, requester_step = _enroll_admin(
+    requester, requester_secret, requester_token, requester_step, _ = _enroll_admin(
         client, db, "recovery-expiry-requester"
     )
     target, _, _, _, _ = _enroll_admin(client, db, "recovery-expiry-target")
-    approver, approver_secret, approver_token, approver_step = _enroll_admin(
+    approver, approver_secret, approver_token, approver_step, _ = _enroll_admin(
         client, db, "recovery-expiry-approver"
     )
 
