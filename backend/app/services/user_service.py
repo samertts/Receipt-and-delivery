@@ -136,14 +136,18 @@ class UserService:
             raise NotFoundError("المستخدم غير موجود")
         if current_user is not None and current_user.role == "admin":
             requested_role = role or user.role
-            if requested_role != "admin" or organization_id is not None or password is not None:
+            if user.role != "admin" and any(
+                value is not None for value in (role, status, password, organization_id)
+            ):
                 raise ForbiddenError(
-                    "لا يجوز لمسؤول النظام تحويل حساب إداري إلى حساب تشغيلي أو ربطه بمؤسسة "
-                    "أو تعيين كلمة مرور لحساب تشغيلي"
+                    "لا يجوز لمسؤول النظام ترقية حساب تشغيلي أو تعطيله أو تغيير مؤسسته "
+                    "أو كلمة مروره؛ تُدار هذه العمليات من خلال مشرف المؤسسة"
                 )
-            if user.role != "admin" and status is not None:
+            if user.role == "admin" and (
+                requested_role != "admin" or organization_id is not None
+            ):
                 raise ForbiddenError(
-                    "تعطيل الحسابات التشغيلية من اختصاص مشرف المؤسسة ضمن نطاقه"
+                    "لا يجوز تحويل حساب مسؤول النظام إلى حساب تشغيلي أو ربطه بمؤسسة"
                 )
         if current_user is not None and current_user.role == "admin" and user.role != "admin":
             raise ForbiddenError(
