@@ -172,3 +172,46 @@ At the 2026-12-25 snapshot, several latest runs were queued and multiple earlier
 - Recent GitHub Actions runs were inspected. Several were queued and earlier runs cancelled; no unverified pass is claimed.
 
 **Maintainer note:** This document is a living control register, not a production certificate. Update the snapshot and evidence links after each material change.
+
+
+## 9. Deep review addendum — 2026-12-25 / ملحق التدقيق المعمق
+
+This addendum supersedes the earlier 23-open-PR snapshot for current status. A fresh GitHub query returned **25 open PRs** after PRs #58, #59, and #60 were opened. The original count of 23 remains historically accurate for the earlier 07:33 snapshot.
+
+### PR #23 exact-head CI evidence
+- Reviewed the latest PR #23 head: `a88247faad0b39824d10b6c120390ff9d6b38a81`.
+- Workflow run [51748174272](https://github.com/samertts/Receipt-and-delivery/actions/runs/51748174272) executed the legacy/root test suite: **1,597 passed, 2 failed**.
+- Both failures are stale expectations that the legacy desktop bootstrap helper creates a default password when `LAB_ADMIN_PASSWORD` is absent. The current implementation correctly fails closed.
+- Lint, Bandit, pip-audit, frontend integration tests and frontend production build passed in that run. Backend PostgreSQL/Valkey integration steps had passed through the shared Valkey concurrency gate when inspected, but the workflow was later cancelled before a final all-jobs conclusion. Do not claim full PR #23 CI success.
+- PR #59 adds test-only fixes: explicitly provide a test secret for the bootstrap test and assert that missing configuration raises `ValidationError`. It is draft and CI is pending.
+- PR #23 contains persistent TOTP MFA, AES-GCM secret encryption, one-time hashed recovery codes, challenge expiry/replay protection and admin/supervisor enforcement in production/staging. This supersedes earlier statements that MFA had no implementation. However administrative reset/recovery, dedicated MFA rate limits, multi-worker PostgreSQL rehearsal, backup/restore and rollout acceptance remain incomplete. See ADR-004 and PR #49.
+
+### Confirmed legacy sync data-scope bypass
+- `/api/sync/pull` and `/api/v1/sync/pull` call `SyncRepository.find_since()`, which queries the global `sync_logs` table and filters only by optional device/branch strings.
+- `SyncLog` has no organization or authenticated-user ownership columns. The API is admin-only, but the BLS authorization model deliberately gives infrastructure administrators an empty patient/specimen data scope. The generic sync API therefore bypasses the intended data-scope boundary if used in a shared deployment.
+- PR #60 adds a fail-closed HTTP 410 gate for all generic legacy sync push/pull/status endpoints outside local development/test environments. It retains local compatibility and directs BLS specimen offline registration to its dedicated endpoint. PR #60 is draft and CI is pending.
+- A future multi-tenant sync service must bind every queued command to an authenticated user, registered device, organization, authorized entity type, and scoped cursor. Legacy rows without ownership must not be exposed by default.
+
+### Offline storage boundary
+- The current PWA offline queue supports specimen creation only. Dispatch, receipt, form submission and custody transfer are not accepted as offline-confirmed operations.
+- IndexedDB stores AES-GCM ciphertext and a non-extractable WebCrypto key. This reduces exposure from a database-only copy but is not a defense against same-origin script compromise, XSS, or an already-unlocked user session. Maintain strict CSP, dependency review, device OS locking, and queue ownership checks.
+- The cached profile expires after 24 hours according to the client clock and is only a local UI convenience. It does not grant server access; the server revalidates authentication and organization scope when queued work is submitted. Offline revocation cannot be immediate until reconnection.
+
+### UI modernization status
+- PR #25 is still a draft stacked on PR #23. It adds bilingual BLS locale dictionaries and localization tests for the dashboard and operational pages, along with RTL/LTR and responsive layout work.
+- Do not claim all pages are translated or fully tested until exact-head CI proves it. The UI branch must be rebased/validated on the accepted PR #23 head before integration.
+
+### Updated open PR count
+At the latest check on 2026-12-25 there were 25 open PRs. Newly added:
+- #58 — canonical project control center (this document), draft against `main`.
+- #59 — legacy bootstrap test alignment, draft against `feature/bls-track-specimen-v2`.
+- #60 — disable unscoped legacy sync outside local environments, draft against `feature/bls-track-specimen-v2`.
+
+### Updated immediate actions
+1. Let one exact-head CI cycle complete for PR #59 and PR #60; avoid repeated pushes that cancel active runs.
+2. Re-run PR #23 after the test fixes are incorporated; require final success for every required job.
+3. Review PR #55 against PR #23 to ensure the bootstrap fail-closed fix is present in the eventual integration chain.
+4. Keep generic legacy sync disabled in shared environments until tenant/device-scoped sync is implemented and tested.
+5. Continue reviewing specimen, shipment, form, report, attachment and export endpoints for complete organization-scope enforcement.
+6. Reconcile PR #25, #26 and the security/documentation stack only after the base specimen branch has a validated exact-head commit.
+7. Refresh this document after each verified state change; the GitHub repository remains the source of truth.
