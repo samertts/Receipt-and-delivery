@@ -29,10 +29,10 @@ The system is specimen-first. Do not convert legacy aggregate transaction record
 - Default branch is `main`.
 - The repository contains legacy PySide6/SQLite desktop software and a newer FastAPI/PostgreSQL + Vue 3 PWA application.
 - The current BLS specimen implementation is being developed on `feature/bls-track-specimen-v2`, proposed by draft PR #23 against `main`.
-- At this snapshot there are **23 open pull requests** in the repository; they are drafts and must not be assumed merge-ready.
+- At this snapshot there are **24 open pull requests** in the repository (including this control-center PR); they are drafts and must not be assumed merge-ready.
 - Many PRs are stacked on other feature branches. Merge by dependency order, never by creation date or in parallel without checking base/head relationships.
 
-المستودع يحتوي تطبيق سطح مكتب قديم PySide6/SQLite وتطبيق BLS أحدث باستخدام FastAPI/PostgreSQL وVue 3 PWA. التطوير الأساسي للعينات موجود في الفرع `feature/bls-track-specimen-v2) وطلب الدمج #23 باتجاه `main`. يوجد 23 طلب دمج مفتوحاً في لقطة هذا التاريخ، وجميعها مسودات؛ لا تعتبر جاهزة للدمج تلقائياً. كثير منها يعتمد على فروع أخرى، لذلك يكون الدمج حسب الاعتماديات وليس حسب تاريخ الإنشاء.
+المستودع يحتوي تطبيق سطح مكتب قديم PySide6/SQLite وتطبيق BLS أحدث باستخدام FastAPI/PostgreSQL وVue 3 PWA. التطوير الأساسي للعينات موجود في الفرع `feature/bls-track-specimen-v2) وطلب الدمج #23 باتجاه `main`. يوجد 24 طلب دمج مفتوحاً بعد إضافة طلب مركز التحكم #58، وجميعها مسودات؛ لا تعتبر جاهزة للدمج تلقائياً. كثير منها يعتمد على فروع أخرى، لذلك يكون الدمج حسب الاعتماديات وليس حسب تاريخ الإنشاء.
 
 ## 3. Open PR inventory / جرد طلبات الدمج المفتوحة
 
@@ -62,6 +62,7 @@ All entries below were observed open and draft on 2026-12-25. Recheck exact head
 | #55 | Fail-closed desktop admin bootstrap; stop credential logging | `security/admin-bootstrap-secret-2026-12` | `feature/bls-track-specimen-v2` |
 | #56 | Active organization scope and refresh-token revocation | `security/auth-session-org-scope-2026` | `feature/bls-ui-modernization-2026` |
 | #57 | PostgreSQL append-only audit log enforcement | `security/audit-log-immutability-2026` | `feature/bls-ui-modernization-2026` |
+| #58 | Canonical bilingual project control center | `docs/project-control-center-2026-12` | `main` |
 
 ### Dependency-aware integration plan / خطة الدمج حسب الاعتماديات
 
@@ -165,7 +166,7 @@ At the 2026-12-25 snapshot, several latest runs were queued and multiple earlier
 ## 8. Evidence log / سجل الأدلة
 
 - Repository metadata and default branch checked on 2026-12-25.
-- Open PR inventory fetched from GitHub on 2026-12-25; all 23 listed PRs were open drafts at snapshot time.
+- Open PR inventory fetched from GitHub on 2026-12-25; the 23 pre-existing PRs plus #58 were open drafts at the time of this update.
 - Issue #24 fetched on 2026-12-25 and used as the detailed production blocker register.
 - `README.md`, `SECURITY.md`, and `ARCHITECTURE.md` on `main` were inspected. The README still contained insecure legacy default-admin guidance at snapshot time.
 - Recent GitHub Actions runs were inspected. Several were queued and earlier runs cancelled; no unverified pass is claimed.
