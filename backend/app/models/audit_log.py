@@ -22,7 +22,7 @@ class AuditLog(UUIDMixin, TimestampMixin, Base):
     machine_name: Mapped[str] = mapped_column(String(100), default="")
     changes_json: Mapped[str] = mapped_column(Text, default="")
     prev_hash: Mapped[str] = mapped_column(String(64), default="")
-    chain_sequence: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    chain_sequence: Mapped[int] = mapped_column(BigInteger, nullable=False)
     # Nullable only for immutable legacy rows written before full-entry hashing.
     entry_hash: Mapped[str | None] = mapped_column(String(64), nullable=True, default=None)
 
