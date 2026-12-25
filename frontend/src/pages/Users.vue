@@ -20,6 +20,31 @@
       </form>
     </section>
 
+    <section v-if="canManage" class="rounded-xl border border-slate-200 bg-white p-4">
+      <details>
+        <summary class="cursor-pointer font-semibold text-slate-800">مساعد تحليل ملف ملاكات المختبرات | Staff Roster Spreadsheet Assistant</summary>
+        <p class="mt-2 text-sm text-slate-600">يعالج الملف داخل خادم BLS-Track ويحلل عناوين الأعمدة فقط؛ لا تُرسل البيانات إلى خدمات ذكاء اصطناعي خارجية ولا تُحفظ صفوف الموظفين. لا ينشئ حسابات ولا يفعّل أي موظف. الحد الحالي 5 ميغابايت و20 ألف سجل و200 عمود.
+        The file is analyzed inside the BLS-Track server. Only column headings are mapped; no third-party AI service receives the workbook and staff rows are not stored or returned. No accounts are created or activated. Current limits: 5 MB, 20,000 rows and 200 columns.</p>
+        <form class="mt-3 flex flex-wrap items-center gap-2" @submit.prevent="analyzeStaffFile">
+          <input type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" @change="selectStaffFile" class="min-w-0 flex-1 text-sm"/>
+          <button type="submit" :disabled="!staffFile || analyzingImport" class="rounded-lg bg-slate-800 px-4 py-2 text-sm text-white disabled:opacity-50">{{analyzingImport?'جارٍ التحليل...':'تحليل الملف | Analyze workbook'}}</button>
+        </form>
+        <div v-if="importAnalysis" class="mt-4 space-y-3">
+          <div class="flex flex-wrap gap-3 text-sm"><span>ورقة العمل | Sheet: <b>{{importAnalysis.sheet_name}}</b></span><span>صف العناوين | Header row: <b>{{importAnalysis.header_row}}</b></span><span>عدد السجلات | Data rows: <b>{{importAnalysis.data_rows}}</b></span></div>
+          <div class="overflow-x-auto rounded-lg border">
+            <table class="w-full min-w-[620px] text-right text-sm">
+              <thead class="bg-slate-50"><tr><th class="p-2">عمود Excel | Source column</th><th class="p-2">الحقل المقترح | Suggested field</th><th class="p-2">الثقة | Confidence</th><th class="p-2">الحالة | Status</th></tr></thead>
+              <tbody><tr v-for="column in importAnalysis.mapping.columns" :key="column.column_index" class="border-t"><td class="p-2">{{column.source_header || 'عمود فارغ'}}</td><td class="p-2">{{staffFieldLabel(column.suggested_field)}}</td><td class="p-2 font-mono">{{Math.round(column.confidence*100)}}%</td><td class="p-2">{{staffMappingStatus(column.status)}}</td></tr></tbody>
+            </table>
+          </div>
+          <p v-if="importAnalysis.mapping.missing_required_fields.length" class="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">حقول أساسية تحتاج إلى مطابقة يدوية: {{importAnalysis.mapping.missing_required_fields.map(staffFieldLabel).join('، ')}}</p>
+          <p v-else class="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">تم التعرف على الحقول الأساسية مبدئياً؛ يجب مراجعة المطابقة قبل أي استيراد.</p>
+          <p class="text-xs text-slate-500">لم تُعرض بيانات الموظفين في نتيجة التحليل ولم تُنشأ حسابات. الاستيراد والتفعيل والموافقة الإدارية مراحل منفصلة تتطلب اعتماداً وتحققاً مستقلاً.
+        Staff row values are not returned and no accounts are created. Import, activation and supervisor approval are separate workflows requiring independent authorization and verification.</p>
+        </div>
+      </details>
+    </section>
+
     <section class="flex flex-wrap gap-2 rounded-xl border border-slate-200 bg-white p-3">
       <input v-model.trim="search" @keydown.enter.prevent="loadUsers(1)" placeholder="بحث باسم المستخدم أو الاسم الكامل" class="min-w-[220px] flex-1 rounded-lg border p-2 text-sm" />
       <button @click="loadUsers(1)" class="rounded-lg border px-4 py-2 text-sm">بحث</button>
@@ -71,6 +96,9 @@ const notice = ref('')
 const search = ref('')
 const roleFilter = ref('')
 const statusFilter = ref('')
+const staffFile = ref(null)
+const importAnalysis = ref(null)
+const analyzingImport = ref(false)
 const canManage = computed(() => auth.hasPermission('manage_users'))
 const form = reactive({ username:'', full_name:'', password:'', role:'user', organization_id:'' })
 const filteredUsers = computed(() => users.value)
@@ -94,6 +122,16 @@ async function loadOrganizations() {
   const response=await organizationsApi.list({page:1,limit:100,active_only:true,q:organizationSearch.value.trim()})
   const rows=Array.isArray(response.data)?response.data:(response.data?.items || [])
   organizations.value=rows.filter(o=>o.status==='active')
+}
+function selectStaffFile(event) { staffFile.value=event.target.files?.[0] || null;importAnalysis.value=null }
+function staffFieldLabel(field) { return ({full_name:'الاسم الكامل',employee_code:'الرقم الوظيفي',designation:'العنوان الوظيفي',specialty:'الاختصاص',organization_code:'رمز المؤسسة',username:'اسم المستخدم'})[field] || 'غير محدد' }
+function staffMappingStatus(status) { return ({matched:'مطابقة تلقائية أولية',needs_review:'تحتاج مراجعة',ambiguous_duplicate:'تعارض بين أعمدة',ignored_sensitive:'تم تجاهل حقل حساس',unmapped:'غير معروف',empty:'فارغ'})[status] || status }
+async function analyzeStaffFile() {
+  if (!staffFile.value) return
+  analyzingImport.value=true;error.value='';importAnalysis.value=null
+  try { const response=await usersApi.analyzeImport(staffFile.value);importAnalysis.value=response.data;notice.value='اكتمل تحليل عناوين الملف دون إنشاء حسابات.' }
+  catch(e) { error.value=e.apiMessage || 'تعذر تحليل ملف Excel.' }
+  finally { analyzingImport.value=false }
 }
 async function createUser() {
   saving.value=true;error.value='';notice.value=''

@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta, timezone
+import secrets
 from typing import Optional
 
 from app.core.jwt_compat import JWTError, jwt
@@ -46,6 +47,7 @@ def create_access_token(
         "exp": exp,
         "iat": datetime.now(timezone.utc),
         "type": "access",
+        "jti": secrets.token_urlsafe(16),
         "tv": token_version,
     }
     return jwt.encode(
@@ -62,6 +64,7 @@ def create_refresh_token(sub: str, token_version: int = 0) -> str:
         "exp": exp,
         "iat": datetime.now(timezone.utc),
         "type": "refresh",
+        "jti": secrets.token_urlsafe(16),
         "tv": token_version,
     }
     return jwt.encode(

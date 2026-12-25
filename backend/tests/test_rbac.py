@@ -141,6 +141,12 @@ class TestRBAC:
 
         admin = db.query(User).filter(User.username == "admin").one()
         assert data_access_scope(db, admin) == set()
+
+        response = client.get(
+            "/api/bls/specimens",
+            headers={"Authorization": f"Bearer {admin_token}"},
+        )
+        assert response.status_code == 403
         response = client.get(
             "/api/bls/specimens",
             headers={"Authorization": f"Bearer {admin_token}"},
