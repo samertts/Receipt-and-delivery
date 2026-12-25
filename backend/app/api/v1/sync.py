@@ -6,11 +6,34 @@ from sqlalchemy.orm import Session
 
 from app.api.container_deps import get_sync_service
 from app.api.deps import require_permission
+from app.core.config import settings
+from app.core.exceptions import AppException
 from app.core.response_envelope import wrap_response
 from app.db.session import get_db
 from app.models.user import User
 
 router = APIRouter(prefix="/sync", tags=["المزامنة"])
+
+
+def _ensure_legacy_sync_enabled() -> None:
+    """Fail closed for unscoped legacy sync outside local development and tests.
+
+    The generic SyncLog store has no tenant or user ownership columns. In a
+    shared environment, its pull endpoint can expose another institution's
+    queued payloads. BLS specimen offline registration uses dedicated,
+    organization-scoped specimen endpoints instead.
+    """
+    environment = settings.environment.strip().lower()
+    if environment not in {"development", "dev", "test"}:
+        raise AppException(
+            status_code=410,
+            detail=(
+                "المزامنة العامة القديمة غير متاحة في البيئات المشتركة؛ "
+                "استخدم مسارات BLS-Track المخصصة للعينات إلى حين اعتماد "
+                "مزامنة متعددة المؤسسات ومقيدة بهوية الجهاز والمؤسسة."
+            ),
+            error_code="LEGACY_SYNC_DISABLED",
+        )
 
 
 class SyncEntry(BaseModel):
