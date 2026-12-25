@@ -18,7 +18,7 @@ from app.models.sync_log import SyncLog
 from app.models.transaction import Transaction
 from app.models.transaction_item import TransactionItem
 from app.models.user import User
-from app.models.user_mfa import MFAChallenge, MFARecoveryCode, UserMFA
+from app.models.user_mfa import MFAAdminRecoveryRequest, MFAChallenge, MFARecoveryCode, UserMFA
 
 __all__ = [
     "Attachment",
@@ -40,6 +40,7 @@ __all__ = [
     "TransactionItem",
     "User",
     "UserMFA",
+    "MFAAdminRecoveryRequest",
     "MFAChallenge",
     "MFARecoveryCode",
 ]
