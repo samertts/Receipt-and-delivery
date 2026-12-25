@@ -19,7 +19,7 @@ Until a formally delegated central catalogue authority and its scoped publishing
 1. Read access to active and inactive specimen type definitions remains available to authorized operational roles.
 2. Create and status-change operations on the global specimen type catalogue are restricted to the platform administrator role.
 3. Platform administration permission does not grant access to operational specimen or patient-level data. The existing data-access boundary remains unchanged.
-4. Every catalogue change must be attributable to a named administrator through the existing audit controls.
+4. Catalogue creation and activation/deactivation changes are recorded in the append-only audit chain with the acting administrator and before/after status. Audit failure aborts the catalogue change.
 5. Deactivation is preferred to deletion so historical specimens and custody records retain their reference semantics.
 6. This decision is an interim control. It does not establish that platform administrators are the permanent clinical approvers of specimen rules.
 
@@ -47,6 +47,7 @@ This future model requires a separate ADR, approval matrix and migration plan. I
 Regression tests must prove:
 - Supervisor create is denied.
 - Supervisor activation/deactivation is denied.
-- Administrator create and status changes remain available.
+- Administrator create and status changes remain available and are written to the append-only audit chain.
+- Audit persistence failure rolls back the associated catalogue mutation.
 - Supervisor read access remains available.
 - The administrator role still has no operational specimen-data read scope.
