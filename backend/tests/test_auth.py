@@ -1,4 +1,4 @@
-from app.services.security import create_access_token, hash_password, verify_password
+from app.services.security import create_access_token, create_refresh_token, hash_password, verify_password
 
 
 def _cookie_from_response(response, name):
@@ -30,6 +30,15 @@ class TestPasswordHashing:
 
 
 class TestTokenCreation:
+    def test_access_and_refresh_tokens_have_unique_identifiers(self):
+        access_a = create_access_token(sub="same-user", role="admin")
+        access_b = create_access_token(sub="same-user", role="admin")
+        refresh_a = create_refresh_token(sub="same-user")
+        refresh_b = create_refresh_token(sub="same-user")
+
+        assert access_a != access_b
+        assert refresh_a != refresh_b
+
     def test_create_access_token(self):
         token = create_access_token(sub="admin", role="admin")
         assert isinstance(token, str)

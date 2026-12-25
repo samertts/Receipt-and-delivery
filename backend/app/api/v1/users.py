@@ -1,12 +1,23 @@
-from fastapi import APIRouter, Depends, Query, Request
+import hashlib
+import io
+import json
+import zipfile
+from pathlib import PurePosixPath
+
+from fastapi import APIRouter, Depends, File, Query, Request, UploadFile
 from sqlalchemy.orm import Session
+from openpyxl.utils.exceptions import InvalidFileException
+from xml.etree.ElementTree import ParseError
 
 from app.api.container_deps import get_user_service
 from app.api.deps import require_permission
+from app.core.audit import log_audit
+from app.core.exceptions import ValidationError
 from app.core.response_envelope import paginated_response
 from app.db.session import get_db
 from app.models.user import User
 from app.schemas.auth import UserCreate, UserResponse, UserUpdate
+from app.services.staff_excel_assistant import analyze_staff_workbook
 
 router = APIRouter(prefix="/users", tags=["المستخدمين"])
 
@@ -51,6 +62,74 @@ def create_user(
         request=request,
         current_user=current_user,
     )
+
+
+@router.post("/import/analysis")
+async def analyze_staff_import_file(
+    request: Request,
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("manage_users")),
+):
+    """Analyze XLSX structure in-process; never creates accounts or calls external AI."""
+    filename = (file.filename or "").casefold()
+    if not filename.endswith(".xlsx"):
+        raise ValidationError("ارفع ملف Excel بصيغة XLSX فقط؛ ملفات XLS وXLSM غير مدعومة")
+    payload = await file.read(5 * 1024 * 1024 + 1)
+    if not payload or len(payload) > 5 * 1024 * 1024:
+        raise ValidationError("حجم ملف Excel يجب ألا يتجاوز 5 ميغابايت")
+    try:
+        with zipfile.ZipFile(io.BytesIO(payload)) as archive:
+            entries = archive.infolist()
+            names = [entry.filename for entry in entries]
+            if len(entries) > 200 or len(names) != len(set(names)):
+                raise ValidationError("ملف Excel يحتوي مكونات مكررة أو عدداً غير مقبول من المكونات")
+            if any(
+                entry.flag_bits & 0x1
+                or PurePosixPath(entry.filename).is_absolute()
+                or ".." in PurePosixPath(entry.filename).parts
+                for entry in entries
+            ):
+                raise ValidationError("مسارات أو مكونات ملف Excel غير مسموحة")
+            blocked_prefixes = ("xl/externalLinks/", "xl/embeddings/", "xl/activeX/")
+            if any(
+                name.startswith(blocked_prefixes)
+                or name in {"xl/connections.xml", "xl/vbaProject.bin"}
+                for name in names
+            ):
+                raise ValidationError("الروابط الخارجية والمحتوى النشط غير مدعوم في ملفات الموظفين")
+            uncompressed_size = sum(entry.file_size for entry in entries)
+            compressed_size = max(1, sum(entry.compress_size for entry in entries))
+            if uncompressed_size > 50 * 1024 * 1024 or uncompressed_size / compressed_size > 150:
+                raise ValidationError("محتوى ملف Excel مضغوط بصورة غير آمنة أو يتجاوز الحد المسموح")
+            if "[Content_Types].xml" not in names or "xl/workbook.xml" not in names:
+                raise ValidationError("الملف المرفوع ليس مصنف XLSX صالحاً")
+            if archive.testzip() is not None:
+                raise ValidationError("ملف Excel تالف؛ فشل فحص سلامة مكوناته")
+        analysis = analyze_staff_workbook(io.BytesIO(payload))
+    except ValidationError:
+        raise
+    except (zipfile.BadZipFile, InvalidFileException, ParseError, KeyError, OSError, TypeError, ValueError) as exc:
+        raise ValidationError("تعذر قراءة ملف Excel؛ تحقق من سلامة المصنف والعناوين") from exc
+    analysis["account_creation_performed"] = False
+    analysis["approval_required"] = True
+    log_audit(
+        user_id=str(current_user.id),
+        action_type="staff_workbook_analysis",
+        request=request,
+        details=json.dumps(
+            {
+                "file_size_bytes": len(payload),
+                "sha256": hashlib.sha256(payload).hexdigest(),
+                "data_rows": int(analysis.get("data_rows", 0)),
+                "account_creation_performed": False,
+                "approval_required": True,
+            },
+            sort_keys=True,
+        ),
+        db=db,
+    )
+    return analysis
 
 
 @router.get("/{user_id}", response_model=UserResponse)

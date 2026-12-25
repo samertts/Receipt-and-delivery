@@ -21,6 +21,8 @@ from reportlab.lib.utils import ImageReader
 from reportlab.pdfgen import canvas
 
 from app.api.deps import require_permission
+from app.core.config import settings
+from app.core.audit import log_audit
 from app.core.exceptions import ConflictError, ForbiddenError, NotFoundError, ValidationError
 from app.db.session import get_db
 from app.domain.specimen_workflow import (
@@ -43,6 +45,7 @@ from app.models.specimen import (
     SpecimenType,
 )
 from app.models.user import User
+from app.services.shipment_receipt_pdf import generate_shipment_receipt_pdf
 from app.services.specimen_service import SpecimenService
 from app.services.organization_access import (
     organization_ancestors,
@@ -761,6 +764,140 @@ def list_shipments(
     total = query.count()
     rows = query.order_by(SpecimenShipment.created_at.desc()).offset((page - 1) * limit).limit(limit).all()
     return {"items": [_shipment_dict(db, row) for row in rows], "total": total, "page": page, "per_page": limit}
+
+
+@router.get("/shipments/{shipment_id}/receipt.pdf")
+def shipment_receipt_pdf(
+    shipment_id: str,
+    request: Request,
+    paper_size: str = Query("a5", pattern="^(a5|a6|thermal80)$"),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("view_specimens")),
+):
+    """Download a printable receipt for the shipment without patient-level data."""
+    shipment = db.query(SpecimenShipment).filter(
+        SpecimenShipment.id == shipment_id
+    ).first()
+    if not shipment:
+        raise NotFoundError("الشحنة غير موجودة")
+
+    scope = _data_access_scope(db, current_user)
+    if scope is not None and (
+        shipment.sender_organization_id not in scope
+        and shipment.receiver_organization_id not in scope
+    ):
+        raise ForbiddenError("لا تملك صلاحية طباعة وصل هذه الشحنة")
+
+    sender = db.query(Organization).filter(
+        Organization.id == shipment.sender_organization_id
+    ).first()
+    receiver = db.query(Organization).filter(
+        Organization.id == shipment.receiver_organization_id
+    ).first()
+    if not sender or not receiver:
+        raise NotFoundError("بيانات المؤسسات المرتبطة بالشحنة غير مكتملة")
+
+    sender_user = db.query(User).filter(User.id == shipment.dispatched_by).first() if shipment.dispatched_by else None
+    receiver_user = db.query(User).filter(User.id == shipment.received_by).first() if shipment.received_by else None
+    shipment_items = (
+        db.query(ShipmentItem)
+        .filter(ShipmentItem.shipment_id == str(shipment.id))
+        .order_by(ShipmentItem.created_at.asc())
+        .all()
+    )
+    specimen_ids = [item.specimen_id for item in shipment_items]
+    specimens = {
+        str(row.id): row for row in db.query(Specimen).filter(Specimen.id.in_(specimen_ids)).all()
+    } if specimen_ids else {}
+    type_ids = {row.specimen_type_id for row in specimens.values() if row.specimen_type_id}
+    specimen_types = {
+        str(row.id): row for row in db.query(SpecimenType).filter(SpecimenType.id.in_(type_ids)).all()
+    } if type_ids else {}
+    item_receiver_ids = {
+        str(item.received_by) for item in shipment_items if item.received_by
+    }
+    item_receivers = {
+        str(user.id): user.full_name
+        for user in db.query(User).filter(User.id.in_(item_receiver_ids)).all()
+    } if item_receiver_ids else {}
+    received_names = sorted({
+        item_receivers[str(item.received_by)]
+        for item in shipment_items
+        if item.received_by and str(item.received_by) in item_receivers
+    })
+
+    item_rows = []
+    for item in shipment_items:
+        specimen = specimens.get(str(item.specimen_id))
+        specimen_type = specimen_types.get(str(specimen.specimen_type_id)) if specimen else None
+        item_rows.append({
+            "specimen_no": specimen.specimen_no if specimen else str(item.specimen_id),
+            "specimen_type": specimen_type.name if specimen_type else "غير محدد",
+            "receipt_status": item.receipt_status,
+            "received_by": item_receivers.get(str(item.received_by), "") if item.received_by else "",
+            "receipt_temperature_c": item.receipt_temperature_c,
+            "received_at": item.received_at,
+            "condition_note": item.condition_note,
+            "exception_reason": item.exception_reason,
+        })
+    if receiver_user:
+        receiver_display = receiver_user.full_name
+    elif len(received_names) == 1:
+        receiver_display = received_names[0]
+    elif len(received_names) > 1:
+        receiver_display = "عدة مستلمين — الاسم موضح بجانب كل عينة"
+    else:
+        receiver_display = "لم يسجل الاستلام بعد"
+
+    pdf_data = generate_shipment_receipt_pdf(
+        shipment={
+            "shipment_no": shipment.shipment_no,
+            "status": shipment.status,
+            "dispatched_at": shipment.dispatched_at,
+            "received_at": shipment.received_at,
+            "courier_name": shipment.courier_name,
+            "transport_mode": shipment.transport_mode,
+            "seal_code": shipment.seal_code,
+            "temperature_at_dispatch_c": shipment.temperature_at_dispatch_c,
+            "temperature_at_receipt_c": shipment.temperature_at_receipt_c,
+            "notes": shipment.notes,
+        },
+        sender={"name": sender.name, "logo_path": sender.logo_path},
+        receiver={"name": receiver.name, "logo_path": receiver.logo_path},
+        dispatched_by={"full_name": sender_user.full_name} if sender_user else None,
+        received_by={"full_name": receiver_display},
+        items=item_rows,
+        storage_root=settings.storage_root,
+        paper_size=paper_size,
+    )
+    log_audit(
+        user_id=str(current_user.id),
+        action_type="shipment_receipt_downloaded",
+        request=request,
+        details=json.dumps(
+            {
+                "shipment_id": str(shipment.id),
+                "shipment_no": shipment.shipment_no,
+                "sender_organization_id": str(shipment.sender_organization_id),
+                "receiver_organization_id": str(shipment.receiver_organization_id),
+                "paper_size": paper_size,
+            },
+            ensure_ascii=False,
+            sort_keys=True,
+        ),
+        db=db,
+    )
+    safe_number = "".join(ch for ch in shipment.shipment_no if ch.isalnum() or ch in "-_")[:80]
+    filename = f"{safe_number or 'shipment'}-receipt-{paper_size}.pdf"
+    return Response(
+        content=pdf_data,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
 
 
 @router.post("/shipments/{shipment_id}/receive")
