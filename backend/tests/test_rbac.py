@@ -1,7 +1,6 @@
 from app.models.organization import Organization
 from app.models.user import User
 from app.services.security import hash_password
-from app.services.organization_access import data_access_scope
 
 
 class TestRBAC:
@@ -68,8 +67,11 @@ class TestRBAC:
         db.refresh(target)
         assert target.status == "active"
 
+        profile_after_denial = client.get("/api/v1/auth/me", headers=headers)
+        assert profile_after_denial.status_code == 200, profile_after_denial.text
+
         filtered = client.get("/api/users?status=inactive", headers=headers)
-        assert filtered.status_code == 200
+        assert filtered.status_code == 200, filtered.text
         assert all(item["username"] != "inactive-target" for item in filtered.json()["data"])
 
     def test_admin_cannot_deactivate_themselves(self, client, admin_token, db):
@@ -132,11 +134,11 @@ class TestRBAC:
             headers={"Authorization": f"Bearer {admin_token}"},
         )
         assert response.status_code == 422
-    def test_system_admin_cannot_access_specimen_records(self, client, admin_token, db):
-        from app.services.organization_access import data_access_scope
     def test_system_admin_has_no_operational_patient_data_scope(
         self, client, admin_token, db
     ):
+        from app.services.organization_access import data_access_scope
+
         admin = db.query(User).filter(User.username == "admin").one()
         assert data_access_scope(db, admin) == set()
 
@@ -144,5 +146,10 @@ class TestRBAC:
             "/api/bls/specimens",
             headers={"Authorization": f"Bearer {admin_token}"},
         )
-        # Admin is deliberately denied this operational endpoint altogether.
         assert response.status_code == 403
+        response = client.get(
+            "/api/bls/specimens",
+            headers={"Authorization": f"Bearer {admin_token}"},
+        )
+        assert response.status_code == 403
+

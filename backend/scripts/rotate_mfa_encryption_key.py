@@ -42,19 +42,14 @@ def rotate_mfa_encryption_key(*, apply: bool = False) -> int:
 
         count = len(credentials)
         if apply:
-            db.commit()
-            try:
-                log_audit(
-                    user_id="system",
-                    action_type="mfa_encryption_key_rotation",
-                    details=f"Re-encrypted {count} stored MFA secrets under the active key.",
-                )
-            except Exception:
-                print(
-                    "CRITICAL: key rotation committed, but the audit event could not be persisted.",
-                    file=sys.stderr,
-                )
-                raise
+            # log_audit commits the supplied session. Passing this same session
+            # makes secret re-encryption and its immutable audit event atomic.
+            log_audit(
+                user_id="system",
+                action_type="mfa_encryption_key_rotation",
+                details=f"Re-encrypted {count} stored MFA secrets under the active key.",
+                db=db,
+            )
         else:
             db.rollback()
         return count

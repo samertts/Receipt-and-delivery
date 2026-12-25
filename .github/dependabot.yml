@@ -1,0 +1,66 @@
+version: 2
+updates:
+  - package-ecosystem: pip
+    directory: /backend
+    schedule:
+      interval: weekly
+      day: sunday
+      time: "04:00"
+      timezone: Asia/Baghdad
+    open-pull-requests-limit: 5
+    groups:
+      backend-patch-minor:
+        update-types:
+          - patch
+          - minor
+
+  - package-ecosystem: pip
+    directory: /
+    schedule:
+      interval: weekly
+      day: sunday
+      time: "04:30"
+      timezone: Asia/Baghdad
+    open-pull-requests-limit: 3
+    groups:
+      desktop-patch-minor:
+        update-types:
+          - patch
+          - minor
+
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: weekly
+      day: sunday
+      time: "05:00"
+      timezone: Asia/Baghdad
+    open-pull-requests-limit: 5
+    groups:
+      frontend-patch-minor:
+        update-types:
+          - patch
+          - minor
+
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+      day: sunday
+      time: "05:30"
+      timezone: Asia/Baghdad
+    open-pull-requests-limit: 3
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: sunday
+      time: "06:00"
+      timezone: Asia/Baghdad
+    open-pull-requests-limit: 3
+    groups:
+      actions-patch-minor:
+        update-types:
+          - patch
+          - minor
