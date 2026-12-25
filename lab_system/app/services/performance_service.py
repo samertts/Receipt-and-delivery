@@ -48,6 +48,26 @@ def _get_process_memory_mb() -> float:
         except (AttributeError, OSError, TypeError):
             pass
 
+    # Prefer current RSS. resource.getrusage().ru_maxrss is a historical
+    # peak on Linux/macOS, not current resident memory; using it makes the
+    # dashboard report process high-water marks as if they were live usage.
+    try:
+        import psutil
+
+        return psutil.Process().memory_info().rss / (1024 * 1024)
+    except (ImportError, AttributeError, OSError):
+        pass
+
+    # Linux fallback when psutil is unavailable.
+    if sys.platform.startswith("linux"):
+        try:
+            resident_pages = int(Path("/proc/self/statm").read_text().split()[1])
+            page_size = os.sysconf("SC_PAGE_SIZE")
+            return resident_pages * page_size / (1024 * 1024)
+        except (OSError, ValueError, IndexError, AttributeError):
+            pass
+
+    # Last-resort conservative fallback on platforms without a current-RSS API.
     try:
         import resource
 
@@ -55,12 +75,7 @@ def _get_process_memory_mb() -> float:
         divisor = 1024 * 1024 if sys.platform == "darwin" else 1024
         return usage.ru_maxrss / divisor
     except (ImportError, AttributeError, OSError):
-        try:
-            import psutil
-
-            return psutil.Process().memory_info().rss / (1024 * 1024)
-        except (ImportError, AttributeError, OSError):
-            return 0.0
+        return 0.0
 
 
 class PerformanceMonitor:
