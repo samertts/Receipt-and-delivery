@@ -18,7 +18,7 @@ Point-in-time inventory from the GitHub API. Re-query before any branch deletion
 | PR | Head | Base | Workstream | Current handling |
 |---:|---|---|---|---|
 | #23 | `feature/bls-track-specimen-v2` | `main` | BLS specimen core | Main integration lane; latest exact-head CI is still running. Keep Draft and do not merge until all release blockers are evidenced. |
-| #25 | `feature/bls-ui-modernization-2026` | BLS integration | UI modernization | Latest observed CI passed; branch remains non-mergeable against its moving base and needs reconciliation. |
+| #25 | `feature/bls-ui-modernization-2026` | BLS integration | UI modernization | 180 commits behind / 136 ahead and 63 changed files; split frontend-only work from backend/security/docs before any rebase. Earlier CI is stale. |
 | #26 | `feature/bls-receipts-staff-ai-2026` | BLS integration | Receipts, staff and Excel assistant | Stacked follow-on work; reconcile against current core before acceptance. |
 | #28 | `feature/bls-staff-lifecycle-2026` | PR #26 | Staff lifecycle | Stacked on #26; do not retarget independently. |
 | #29 | `feature/bls-admin-order-archive-2026` | PR #28 | Administrative order archive | Stacked; attachment malware scanning and quarantine remain required. |
@@ -27,15 +27,15 @@ Point-in-time inventory from the GitHub API. Re-query before any branch deletion
 | #35 | `fix/bls-tenant-isolation-reports-attachments-v2-2026-12` | BLS integration | Tenant isolation | Continue full API/export/attachment/background-job IDOR review. |
 | #36 | `docs/bls-national-health-expansion-v2-2026-12` | BLS integration | National expansion documentation | Documentation only; does not provision Cloudflare or national infrastructure. |
 | #37 | `docs/bls-dr-backup-security-runbook-2026-12` | BLS integration | Backup and disaster recovery | Documentation only; backup agent, WAL archive, secondary replica and restore drill are not proven. |
-| #39 | `experiment/sqlalchemy-2.1-compat-2026-12` | BLS integration | SQLAlchemy 2.1 experiment | Full CI passed on the recorded head; keep isolated and do not replace the SQLAlchemy 2.0.59 release line without explicit compatibility review. |
-| #40 | `chore/repository-governance-2026-12` | BLS integration | Repository organization | CI passed on recorded head; sync with latest integration base and rerun exact-head CI before marking ready. |
+| #39 | `experiment/sqlalchemy-2.1-compat-2026-12` | BLS integration | SQLAlchemy 2.1 experiment | Dependency-only experiment is synced to current BLS base; exact-head CI is queued. Keep isolated and do not replace SQLAlchemy 2.0.59 without explicit compatibility review. |
+| #40 | `chore/repository-governance-2026-12` | BLS integration | Repository organization | Synced to current integration; exact-head CI is queued. No branch/report deletion performed. |
 | #41 | `chore/bls-github-automation-oss-2026` | PR #32 | GitHub automation and OSS provenance | Stacked on OCR; review workflow permissions and provenance evidence. |
 | #44 | `chore/github-free-security-automation-2026` | PR #25 | Security automation | Stacked on UI modernization; reconcile after #25 and review token scopes. |
-| #45 | `feature/bls-clamav-quarantine-2026` | PR #41 | ClamAV quarantine | Stacked; prove fail-closed scanning, quarantine isolation and safe recovery. |
+| #45 | `feature/bls-clamav-quarantine-2026` | PR #41 | ClamAV quarantine | Parent PR #41 has advanced; this branch is stale and not mergeable. Reconcile the overlapping scanner, workflow and security docs before acceptance. |
 | #46 | `integration/gula-lab-contract-2026-12` | BLS integration | GULA LIS integration contract | Separate integration lane; preserve BLS specimen-custody boundary and contract versioning. |
 | #49 | `security/mfa-admin-recovery-2026-12` | BLS integration | Two-person MFA recovery | Stacked; verify API/migration, dual approval, replay prevention, expiry and audit tests. |
 | #50 | `architecture/repository-portfolio-governance-2026-12` | BLS integration | Repository portfolio governance | Separate policy PR; no repository consolidation or code movement implied. |
-| #54 | `feature/bls-archive-secure-storage-2026` | PR #29 | Secure archive storage | Stacked; validate encrypted storage, scanning order, key management and attachment access scope. |
+| #54 | `feature/bls-archive-secure-storage-2026` | PR #29 | Secure archive storage | Backend/frontend/tests/lint passed on its last run; container validation is running after the duplicate Nginx fix. Still based on an old #29 snapshot and overlaps nine files; do not merge before reconciliation. |
 
 
 ## Dependency graph
