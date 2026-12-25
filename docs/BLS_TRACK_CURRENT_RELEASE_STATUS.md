@@ -38,7 +38,7 @@ The following items exist in source code on the development branch. Their presen
 | Area | Current state | Production evidence still required |
 |---|---|---|
 | MFA administrative recovery | No approved controlled admin reset/independent approval workflow | Implement, audit and test safe recovery; define custodians |
-| MFA key lifecycle | Dedicated key required; full rotation and recovery runbook incomplete | Key rotation, backup/recovery and incident drill |
+| MFA key lifecycle | Dedicated key required; staged rotation procedure is documented, but operational key escrow/recovery drill is not evidenced | Test rotation and recovery with independent escrow custodians; record evidence |
 | MFA security acceptance | TOTP implemented in development | Exact-head CI, concurrency, threat review and field recovery drill |
 | Tenant/facility isolation | Organization-subtree checks exist; full national tenant isolation not certified | Negative IDOR tests for all APIs, exports, attachments, jobs, sync and WebSockets |
 | Trusted proxy boundary | Compose has a forwarded-IP allowlist setting, but real ingress trust chain is not approved | Sanitize inbound forwarding headers, narrow trusted proxy CIDRs, test spoofed headers |
@@ -51,7 +51,7 @@ The following items exist in source code on the development branch. Their presen
 | Field acceptance | No evidence of live device/label/network/power testing | Synthetic pilot at selected PHC, sector and receiving laboratory; signed acceptance |
 | National scale | Architecture supports configurable hierarchy; no national-scale proof | Load tests with realistic facility/staff/specimen volumes and p95/p99 targets |
 | Cloudflare | Deployment profile is documentation only | Approved zone/domain, data-governance review, staging Tunnel/Pages and outage tests |
-| RPO/RTO | Conflicting 60-minute and 2-hour RTO references exist | Service owner must approve one measured RPO/RTO pair |
+| RPO/RTO | Proposed RPO <= 5 minutes and RTO <= 2 hours; neither approved nor measured | Service owner approval and witnessed backup/restore/failover exercise; see `docs/security/BACKUP_AND_RECOVERY_GUIDE.md` |
 
 ## 4. CI status rules
 
