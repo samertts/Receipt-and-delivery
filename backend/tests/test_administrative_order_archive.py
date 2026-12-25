@@ -246,11 +246,21 @@ def test_archive_upload_scans_and_encrypts_before_persisting(
     monkeypatch.setattr(settings, "storage_root", str(tmp_path))
     encryption_key = base64.urlsafe_b64encode(bytes(range(32))).decode("ascii")
     monkeypatch.setattr(settings, "archive_encryption_key", encryption_key)
+    from datetime import UTC, datetime
+    from app.services.malware_scanner import ScanResult
+
     monkeypatch.setattr(settings, "clamav_host", "clamav")
+    monkeypatch.setattr(settings, "malware_scan_required", True)
     scanned = []
     monkeypatch.setattr(
-        "app.api.v1.administrative_orders.scan_bytes",
-        lambda payload, **kwargs: scanned.append((payload, kwargs)) or "stream: OK",
+        "app.api.v1.administrative_orders.scan_payload",
+        lambda payload, **kwargs: scanned.append((payload, kwargs))
+        or ScanResult(
+            engine_version="1.5.5",
+            signature_database_version=30000,
+            signature_database_date=datetime(2026, 12, 24, 11, 0, tzinfo=UTC),
+            scanned_bytes=len(payload),
+        ),
     )
     employee = _employee(db)
     response = client.post(
@@ -285,13 +295,15 @@ def test_archive_upload_scans_and_encrypts_before_persisting(
 def test_archive_upload_fails_closed_when_clamav_is_unavailable(
     client, db, admin_token, monkeypatch, tmp_path
 ):
-    from app.services.malware_scanner import MalwareScannerUnavailable
+    from app.models.audit_log import AuditLog
+    from app.services.malware_scanner import ScannerUnavailable
 
     monkeypatch.setattr(settings, "storage_root", str(tmp_path))
     monkeypatch.setattr(settings, "clamav_host", "clamav")
+    monkeypatch.setattr(settings, "malware_scan_required", True)
     monkeypatch.setattr(
-        "app.api.v1.administrative_orders.scan_bytes",
-        lambda *_args, **_kwargs: (_ for _ in ()).throw(MalwareScannerUnavailable("offline")),
+        "app.api.v1.administrative_orders.scan_payload",
+        lambda *_args, **_kwargs: (_ for _ in ()).throw(ScannerUnavailable("offline")),
     )
     employee = _employee(db)
     response = client.post(
@@ -306,3 +318,40 @@ def test_archive_upload_fails_closed_when_clamav_is_unavailable(
     )
     assert response.status_code == 503
     assert not list((tmp_path / "administrative-orders").glob("*")) if (tmp_path / "administrative-orders").exists() else True
+    assert db.query(AuditLog).filter(
+        AuditLog.action_type == "administrative_order_upload_blocked_scanner_unavailable"
+    ).count() == 1
+
+
+def test_archive_upload_audits_and_rejects_malware_without_persisting(
+    client, db, admin_token, monkeypatch, tmp_path
+):
+    from app.models.audit_log import AuditLog
+    from app.services.malware_scanner import MalwareDetected
+
+    monkeypatch.setattr(settings, "storage_root", str(tmp_path))
+    monkeypatch.setattr(settings, "clamav_host", "clamav")
+    monkeypatch.setattr(settings, "malware_scan_required", True)
+    monkeypatch.setattr(
+        "app.api.v1.administrative_orders.scan_payload",
+        lambda *_args, **_kwargs: (_ for _ in ()).throw(MalwareDetected("EICAR-Test-Signature")),
+    )
+    employee = _employee(db)
+    response = client.post(
+        f"/api/v1/administrative-orders/employees/{employee.id}",
+        headers={"Authorization": f"Bearer {admin_token}"},
+        data={
+            "order_number": "INFECTED/2026",
+            "order_date": "2026-12-25",
+            "issuing_authority": "دائرة صحة بابل",
+        },
+        files={"file": ("order.pdf", VALID_PDF, "application/pdf")},
+    )
+    assert response.status_code == 422
+    archive_root = tmp_path / "administrative-orders"
+    assert not list(archive_root.glob("*")) if archive_root.exists() else True
+    assert db.query(AdministrativeOrderDocument).count() == 0
+    assert db.query(AuditLog).filter(
+        AuditLog.action_type == "administrative_order_upload_blocked_malware"
+    ).count() == 1
+
