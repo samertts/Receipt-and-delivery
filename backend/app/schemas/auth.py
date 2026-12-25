@@ -16,7 +16,12 @@ class TokenResponse(BaseModel):
 
 
 class RefreshTokenRequest(BaseModel):
-    refresh_token: str = ""
+    refresh_token: str = Field(default="", max_length=4096)
+
+
+class LogoutRequest(BaseModel):
+    # Required for bearer-token clients; browser clients use the HttpOnly cookie.
+    refresh_token: Optional[str] = Field(default=None, max_length=4096)
 
 
 class ChangePasswordRequest(BaseModel):
