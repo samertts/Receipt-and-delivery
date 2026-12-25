@@ -27,7 +27,7 @@ Point-in-time inventory from the GitHub API. Re-query before any branch deletion
 | #35 | `fix/bls-tenant-isolation-reports-attachments-v2-2026-12` | BLS integration | Tenant isolation | Continue full API/export/attachment/background-job IDOR review. |
 | #36 | `docs/bls-national-health-expansion-v2-2026-12` | BLS integration | National expansion documentation | Documentation only; does not provision Cloudflare or national infrastructure. |
 | #37 | `docs/bls-dr-backup-security-runbook-2026-12` | BLS integration | Backup and disaster recovery | Documentation only; backup agent, WAL archive, secondary replica and restore drill are not proven. |
-| #39 | `experiment/sqlalchemy-2.1-compat-2026-12` | Security refresh branch (merged lineage) | SQLAlchemy 2.1 experiment | Full CI passed on the recorded head; keep isolated and do not replace the SQLAlchemy 2.0.59 release line without explicit compatibility review. |
+| #39 | `experiment/sqlalchemy-2.1-compat-2026-12` | BLS integration | SQLAlchemy 2.1 experiment | Full CI passed on the recorded head; keep isolated and do not replace the SQLAlchemy 2.0.59 release line without explicit compatibility review. |
 | #40 | `chore/repository-governance-2026-12` | BLS integration | Repository organization | CI passed on recorded head; sync with latest integration base and rerun exact-head CI before marking ready. |
 | #41 | `chore/bls-github-automation-oss-2026` | PR #32 | GitHub automation and OSS provenance | Stacked on OCR; review workflow permissions and provenance evidence. |
 | #44 | `chore/github-free-security-automation-2026` | PR #25 | Security automation | Stacked on UI modernization; reconcile after #25 and review token scopes. |
@@ -57,8 +57,8 @@ main
 │   ├── PR #36: national expansion docs
 │   ├── PR #37: backup / DR docs
 │   ├── PR #38: security refresh (merged 2026-12-25)
-│   │   ├── PR #39: SQLAlchemy 2.1 experiment
-│   │   └── PR #49: two-person MFA recovery
+│   ├── PR #39: SQLAlchemy 2.1 experiment (isolated dependency-only branch)
+│   └── PR #49: two-person MFA recovery
 │   └── PR #40: repository governance
 ├── PR #46: GULA integration contract (now based on BLS integration)
 ├── PR #50: repository portfolio governance (now based on BLS integration)
@@ -69,7 +69,7 @@ The graph describes current PR base relationships, not a recommendation to merge
 
 ## Base-branch normalization
 
-PRs #46, #49, #50 and #55 were moved from `main` or the retired security-refresh parent to the active BLS integration lane after their changes were preserved on top of the current integration tree. PR #40 is also synchronized to that lane. This reduces drift and ensures these workstreams validate against the same current product baseline. The PRs remain Draft.
+PRs #39, #46, #49, #50 and #55 were moved from `main` or the retired security-refresh parent to the active BLS integration lane after their changes were preserved on top of the current integration tree. PR #40 is also synchronized to that lane. This reduces drift and ensures these workstreams validate against the same current product baseline. The PRs remain Draft.
 
 PR #54 remains stacked on PR #29 and has a dependency fix for `cryptography`; however, its archive implementation overlaps with newer changes in PR #29. Do not merge either archive branch until the two implementations are reconciled and one canonical design is selected.
 
