@@ -97,9 +97,19 @@ class AuthService:
         )
         return {"access_token": new_access, "refresh_token": new_refresh}
 
-    def logout(self, token: str, current_user: User, request: Any = None) -> None:
+    def logout(
+        self,
+        token: str,
+        current_user: User,
+        refresh_token: str | None = None,
+        request: Any = None,
+    ) -> None:
+        # Revoke both credentials for the current session. Clearing browser
+        # cookies alone is not revocation: a copied refresh token would remain usable.
         if token:
             self._blacklist_token(token)
+        if refresh_token and refresh_token != token:
+            self._blacklist_token(refresh_token)
         log_audit(
             user_id=str(current_user.id),
             action_type="logout",
