@@ -33,6 +33,7 @@ def sync_push(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_permission("sync_data")),
 ):
+    _ensure_legacy_sync_enabled()
     svc = get_sync_service(db)
     data = svc.push(
         entries=[entry.model_dump() for entry in request.entries],
@@ -58,6 +59,7 @@ def sync_pull(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_permission("sync_data")),
 ):
+    _ensure_legacy_sync_enabled()
     svc = get_sync_service(db)
     data = svc.pull(
         since=since,
@@ -76,6 +78,7 @@ def sync_status(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_permission("sync_data")),
 ):
+    _ensure_legacy_sync_enabled()
     svc = get_sync_service(db)
     data = svc.status()
     return wrap_response(data=data, message="حالة المزامنة")
