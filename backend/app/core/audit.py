@@ -1,4 +1,6 @@
 import threading
+import uuid
+from datetime import datetime, timezone
 from typing import Optional
 
 from sqlalchemy import func, text
@@ -58,8 +60,12 @@ def log_audit(
                 )
             last_sequence = db.query(func.max(AuditLog.chain_sequence)).scalar() or 0
             prev_hash = _get_prev_hash(db)
+            now = datetime.now(timezone.utc)
             audit = AuditLog(
+                id=str(uuid.uuid4()),
                 chain_sequence=int(last_sequence) + 1,
+                created_at=now,
+                updated_at=now,
                 user_id=user_id,
                 action_type=action_type,
                 ip_address=ip_address,
@@ -67,9 +73,10 @@ def log_audit(
                 changes_json=changes_json,
                 prev_hash=prev_hash,
             )
-            db.add(audit)
-            db.flush()
+            # Compute before INSERT: PostgreSQL rejects all UPDATE statements
+            # on this table, so the hash must be present in the initial INSERT.
             audit.entry_hash = AuditLog.compute_entry_hash(audit)
+            db.add(audit)
             db.commit()
         logger.info(
             f"Audit: {action_type} by user {user_id}",
