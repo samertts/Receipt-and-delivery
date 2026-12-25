@@ -89,6 +89,8 @@ class Settings(BaseSettings):
     clamav_host: str = ""
     clamav_port: int = 3310
     clamav_timeout_seconds: float = 15.0
+    malware_scan_required: bool = False
+    malware_scan_max_signature_age_hours: int = 72
     log_level: str = "INFO"
 
     allowed_origins: str = "http://localhost:5173,http://localhost:8000"
@@ -176,6 +178,16 @@ class Settings(BaseSettings):
             raise ValueError(
                 "Production REDIS_URL must use an authenticated redis:// or rediss:// connection"
             )
+        if not self.malware_scan_required:
+            raise ValueError("Production requires MALWARE_SCAN_REQUIRED=true")
+        if not self.clamav_host.strip():
+            raise ValueError("Production requires a configured CLAMAV_HOST")
+        if not 1 <= self.clamav_port <= 65535:
+            raise ValueError("CLAMAV_PORT must be between 1 and 65535")
+        if self.clamav_timeout_seconds <= 0:
+            raise ValueError("CLAMAV_TIMEOUT_SECONDS must be positive")
+        if self.malware_scan_max_signature_age_hours <= 0:
+            raise ValueError("MALWARE_SCAN_MAX_SIGNATURE_AGE_HOURS must be positive")
 
 
 settings = Settings()
