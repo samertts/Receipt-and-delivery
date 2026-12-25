@@ -457,7 +457,14 @@ def specimen_label_pdf(
     if not specimen:
         raise NotFoundError("العينة غير موجودة")
     scope = _data_access_scope(db, current_user)
-    if scope is not None and specimen.origin_organization_id not in scope and specimen.current_organization_id not in scope:
+    # Match the same historical-custody visibility rule used by specimen
+    # listing, detail, and barcode lookup. A facility that previously handled
+    # the specimen must retain label access even after a later handover.
+    visible = db.query(Specimen.id).filter(
+        Specimen.id == str(specimen.id),
+        _specimen_scope_clause(db, scope),
+    ).first()
+    if not visible:
         raise ForbiddenError("لا تملك صلاحية طباعة ملصق هذه العينة")
     specimen_type = db.query(SpecimenType).filter(SpecimenType.id == specimen.specimen_type_id).first()
     qr_buffer = io.BytesIO()
