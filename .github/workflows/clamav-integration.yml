@@ -8,6 +8,7 @@ on:
       - "backend/app/services/archive_crypto.py"
       - "backend/app/api/v1/administrative_orders.py"
       - "backend/tests/test_malware_scanner.py"
+      - "backend/tests/test_malware_scanner_integration.py"
       - "docker-compose.prod.yml"
       - ".github/workflows/clamav-integration.yml"
   pull_request:
@@ -16,6 +17,7 @@ on:
       - "backend/app/services/archive_crypto.py"
       - "backend/app/api/v1/administrative_orders.py"
       - "backend/tests/test_malware_scanner.py"
+      - "backend/tests/test_malware_scanner_integration.py"
       - "docker-compose.prod.yml"
       - ".github/workflows/clamav-integration.yml"
   schedule:
@@ -25,7 +27,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: clamav-integration-${{ github.ref }}
+  group: clamav-integration-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
@@ -64,4 +66,4 @@ jobs:
           CLAMAV_INTEGRATION: "1"
           CLAMAV_HOST: 127.0.0.1
           CLAMAV_PORT: "3310"
-        run: python -m pytest backend/tests/test_malware_scanner.py -q
+        run: python -m pytest backend/tests/test_malware_scanner.py backend/tests/test_malware_scanner_integration.py -q

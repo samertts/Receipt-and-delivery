@@ -32,7 +32,7 @@ from app.services.archive_crypto import (
     encrypt_archive_bytes,
     is_encrypted_archive,
 )
-from app.services.malware_scanner import MalwareDetected, MalwareScannerUnavailable, scan_bytes
+from app.services.malware_scanner import MalwareDetected, ScannerUnavailable, scan_payload
 from app.models.user import User
 
 router = APIRouter(prefix="/administrative-orders", tags=["أرشيف الأوامر الإدارية"])
@@ -119,10 +119,14 @@ def _document_summary(document: AdministrativeOrderDocument) -> dict:
 def _assert_archive_security_ready() -> None:
     """Fail closed in deployed environments unless scanning and authenticated encryption are configured."""
     if settings.environment.lower() in {"prod", "production", "staging"}:
-        if not settings.clamav_host or not settings.archive_encryption_key:
+        if (
+            not settings.malware_scan_required
+            or not settings.clamav_host
+            or not settings.archive_encryption_key
+        ):
             raise HTTPException(
                 status_code=503,
-                detail="أرشيف الأوامر الإدارية يتطلب تفعيل ClamAV ومفتاح تشفير التخزين قبل الاستخدام",
+                detail="أرشيف الأوامر الإدارية يتطلب فحص ClamAV الإلزامي ومفتاح تشفير التخزين قبل الاستخدام",
             )
         try:
             # Validate key format before accepting an upload.
@@ -161,23 +165,75 @@ async def _archive_order(
     normalized, content_type, suffix = await run_in_threadpool(
         _normalize_document, payload, file.content_type or ""
     )
-    if settings.clamav_host:
+    digest = hashlib.sha256(normalized).hexdigest()
+    scan_result = None
+    if settings.malware_scan_required:
         try:
-            await run_in_threadpool(
-                scan_bytes,
+            scan_result = await run_in_threadpool(
+                scan_payload,
                 normalized,
                 host=settings.clamav_host,
                 port=settings.clamav_port,
-                timeout=settings.clamav_timeout_seconds,
+                timeout_seconds=settings.clamav_timeout_seconds,
+                max_signature_age_hours=settings.malware_scan_max_signature_age_hours,
             )
         except MalwareDetected as exc:
-            raise HTTPException(status_code=422, detail="تم رفض الملف: اكتشف ClamAV محتوى ضاراً") from exc
-        except MalwareScannerUnavailable as exc:
-            raise HTTPException(status_code=503, detail="خدمة فحص الملفات غير متاحة؛ لم يتم حفظ المستند") from exc
+            log_audit(
+                user_id=str(current_user.id),
+                action_type="administrative_order_upload_blocked_malware",
+                request=request,
+                details=(
+                    f"منع رفع ملف مصاب: type={target_type}; target={target_id}; "
+                    f"sha256={digest}; signature={str(exc)[:160]}"
+                ),
+                changes_json=json.dumps(
+                    {
+                        "target_type": target_type,
+                        "target_id": target_id,
+                        "sha256": digest,
+                        "scan_status": "infected",
+                        "signature": str(exc)[:160],
+                    },
+                    ensure_ascii=False,
+                    sort_keys=True,
+                ),
+                db=db,
+            )
+            raise HTTPException(
+                status_code=422,
+                detail="تم رفض الملف بعد اكتشاف محتوى ضار؛ لم يتم حفظه",
+            ) from exc
+        except ScannerUnavailable as exc:
+            log_audit(
+                user_id=str(current_user.id),
+                action_type="administrative_order_upload_blocked_scanner_unavailable",
+                request=request,
+                details=(
+                    f"تعذر فحص الملف؛ تم رفض الرفع: type={target_type}; "
+                    f"target={target_id}; sha256={digest}; reason={str(exc)[:160]}"
+                ),
+                changes_json=json.dumps(
+                    {
+                        "target_type": target_type,
+                        "target_id": target_id,
+                        "sha256": digest,
+                        "scan_status": "unavailable",
+                        "reason": str(exc)[:160],
+                    },
+                    ensure_ascii=False,
+                    sort_keys=True,
+                ),
+                db=db,
+            )
+            raise HTTPException(
+                status_code=503,
+                detail="خدمة فحص الملفات غير متاحة أو توقيعاتها قديمة؛ لم يتم حفظ المستند",
+            ) from exc
     elif settings.environment.lower() in {"prod", "production", "staging"}:
-        raise HTTPException(status_code=503, detail="فحص ClamAV غير مهيأ؛ لم يتم حفظ المستند")
-
-    digest = hashlib.sha256(normalized).hexdigest()
+        raise HTTPException(
+            status_code=503,
+            detail="فحص ClamAV غير مفعّل؛ لم يتم حفظ المستند",
+        )
 
     root = _storage_root()
     root.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -232,7 +288,9 @@ async def _archive_order(
             request=request,
             details=(
                 f"أرشفة أمر إداري: type={target_type}; target={target_id}; "
-                f"order={normalized_number}; sha256={digest}"
+                f"order={normalized_number}; sha256={digest}; "
+                f"scan_engine={scan_result.engine_version if scan_result else 'development-skip'}; "
+                f"signature_db={scan_result.signature_database_version if scan_result else 'n/a'}"
             ),
             changes_json=json.dumps(
                 {
@@ -242,6 +300,10 @@ async def _archive_order(
                     "sha256": digest,
                     "size_bytes": len(normalized),
                     "content_type": content_type,
+                    "scan_status": "clean" if scan_result else "development-skip",
+                    "scanner_engine_version": scan_result.engine_version if scan_result else None,
+                    "signature_database_version": scan_result.signature_database_version if scan_result else None,
+                    "signature_database_date": scan_result.signature_database_date.isoformat() if scan_result else None,
                 },
                 ensure_ascii=False,
                 sort_keys=True,
