@@ -79,8 +79,10 @@ def test_browser_logout_revokes_refresh_cookie(client, db):
     )
     assert login.status_code == 200
     refresh_token = client.cookies.get("lab_refresh_token")
+    access_token = client.cookies.get("lab_access_token")
     csrf_token = client.cookies.get("lab_csrf_token")
     assert refresh_token
+    assert access_token
     assert csrf_token
 
     logout = client.post(
@@ -89,7 +91,12 @@ def test_browser_logout_revokes_refresh_cookie(client, db):
     )
     assert logout.status_code == 200
 
-    # Simulate a copied refresh cookie being replayed after browser logout.
+    # Simulate copied credentials being replayed after browser logout.
+    client.cookies.set("lab_access_token", access_token, path="/api")
+    client.cookies.set("lab_refresh_token", refresh_token, path="/api")
+    access_replay = client.get("/api/auth/me")
+    assert access_replay.status_code == 401
+
     client.cookies.set("lab_refresh_token", refresh_token, path="/api")
     client.cookies.set("lab_csrf_token", csrf_token, path="/api")
     replay = client.post(
