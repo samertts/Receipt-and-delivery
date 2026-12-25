@@ -24,7 +24,7 @@ PERMISSION_ROLES: dict[str, tuple[str, ...]] = {
     "create_specimens": ("supervisor", "user"),
     "dispatch_shipments": ("supervisor", "user"),
     "receive_shipments": ("supervisor", "user"),
-    "manage_specimen_catalog": ("admin", "supervisor"),
+    "manage_specimen_catalog": ("admin",),
     "manage_specimen_routes": ("admin", "supervisor"),
     "manage_form_templates": ("admin", "supervisor"),
     "submit_specimen_forms": ("supervisor", "user"),
