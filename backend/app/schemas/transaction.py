@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 from typing import Optional
 
 from pydantic import BaseModel, Field
@@ -148,6 +148,12 @@ class OrganizationUpdate(BaseModel):
     phone: Optional[str] = Field(None, max_length=50)
     email: Optional[str] = Field(None, max_length=150)
     status: Optional[str] = Field(None, pattern="^(active|inactive)$")
+    responsible_user_id: Optional[str] = None
+    administrative_order_number: Optional[str] = Field(None, min_length=1, max_length=100)
+    administrative_order_date: Optional[date] = None
+    administrative_issuing_authority: Optional[str] = Field(None, min_length=2, max_length=180)
+    administrative_effective_date: Optional[date] = None
+    administrative_notes: Optional[str] = Field(None, max_length=2000)
 
 
 class OrganizationResponse(BaseModel):
@@ -163,6 +169,7 @@ class OrganizationResponse(BaseModel):
     phone: str
     email: str
     logo_path: str
+    responsible_user_id: Optional[str] = None
     created_at: Optional[datetime] = None
     updated_at: Optional[datetime] = None
 

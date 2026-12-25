@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from typing import Any
 
 from sqlalchemy.orm import Session
@@ -101,6 +102,12 @@ class OrganizationService:
                             parent_organization_id: str | None = None,
                             facility_level: str | None = None, status: str | None = None,
                             logo_path: str | None = None,
+                            responsible_user_id: str | None = None,
+                            administrative_order_number: str | None = None,
+                            administrative_order_date: Any = None,
+                            administrative_issuing_authority: str | None = None,
+                            administrative_effective_date: Any = None,
+                            administrative_notes: str | None = None,
                             request: Any = None, current_user: User | None = None) -> Organization:
         org = self.repo.get(org_id)
         if not org:
@@ -108,6 +115,40 @@ class OrganizationService:
         if current_user is not None:
             require_organization_access(self.db, current_user, org_id, active_only=False)
         updates: dict[str, Any] = {}
+        changes: dict[str, dict[str, str]] = {}
+        if responsible_user_id is not None:
+            new_responsible_id = responsible_user_id.strip() or None
+            if new_responsible_id is not None:
+                responsible = self.db.query(User).filter(
+                    User.id == new_responsible_id, User.status == "active",
+                    User.employment_status == "active", User.organization_id == org_id,
+                ).first()
+                if not responsible:
+                    raise ValidationError("المسؤول المحدد يجب أن يكون موظفاً فعالاً تابعاً للمؤسسة نفسها")
+            if org.responsible_user_id != new_responsible_id:
+                if not (
+                    administrative_order_number
+                    and administrative_order_number.strip()
+                    and administrative_order_date
+                    and administrative_issuing_authority
+                    and administrative_issuing_authority.strip()
+                ):
+                    raise ValidationError("تغيير مسؤول المؤسسة يتطلب رقم الأمر الإداري وتاريخه والجهة المصدرة")
+                old_responsible = self.db.get(User, org.responsible_user_id) if org.responsible_user_id else None
+                changes["responsible_user_id"] = {
+                    "old": org.responsible_user_id or "",
+                    "old_name": old_responsible.full_name if old_responsible else "",
+                    "new": new_responsible_id or "",
+                    "new_name": responsible.full_name if new_responsible_id else "",
+                    "administrative_order": {
+                        "number": administrative_order_number.strip(),
+                        "date": administrative_order_date.isoformat(),
+                        "issuing_authority": administrative_issuing_authority.strip(),
+                        "effective_date": administrative_effective_date.isoformat() if administrative_effective_date else "",
+                        "notes": (administrative_notes or "").strip(),
+                    },
+                }
+            updates["responsible_user_id"] = new_responsible_id
         for key, value in (("name", name), ("address", address), ("phone", phone),
                            ("email", email), ("org_type", org_type),
                            ("governorate", governorate), ("facility_level", facility_level),
@@ -137,13 +178,17 @@ class OrganizationService:
                     raise ConflictError("لا يمكن تعطيل مؤسسة لها مؤسسات تابعة نشطة؛ عطّلها أو انقلها أولاً")
             updates["status"] = status
         if updates:
-            for key, value in updates.items():
-                setattr(org, key, value)
-        # Persist the organization update and its audit event in one transaction.
-        # log_audit commits both; on failure it rolls back the pending organization change.
+            for field, value in updates.items():
+                setattr(org, field, value)
+            self.db.flush()
         log_audit(user_id=str(current_user.id) if current_user else "system",
                   action_type="org_updated", request=request,
-                  details=f"تحديث مؤسسة: {org.name}", db=self.db)
+                  details=(
+                      f"تحديث مؤسسة: {org.name}; "
+                      f"changes={json.dumps(changes, ensure_ascii=False, sort_keys=True)}"
+                  ),
+                  changes_json=json.dumps(changes, ensure_ascii=False, sort_keys=True),
+                  db=self.db)
         self.db.refresh(org)
         return org
 
