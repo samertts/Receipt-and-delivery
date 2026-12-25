@@ -107,6 +107,8 @@ docker compose up -d
 
 لا توجد كلمة مرور افتراضية مشتركة. يُنشأ حساب المسؤول الأول مرة واحدة عبر أداة التهيئة الآمنة، باستخدام المتغيرات `BLS_BOOTSTRAP_USERNAME` و`BLS_BOOTSTRAP_FULL_NAME` و`BLS_BOOTSTRAP_PASSWORD`. راجع [دليل تشغيل BLS-Track](docs/BLS_TRACK_OPERATIONS.md) وطريقة التهيئة في `backend/scripts/bootstrap_admin.py`.
 
+تطبيق سطح المكتب القديم (PySide6/SQLite) له تهيئة محلية منفصلة: يجب ضبط `LAB_ADMIN_PASSWORD` قبل أول تشغيل ينشئ الحساب المحلي. إذا غاب المتغير أو كانت القيمة ضعيفة، يتوقف إنشاء الحساب بدلاً من توليد كلمة مرور غير معلومة. هذا المتغير لا يحل محل `BLS_BOOTSTRAP_PASSWORD` ولا يُستخدم لتهيئة خادم BLS.
+
 **لا تستخدم حسابات أو كلمات مرور افتراضية في أي بيئة فعلية.**
 
 ---
