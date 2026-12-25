@@ -178,6 +178,20 @@ class Settings(BaseSettings):
             raise ValueError(
                 "Production REDIS_URL must use an authenticated redis:// or rediss:// connection"
             )
+        try:
+            archive_key = base64.b64decode(
+                self.archive_encryption_key.encode("ascii"),
+                altchars=b"-_",
+                validate=True,
+            )
+        except (UnicodeEncodeError, ValueError, base64.binascii.Error) as exc:
+            raise ValueError(
+                "Production ARCHIVE_ENCRYPTION_KEY must be URL-safe Base64-encoded 32-byte key material"
+            ) from exc
+        if len(archive_key) != 32:
+            raise ValueError(
+                "Production ARCHIVE_ENCRYPTION_KEY must decode to exactly 32 bytes"
+            )
         if not self.malware_scan_required:
             raise ValueError("Production requires MALWARE_SCAN_REQUIRED=true")
         if not self.clamav_host.strip():
