@@ -2,57 +2,64 @@ from app.models.organization import Organization
 from app.models.user import User
 
 
-def test_current_responsible_admin_cannot_unlink_before_replacement(
-    client, admin_token, db
+def test_current_responsible_employee_cannot_transfer_before_replacement(
+    client, supervisor_token, db
 ):
+    root = db.query(Organization).filter(Organization.code == "BLS-TEST-ROOT").one()
     organization = Organization(
-        name="Admin Responsible Org",
-        code="ADMIN-RESP-UNLINK",
+        name="Responsible Org",
+        code="RESP-TRANSFER-ORG",
         status="active",
+        parent_organization_id=str(root.id),
     )
-    destination_staff = User(
-        username="replacement-staff-unlink",
+    destination = Organization(
+        name="Destination Org",
+        code="RESP-TRANSFER-DEST",
+        status="active",
+        parent_organization_id=str(root.id),
+    )
+    db.add_all([organization, destination])
+    db.flush()
+    replacement_staff = User(
+        username="replacement-staff-transfer",
         full_name="Replacement Staff",
         password_hash="not-used-in-this-test",
         role="user",
         status="active",
         employment_status="active",
-        organization_id=None,
+        organization_id=str(organization.id),
     )
-    responsible_admin = User(
-        username="responsible-admin-unlink",
-        full_name="Responsible Admin",
+    responsible_staff = User(
+        username="responsible-staff-transfer",
+        full_name="Responsible Staff",
         password_hash="not-used-in-this-test",
-        role="admin",
+        role="user",
         status="active",
         employment_status="active",
+        organization_id=str(organization.id),
     )
-    db.add(organization)
+    db.add_all([replacement_staff, responsible_staff])
     db.flush()
-    destination_staff.organization_id = str(organization.id)
-    responsible_admin.organization_id = str(organization.id)
-    db.add_all([destination_staff, responsible_admin])
-    db.flush()
-    organization.responsible_user_id = str(responsible_admin.id)
+    organization.responsible_user_id = str(responsible_staff.id)
     db.commit()
 
-    headers = {"Authorization": f"Bearer {admin_token}"}
+    headers = {"Authorization": f"Bearer {supervisor_token}"}
     blocked = client.put(
-        f"/api/users/{responsible_admin.id}",
-        json={"organization_id": ""},
+        f"/api/users/{responsible_staff.id}",
+        json={"organization_id": str(destination.id)},
         headers=headers,
     )
     assert blocked.status_code == 422
-    db.refresh(responsible_admin)
+    db.refresh(responsible_staff)
     db.refresh(organization)
-    assert responsible_admin.organization_id == str(organization.id)
-    assert organization.responsible_user_id == str(responsible_admin.id)
+    assert responsible_staff.organization_id == str(organization.id)
+    assert organization.responsible_user_id == str(responsible_staff.id)
 
     replacement = client.put(
         f"/api/organizations/{organization.id}",
         json={
-            "responsible_user_id": str(destination_staff.id),
-            "administrative_order_number": "BLS-UNLINK-2026-001",
+            "responsible_user_id": str(replacement_staff.id),
+            "administrative_order_number": "BLS-TRANSFER-2026-001",
             "administrative_order_date": "2026-12-24",
             "administrative_issuing_authority": "دائرة صحة بابل",
         },
@@ -61,15 +68,15 @@ def test_current_responsible_admin_cannot_unlink_before_replacement(
     assert replacement.status_code == 200
 
     allowed = client.put(
-        f"/api/users/{responsible_admin.id}",
+        f"/api/users/{responsible_staff.id}",
         json={
-            "organization_id": "",
-            "administrative_order_number": "BLS-UNLINK-2026-002",
+            "organization_id": str(destination.id),
+            "administrative_order_number": "BLS-TRANSFER-2026-002",
             "administrative_order_date": "2026-12-24",
             "administrative_issuing_authority": "دائرة صحة بابل",
         },
         headers=headers,
     )
     assert allowed.status_code == 200
-    db.refresh(responsible_admin)
-    assert responsible_admin.organization_id is None
+    db.refresh(responsible_staff)
+    assert responsible_staff.organization_id == str(destination.id)
