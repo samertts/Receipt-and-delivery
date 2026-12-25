@@ -1,0 +1,89 @@
+# Branch and pull request inventory — 2026-12-25
+
+Point-in-time inventory from the GitHub API. Re-query before any branch deletion, retargeting or merge.
+
+## Repository snapshot
+
+- Default branch: `main`
+- Active BLS integration lane: `feature/bls-track-specimen-v2`
+- Branches observed: **50**
+- Open pull requests observed: **20**
+- Branches without an open PR head, excluding `main`: **29**
+- The security/dependency refresh PR #38 was merged into the BLS integration lane on 2026-12-25. Its source branch remains in GitHub.
+- Ruleset / branch protection status: not confirmed as enabled. A repository owner must configure this in GitHub settings.
+- Historical root reports remain in place. They are catalogued in [the archive index](archive/README.md); no historical file was moved or deleted.
+
+## Open PR inventory
+
+| PR | Head | Base | Workstream | Current handling |
+|---:|---|---|---|---|
+| #23 | `feature/bls-track-specimen-v2` | `main` | BLS specimen core | Main integration lane; latest exact-head CI is still running. Keep Draft and do not merge until all release blockers are evidenced. |
+| #25 | `feature/bls-ui-modernization-2026` | BLS integration | UI modernization | Latest observed CI passed; branch remains non-mergeable against its moving base and needs reconciliation. |
+| #26 | `feature/bls-receipts-staff-ai-2026` | BLS integration | Receipts, staff and Excel assistant | Stacked follow-on work; reconcile against current core before acceptance. |
+| #28 | `feature/bls-staff-lifecycle-2026` | PR #26 | Staff lifecycle | Stacked on #26; do not retarget independently. |
+| #29 | `feature/bls-admin-order-archive-2026` | PR #28 | Administrative order archive | Stacked; attachment malware scanning and quarantine remain required. |
+| #32 | `feature/bls-device-local-ocr-2026` | PR #29 | Device-local OCR | Stacked; offline language assets and real-device validation remain required. |
+| #34 | `fix/bls-trusted-proxy-chain-v2-2026-12` | BLS integration | Trusted proxy chain | Static CI is not live ingress proof; subnet collision and spoofed-header tests remain deployment gates. |
+| #35 | `fix/bls-tenant-isolation-reports-attachments-v2-2026-12` | BLS integration | Tenant isolation | Continue full API/export/attachment/background-job IDOR review. |
+| #36 | `docs/bls-national-health-expansion-v2-2026-12` | BLS integration | National expansion documentation | Documentation only; does not provision Cloudflare or national infrastructure. |
+| #37 | `docs/bls-dr-backup-security-runbook-2026-12` | BLS integration | Backup and disaster recovery | Documentation only; backup agent, WAL archive, secondary replica and restore drill are not proven. |
+| #39 | `experiment/sqlalchemy-2.1-compat-2026-12` | Security refresh branch | SQLAlchemy 2.1 experiment | Full CI passed on the recorded head; keep isolated and do not replace the SQLAlchemy 2.0.59 release line without explicit compatibility review. |
+| #40 | `chore/repository-governance-2026-12` | BLS integration | Repository organization | CI passed on recorded head; sync with latest integration base and rerun exact-head CI before marking ready. |
+| #41 | `chore/bls-github-automation-oss-2026` | PR #32 | GitHub automation and OSS provenance | Stacked on OCR; review workflow permissions and provenance evidence. |
+| #44 | `chore/github-free-security-automation-2026` | PR #25 | Security automation | Stacked on UI modernization; reconcile after #25 and review token scopes. |
+| #45 | `feature/bls-clamav-quarantine-2026` | PR #41 | ClamAV quarantine | Stacked; prove fail-closed scanning, quarantine isolation and safe recovery. |
+| #46 | `integration/gula-lab-contract-2026-12` | `main` | GULA LIS integration contract | Separate integration lane; preserve BLS specimen-custody boundary and contract versioning. |
+| #49 | `security/mfa-admin-recovery-2026-12` | Security refresh branch | Two-person MFA recovery | Stacked; verify API/migration, dual approval, replay prevention, expiry and audit tests. |
+| #50 | `architecture/repository-portfolio-governance-2026-12` | `main` | Repository portfolio governance | Separate policy PR; no repository consolidation or code movement implied. |
+| #54 | `feature/bls-archive-secure-storage-2026` | PR #29 | Secure archive storage | Stacked; validate encrypted storage, scanning order, key management and attachment access scope. |
+| #55 | `security/admin-bootstrap-secret-2026-12` | `main` | Admin bootstrap and credential logging | Separate security fix; verify no secret leakage, fail-closed startup and exact-head tests. |
+
+## Dependency graph
+
+```text
+main
+├── PR #23: BLS specimen core
+│   ├── PR #25: UI modernization
+│   │   └── PR #44: security automation
+│   ├── PR #26: receipts and staff
+│   │   └── PR #28: staff lifecycle
+│   │       └── PR #29: admin order archive
+│   │           ├── PR #32: device-local OCR
+│   │           │   └── PR #41: GitHub automation / OSS provenance
+│   │           │       └── PR #45: ClamAV quarantine
+│   │           └── PR #54: secure archive storage
+│   ├── PR #34: trusted proxy
+│   ├── PR #35: tenant isolation
+│   ├── PR #36: national expansion docs
+│   ├── PR #37: backup / DR docs
+│   ├── PR #38: security refresh (merged 2026-12-25)
+│   │   ├── PR #39: SQLAlchemy 2.1 experiment
+│   │   └── PR #49: two-person MFA recovery
+│   └── PR #40: repository governance
+├── PR #46: GULA integration contract
+├── PR #50: repository portfolio governance
+└── PR #55: admin bootstrap hardening
+```
+
+The graph describes current PR base relationships, not a recommendation to merge all branches. PR #38 is already merged into the BLS integration lane; its source branch remains as historical lineage for stacked PRs.
+
+## Branches without an open PR
+
+There are 29 branches without an open PR head (excluding `main`). This inventory does not classify them as deletable. They include legacy Codex-generated branches, older feature branches, superseded v1.2 branches, prior security-fix branches, and the merged PR #38 source branch.
+
+Before deletion, each branch must be compared against the integration lane and any replacement PR. Confirm:
+1. All unique commits are either merged or intentionally abandoned.
+2. No migrations, workflows, assets, documentation or release artifacts exist only on that branch.
+3. No open/closed PR or external automation references it.
+4. A maintainer explicitly approves deletion.
+
+No branch was deleted, force-pushed or retargeted during this inventory refresh.
+
+## Repository hygiene and release controls
+
+- New maintained documentation belongs under `docs/`; root historical report migration remains separate until inbound links are audited.
+- The archive index records historical reports but does not certify them as current BLS-Track evidence.
+- Repository governance adds PR/issue templates and documentation-link regression tests.
+- GitHub rulesets were not confirmed as active. Configure required reviews, dismiss stale approvals, exact-head required checks, and restrictions on force-push/deletion for `main`.
+- Do not enable auto-merge for security-sensitive or stacked PRs.
+- Keep all release and production-readiness claims tied to exact commit, environment, reproducible tests, approver and field evidence.
