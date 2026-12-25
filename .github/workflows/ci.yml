@@ -478,6 +478,7 @@ jobs:
           sed -i 's/^VALKEY_PASSWORD=.*/VALKEY_PASSWORD=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc/' .env
           sed -i 's/^SECRET_KEY=.*/SECRET_KEY=ci-test-secret-key-0123456789abcdef0123456789abcdef/' .env
           sed -i 's/^ARCHIVE_ENCRYPTION_KEY=.*/ARCHIVE_ENCRYPTION_KEY=YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWE=/' .env
+          sed -i "s#^MFA_ENCRYPTION_KEY=.*#MFA_ENCRYPTION_KEY=$(python3 -c 'import base64,secrets; print(base64.b64encode(secrets.token_bytes(32)).decode())')#" .env
           sed -i 's#^ALLOWED_ORIGINS=.*#ALLOWED_ORIGINS=https://bls.example.invalid#' .env
           docker compose -f docker-compose.prod.yml config --quiet
           docker compose --profile migration -f docker-compose.prod.yml config --format json > compose-config.json
@@ -485,12 +486,14 @@ jobs:
           import json
           config = json.load(open("compose-config.json", encoding="utf-8"))
           backend = config["services"]["backend"]["environment"]
+          networks = config["networks"]
           migrate = config["services"]["migrate"]["environment"]
           database = config["services"]["db"]["environment"]
           assert backend["RUN_MIGRATIONS"] == "false"
           assert "migration" in config["services"]["migrate"]["profiles"]
           assert backend["DATABASE_URL"].startswith("postgresql+psycopg://bls_runtime:")
           assert migrate["DATABASE_URL"].startswith("postgresql+psycopg://bls_migrator:")
+          assert backend["MFA_ENCRYPTION_KEY"] == migrate["MFA_ENCRYPTION_KEY"]
           assert "POSTGRES_PASSWORD" not in backend
           assert "POSTGRES_MIGRATOR_PASSWORD" not in backend
           assert "POSTGRES_RUNTIME_PASSWORD" not in backend
@@ -502,15 +505,17 @@ jobs:
           assert "clamav" in config["services"]["backend"]["depends_on"]
           assert backend["ARCHIVE_ENCRYPTION_KEY"] == "YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWE="
           assert config["services"]["clamav"]["image"] == "clamav/clamav:1.5.5-debian-unprivileged"
-          assert set(config["services"]["clamav"]["networks"]) == {"data_net"}
+          assert set(config["services"]["clamav"]["networks"]) == {"scanner_egress"}
+          assert set(config["services"]["backend"]["networks"]) == {"data_net", "app_net", "scanner_egress"}
           assert not config["services"]["clamav"].get("ports")
+          assert networks["scanner_egress"].get("internal") is not True
+          assert set(config["services"]["frontend"]["networks"]) == {"app_net"}
           assert "VALKEY_PASSWORD" not in backend
           networks = config["networks"]
           assert networks["data_net"]["internal"] is True
           assert set(config["services"]["db"]["networks"]) == {"data_net"}
           assert set(config["services"]["valkey"]["networks"]) == {"data_net"}
           assert set(config["services"]["migrate"]["networks"]) == {"data_net"}
-          assert set(config["services"]["backend"]["networks"]) == {"data_net", "app_net"}
           assert set(config["services"]["frontend"]["networks"]) == {"app_net"}
           assert not config["services"]["valkey"].get("ports")
           print("Production DB, Valkey and network segmentation: verified")

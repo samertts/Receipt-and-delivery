@@ -17,14 +17,17 @@ PERMISSION_ROLES: dict[str, tuple[str, ...]] = {
     "manage_backups": ("admin",),
     "sync_data": ("admin",),
     "use_devices": ("admin", "supervisor", "user"),
-    "view_specimens": ("admin", "supervisor", "user", "auditor"),
-    "create_specimens": ("admin", "supervisor", "user"),
-    "dispatch_shipments": ("admin", "supervisor", "user"),
-    "receive_shipments": ("admin", "supervisor", "user"),
+    "view_specimens": ("supervisor", "user", "auditor"),
+    "view_specimen_catalog": ("admin", "supervisor", "user", "auditor"),
+    "view_specimen_routes": ("admin", "supervisor", "user", "auditor"),
+    "view_form_templates": ("admin", "supervisor", "user", "auditor"),
+    "create_specimens": ("supervisor", "user"),
+    "dispatch_shipments": ("supervisor", "user"),
+    "receive_shipments": ("supervisor", "user"),
     "manage_specimen_catalog": ("admin", "supervisor"),
     "manage_specimen_routes": ("admin", "supervisor"),
     "manage_form_templates": ("admin", "supervisor"),
-    "submit_specimen_forms": ("admin", "supervisor", "user"),
+    "submit_specimen_forms": ("supervisor", "user"),
 }
 
 ROLE_PERMISSIONS: dict[str, tuple[str, ...]] = {

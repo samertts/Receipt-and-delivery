@@ -14,10 +14,12 @@ from sqlalchemy.orm import Session
 
 from app.api.container_deps import get_organization_service
 from app.api.deps import require_permission
+from app.core.audit import log_audit
 from app.core.config import settings
 from app.core.exceptions import NotFoundError, ValidationError
 from app.core.response_envelope import paginated_response
 from app.db.session import get_db
+from app.models.organization import Organization
 from app.models.user import User
 from app.schemas.transaction import OrganizationCreate, OrganizationResponse, OrganizationUpdate
 
@@ -143,6 +145,15 @@ async def upload_organization_logo(
 ):
     service = get_organization_service(db)
     organization = service.get_organization(org_id, current_user=current_user)
+    locked_organization = (
+        db.query(Organization)
+        .filter(Organization.id == org_id)
+        .with_for_update()
+        .first()
+    )
+    if locked_organization is None:
+        raise NotFoundError("المؤسسة غير موجودة")
+    organization = locked_organization
     old_key = organization.logo_path or ""
     raw = await file.read(MAX_LOGO_BYTES + 1)
     normalized = _normalize_logo(raw)
@@ -164,22 +175,40 @@ async def upload_organization_logo(
                 org_id, logo_path=new_key, request=request, current_user=current_user
             )
         except Exception:
-            target.unlink(missing_ok=True)
+            db.rollback()
+            try:
+                persisted_key = (
+                    db.query(Organization.logo_path)
+                    .filter(Organization.id == org_id)
+                    .scalar()
+                )
+            except Exception:
+                # Retain the asset if persistence state cannot be established.
+                persisted_key = new_key
+            if persisted_key != new_key:
+                target.unlink(missing_ok=True)
             raise
     finally:
         temporary.unlink(missing_ok=True)
 
     if old_key and old_key != new_key:
-        try:
-            _safe_logo_path(old_key).unlink(missing_ok=True)
-        except NotFoundError:
-            pass
+        other_reference = (
+            db.query(Organization.id)
+            .filter(Organization.logo_path == old_key, Organization.id != org_id)
+            .first()
+        )
+        if other_reference is None:
+            try:
+                _safe_logo_path(old_key).unlink(missing_ok=True)
+            except NotFoundError:
+                pass
     return {"organization_id": org_id, "logo_path": new_key, "content_type": "image/png"}
 
 
 @router.get("/{org_id}/logo")
 def get_organization_logo(
     org_id: str,
+    request: Request,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_permission("view_organizations")),
 ):
@@ -189,9 +218,16 @@ def get_organization_logo(
     path = _safe_logo_path(organization.logo_path)
     if not path.is_file():
         raise NotFoundError("ملف شعار المؤسسة غير موجود على الخادم")
+    log_audit(
+        user_id=str(current_user.id),
+        action_type="organization_logo_downloaded",
+        request=request,
+        details=f"organization_id={org_id}",
+        db=db,
+    )
     return FileResponse(
         path, media_type="image/png", filename=f"organization-{org_id}-logo.png",
-        headers={"Cache-Control": "private, max-age=300", "X-Content-Type-Options": "nosniff"},
+        headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"},
     )
 
 

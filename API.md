@@ -43,6 +43,25 @@ Revoke the current session and clear browser session cookies. Requires an authen
 
 Change the authenticated user's password. The request body is defined by the OpenAPI schema; never include real passwords in logs or example payloads.
 
+### MFA / المصادقة الثنائية
+
+| Method | Path | Purpose |
+|---|---|---|
+| POST | `/api/auth/mfa/enroll/start` | Start TOTP enrollment; returns a one-time QR image and manual setup key |
+| POST | `/api/auth/mfa/enroll/verify` | Verify enrollment code, enable MFA, rotate existing sessions, and show one-time recovery codes |
+| POST | `/api/auth/mfa/verify-login` | Complete a password-authenticated MFA challenge using a TOTP or one recovery code |
+| GET | `/api/auth/mfa/status` | Return whether MFA is enabled and required for the current role |
+
+TOTP uses RFC 6238 (six digits, 30-second period). The login challenge expires after five minutes and permits at most five failed attempts. TOTP time-step reuse is rejected. Recovery codes are one-time and stored only as password hashes. Administrators and supervisors are required to enroll before accessing protected operations in production/staging.
+
+Production and staging require an independent `MFA_ENCRYPTION_KEY`: Base64-encoded 32-byte key material, provisioned from the deployment secret manager. It must not be reused from `SECRET_KEY`, committed to source control, or stored in the database. Generate a key with:
+
+```bash
+python3 -c "import base64,secrets; print(base64.b64encode(secrets.token_bytes(32)).decode())"
+```
+
+The current implementation does not yet provide factor reset, recovery-code regeneration, or a first-administrator break-glass workflow. MFA remains under security and operational validation and is not a production approval.
+
 ---
 
 ## BLS-Track specimen workflow API

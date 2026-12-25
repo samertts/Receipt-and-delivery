@@ -59,7 +59,7 @@ services:
     image: clamav/clamav:1.5.5-debian-unprivileged
     container_name: bls_clamav
     networks:
-      - data_net
+      - scanner_egress
     volumes:
       - clamav_db:/var/lib/clamav
     healthcheck:
@@ -81,6 +81,8 @@ services:
     environment:
       ENVIRONMENT: production
       SECRET_KEY: ${SECRET_KEY:?Must set a strong SECRET_KEY}
+      MFA_ENCRYPTION_KEY: ${MFA_ENCRYPTION_KEY:?Must set dedicated MFA_ENCRYPTION_KEY}
+      MFA_ENCRYPTION_KEY_PREVIOUS: ${MFA_ENCRYPTION_KEY_PREVIOUS:-}
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:?Must set explicit HTTPS ALLOWED_ORIGINS}
       DATABASE_URL: "postgresql+psycopg://bls_migrator:${POSTGRES_MIGRATOR_PASSWORD:?Must set POSTGRES_MIGRATOR_PASSWORD}@db:5432/lab_txn"
     depends_on:
@@ -97,10 +99,13 @@ services:
     networks:
       - data_net
       - app_net
+      - scanner_egress
     environment:
       ENVIRONMENT: production
       DEBUG: "false"
       SECRET_KEY: ${SECRET_KEY:?Must set a strong SECRET_KEY}
+      MFA_ENCRYPTION_KEY: ${MFA_ENCRYPTION_KEY:?Must set dedicated MFA_ENCRYPTION_KEY}
+      MFA_ENCRYPTION_KEY_PREVIOUS: ${MFA_ENCRYPTION_KEY_PREVIOUS:-}
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:?Must set explicit HTTPS ALLOWED_ORIGINS}
       RUN_MIGRATIONS: "false"
       FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-172.16.0.0/12}
@@ -164,6 +169,10 @@ networks:
   # PostgreSQL and Valkey are unreachable from the frontend network.
   data_net:
     internal: true
+  # Only backend and ClamAV join this isolated egress network. It allows FreshClam
+  # signature updates while keeping clamd inaccessible from the frontend container.
+  scanner_egress:
+    driver: bridge
   # Nginx and API share this network; API egress is needed for approved integrations.
   app_net:
     driver: bridge

@@ -1,13 +1,13 @@
 """Add employee profile and employment status fields.
 
 Revision ID: a9b8c7d6e5f4
-Revises: f7a1c2d3e4b5
+Revises: b1c2d3e4f506
 """
 from alembic import op
 import sqlalchemy as sa
 
 revision = "a9b8c7d6e5f4"
-down_revision = "f7a1c2d3e4b5"
+down_revision = "b1c2d3e4f506"
 branch_labels = None
 depends_on = None
 

@@ -13,6 +13,7 @@ from app.db.session import get_db
 from app.core.rbac import PERMISSION_ROLES
 from app.models.blacklisted_token import BlacklistedToken
 from app.models.user import User
+from app.models.user_mfa import UserMFA
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/login", auto_error=False)
 
@@ -60,13 +61,33 @@ def get_current_user(
         raise UnauthorizedError("المستخدم غير موجود")
     if user.status != "active":
         raise ForbiddenError("الحساب غير نشط")
+    if payload.get("tv", 0) != user.token_version:
+        raise UnauthorizedError("تم إبطال جلسة الدخول")
     return user
 
 
 def require_permission(permission: str):
-    def permission_checker(current_user: User = Depends(get_current_user)) -> User:
+    def permission_checker(
+        current_user: User = Depends(get_current_user),
+        db: Session = Depends(get_db),
+    ) -> User:
         if current_user.must_change_password:
             raise ForbiddenError("يجب تغيير كلمة المرور المؤقتة قبل استخدام وظائف النظام")
+        if (
+            current_user.role in {"admin", "supervisor"}
+            and settings.environment.lower() in {"prod", "production", "staging"}
+        ):
+            mfa_enabled = (
+                db.query(UserMFA)
+                .filter(
+                    UserMFA.user_id == str(current_user.id),
+                    UserMFA.enabled.is_(True),
+                )
+                .first()
+                is not None
+            )
+            if not mfa_enabled:
+                raise ForbiddenError("يجب تفعيل المصادقة الثنائية قبل استخدام وظائف النظام")
         allowed_roles = PERMISSION_ROLES.get(permission, ())
         if current_user.role not in allowed_roles:
             raise ForbiddenError()
