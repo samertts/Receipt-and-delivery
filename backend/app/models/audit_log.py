@@ -2,7 +2,7 @@ import hashlib
 import json
 from datetime import datetime, timezone
 
-from sqlalchemy import String, Text
+from sqlalchemy import BigInteger, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.session import Base
@@ -19,6 +19,7 @@ class AuditLog(UUIDMixin, TimestampMixin, Base):
     machine_name: Mapped[str] = mapped_column(String(100), default="")
     changes_json: Mapped[str] = mapped_column(Text, default="")
     prev_hash: Mapped[str] = mapped_column(String(64), default="")
+    chain_sequence: Mapped[int | None] = mapped_column(BigInteger, nullable=True, unique=True)
     # Nullable only for immutable legacy rows written before full-entry hashing.
     entry_hash: Mapped[str | None] = mapped_column(String(64), nullable=True, default=None)
 
@@ -49,6 +50,7 @@ class AuditLog(UUIDMixin, TimestampMixin, Base):
     def compute_entry_hash(cls, entry: "AuditLog") -> str:
         """Hash every security-relevant audit field using canonical JSON."""
         payload = {
+            "chain_sequence": entry.chain_sequence,
             "id": str(entry.id),
             "created_at": cls._canonical_timestamp(entry.created_at),
             "updated_at": cls._canonical_timestamp(entry.updated_at),
