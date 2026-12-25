@@ -1,0 +1,25 @@
+name: Dependency Review
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dependency-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  dependency-review:
+    # The dependency-review API compares against the PR base dependency graph.
+    # Stacked feature-branch PRs use the existing npm audit/pip-audit CI gates;
+    # run this API-backed comparison once a change targets the default branch.
+    if: github.event.pull_request.base.ref == 'main'
+    name: Block high-severity vulnerable dependencies
+    runs-on: ubuntu-latest
+    steps:
+      - name: Review dependency changes
+        uses: actions/dependency-review-action@v5
+        with:
+          fail-on-severity: high

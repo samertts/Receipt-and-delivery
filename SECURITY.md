@@ -37,7 +37,8 @@
 - **Database identities:** `lab_user` is a bootstrap/operator identity only; `bls_migrator` owns the schema and runs Alembic; `bls_runtime` is a non-owner, non-superuser application role. FastAPI must never receive the bootstrap or migrator password.
 - **Custody history:** `bls_runtime` receives `SELECT, INSERT` only on `sample_custody_events`; it has no `UPDATE`, `DELETE`, `TRUNCATE`, `TRIGGER` or ownership rights there. PostgreSQL triggers separately reject row mutation and truncation. Both privilege and trigger layers are checked in CI.
 - **Distributed API rate limiting:** Valkey is the shared store; one Lua script performs the sliding-window count and insert atomically. Production requires an authenticated `REDIS_URL`, checks Valkey during startup, and returns HTTP 503 if the shared store fails after startup. It never silently downgrades to per-process memory.
-- **Attachments:** SHA-256 integrity/deduplication is not encryption.
+- **General attachments:** SHA-256 integrity/deduplication is not encryption; do not infer at-rest encryption for legacy attachment stores.
+- **Administrative-order archive:** PDF/JPEG/PNG payloads are scanned through internal ClamAV before persistence and encrypted at rest with AES-256-GCM. Production/staging upload requires a dedicated 32-byte `ARCHIVE_ENCRYPTION_KEY` and healthy ClamAV. Scanner outages fail closed. The archive key must be stored and backed up separately from database and file backups; losing it makes documents unrecoverable.
 - **Backups:** The production Compose stack does not provision a PostgreSQL backup agent; a verified restore is required before any production use.
 
 ## API Security
@@ -49,14 +50,22 @@
 
 ## Reporting Vulnerabilities
 
-For security issues, contact the system administrator immediately.
-Do not disclose vulnerabilities publicly until they are resolved.
+Do not publish exploit details, patient data, specimen identifiers, national IDs, clinical results, signed administrative orders, credentials, tokens, or production logs in public GitHub issues.
+
+Use GitHub's **Report a vulnerability** flow under the repository's Security tab when private vulnerability reporting is available. If that option is unavailable, contact the repository maintainer privately through the maintainer's GitHub profile and request a private disclosure channel before sharing technical details.
+
+Include the affected commit/release, component and deployment mode, reproduction steps using synthetic/de-identified data only, expected and observed impact, and any suggested mitigation. Do not test against production health facilities or real patient data without explicit institutional authorization.
+
+Security fixes are developed on isolated branches and reviewed before merge. Production release requires passing CI, dependency/security scans, and manual review. Open draft branches and draft pull requests are not production-supported releases.
 
 ## Production Deployment Checklist
 
 - [ ] Create the first administrator once through the audited bootstrap CLI; no shared default credentials are supported.
-- [ ] Implement and enforce MFA for all privileged accounts (not yet implemented; production blocker).
+- [ ] Verify mandatory MFA enforcement for all privileged accounts, including recovery and lockout handling; block production until this is enforced and tested. TOTP enrollment and verification APIs exist, but policy enforcement must be proven.
 - [ ] Set a strong `SECRET_KEY` in the protected production environment.
+- [ ] Generate `ARCHIVE_ENCRYPTION_KEY` offline, store it in a secret manager, and test separate key backup/recovery.
+- [ ] Deploy the internal ClamAV service with current signatures, health monitoring and resource limits; keep port 3310 private.
+- [ ] Verify no legacy plaintext administrative-order files remain, or complete the reviewed re-encryption migration before production downloads are enabled.
 - [ ] Restrict CORS origins to specific domains
 - [ ] Enable HTTPS (reverse proxy: nginx/caddy)
 - [ ] Configure three independent database identities and prove the FastAPI role is not a superuser or schema owner.

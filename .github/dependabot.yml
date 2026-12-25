@@ -1,39 +1,11 @@
 version: 2
 updates:
-  - package-ecosystem: pip
-    directory: /backend
-    schedule:
-      interval: weekly
-      day: sunday
-      time: "04:00"
-      timezone: Asia/Baghdad
-    open-pull-requests-limit: 5
-    groups:
-      backend-patch-minor:
-        update-types:
-          - patch
-          - minor
-
-  - package-ecosystem: pip
-    directory: /
-    schedule:
-      interval: weekly
-      day: sunday
-      time: "04:30"
-      timezone: Asia/Baghdad
-    open-pull-requests-limit: 3
-    groups:
-      desktop-patch-minor:
-        update-types:
-          - patch
-          - minor
-
   - package-ecosystem: npm
     directory: /frontend
     schedule:
       interval: weekly
-      day: sunday
-      time: "05:00"
+      day: monday
+      time: "03:00"
       timezone: Asia/Baghdad
     open-pull-requests-limit: 5
     groups:
@@ -42,12 +14,58 @@ updates:
           - patch
           - minor
 
+  - package-ecosystem: pip
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "03:15"
+      timezone: Asia/Baghdad
+    open-pull-requests-limit: 5
+    groups:
+      desktop-python-patch-minor:
+        update-types:
+          - patch
+          - minor
+
+  - package-ecosystem: pip
+    directory: /backend
+    schedule:
+      interval: weekly
+      day: monday
+      time: "03:30"
+      timezone: Asia/Baghdad
+    open-pull-requests-limit: 5
+    groups:
+      backend-python-patch-minor:
+        update-types:
+          - patch
+          - minor
+
+  - package-ecosystem: docker
+    directory: /backend
+    schedule:
+      interval: weekly
+      day: tuesday
+      time: "03:00"
+      timezone: Asia/Baghdad
+    open-pull-requests-limit: 3
+
   - package-ecosystem: docker
     directory: /
     schedule:
       interval: weekly
-      day: sunday
-      time: "05:30"
+      day: tuesday
+      time: "03:30"
+      timezone: Asia/Baghdad
+    open-pull-requests-limit: 3
+
+  - package-ecosystem: docker
+    directory: /frontend
+    schedule:
+      interval: weekly
+      day: tuesday
+      time: "03:15"
       timezone: Asia/Baghdad
     open-pull-requests-limit: 3
 
@@ -55,12 +73,7 @@ updates:
     directory: /
     schedule:
       interval: weekly
-      day: sunday
-      time: "06:00"
+      day: wednesday
+      time: "03:00"
       timezone: Asia/Baghdad
-    open-pull-requests-limit: 3
-    groups:
-      actions-patch-minor:
-        update-types:
-          - patch
-          - minor
+    open-pull-requests-limit: 5

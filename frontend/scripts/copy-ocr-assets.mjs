@@ -28,16 +28,69 @@ for (const name of coreFiles) {
   await copyFile(join(coreSource, name), join(coreOutput, name))
 }
 
-const notices = []
-for (const [packageName, packagePath] of [
-  ['tesseract.js', join(root, 'node_modules', 'tesseract.js', 'LICENSE')],
-  ['tesseract.js-core', join(coreSource, 'LICENSE')],
-]) {
+async function readPackageNotice(packageName, packagePath) {
+  let metadata
   try {
-    notices.push(`--- ${packageName} ---\n${await readFile(packagePath, 'utf8')}`)
+    metadata = JSON.parse(await readFile(join(packagePath, 'package.json'), 'utf8'))
   } catch {
-    notices.push(`--- ${packageName} ---\nSee the package license in npm registry metadata.`)
+    return null
+  }
+
+  let licenseText = ''
+  for (const candidate of ['LICENSE', 'LICENSE.md', 'LICENSE.txt', 'COPYING']) {
+    try {
+      licenseText = await readFile(join(packagePath, candidate), 'utf8')
+      break
+    } catch {
+      // Try the next conventional license filename.
+    }
+  }
+
+  return {
+    packageName: `${packageName}@${metadata.version || 'unknown'}`,
+    license: typeof metadata.license === 'string' ? metadata.license : 'SEE-PACKAGE-METADATA',
+    text: licenseText,
   }
 }
-await writeFile(join(publicOcr, 'THIRD_PARTY_NOTICES.txt'), notices.join('\n\n'))
+
+const packagePaths = [
+  ['tesseract.js', join(root, 'node_modules', 'tesseract.js')],
+  ['tesseract.js-core', coreSource],
+  ['@zxing/browser', join(root, 'node_modules', '@zxing', 'browser')],
+  ['@zxing/library', join(root, 'node_modules', '@zxing', 'library')],
+]
+for (const name of await readdir(join(root, 'node_modules'))) {
+  if (name.startsWith('workbox-')) {
+    packagePaths.push([name, join(root, 'node_modules', name)])
+  }
+}
+
+const packageNotices = (await Promise.all(
+  packagePaths.map(([name, packagePath]) => readPackageNotice(name, packagePath)),
+)).filter(Boolean)
+
+const licenseGroups = new Map()
+for (const notice of packageNotices) {
+  const key = notice.text || `SPDX:${notice.license}`
+  if (!licenseGroups.has(key)) {
+    licenseGroups.set(key, { packages: [], license: notice.license, text: notice.text })
+  }
+  licenseGroups.get(key).packages.push(notice.packageName)
+}
+
+const allNotices = [...licenseGroups.values()].map((group) => [
+  `--- ${group.packages.join(', ')} | ${group.license} ---`,
+  group.text || 'No standalone license file was packaged; consult the SPDX license metadata and upstream repository.',
+].join('\\n'))
+
+const tesseractNotices = packageNotices
+  .filter((notice) => notice.packageName.startsWith('tesseract.js'))
+  .map((notice) => [
+    `--- ${notice.packageName} | ${notice.license} ---`,
+    notice.text || 'No standalone license file was packaged; consult the SPDX license metadata and upstream repository.',
+  ].join('\\n'))
+
+await writeFile(join(publicOcr, 'THIRD_PARTY_NOTICES.txt'), tesseractNotices.join('\\n\\n'))
+await writeFile(join(root, 'public', 'THIRD_PARTY_NOTICES.txt'), allNotices.join('\\n\\n'))
 console.log(`Prepared same-origin Tesseract assets: worker + ${coreFiles.length} core files`)
+console.log(`Collected license notices for ${packageNotices.length} installed packages`)

@@ -2,9 +2,21 @@ name: ClamAV Integration
 
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - "backend/app/services/malware_scanner.py"
+      - "backend/app/services/archive_crypto.py"
+      - "backend/app/api/v1/administrative_orders.py"
+      - "backend/tests/test_malware_scanner.py"
+      - "backend/tests/test_malware_scanner_integration.py"
+      - "docker-compose.prod.yml"
+      - ".github/workflows/clamav-integration.yml"
   pull_request:
     paths:
       - "backend/app/services/malware_scanner.py"
+      - "backend/app/services/archive_crypto.py"
+      - "backend/app/api/v1/administrative_orders.py"
+      - "backend/tests/test_malware_scanner.py"
       - "backend/tests/test_malware_scanner_integration.py"
       - "docker-compose.prod.yml"
       - ".github/workflows/clamav-integration.yml"
@@ -30,9 +42,9 @@ jobs:
           - 3310:3310
         options: >-
           --health-cmd "clamdscan --ping 3"
-          --health-interval 30s
-          --health-timeout 10s
-          --health-retries 10
+          --health-interval 15s
+          --health-timeout 5s
+          --health-retries 20
           --health-start-period 180s
     steps:
       - name: Checkout
@@ -43,8 +55,10 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Install test runner
-        run: python -m pip install --upgrade pip pytest
+      - name: Install backend dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r backend/requirements.txt
 
       - name: Test real ClamAV scanner
         env:
@@ -52,4 +66,4 @@ jobs:
           CLAMAV_INTEGRATION: "1"
           CLAMAV_HOST: 127.0.0.1
           CLAMAV_PORT: "3310"
-        run: python -m pytest backend/tests/test_malware_scanner_integration.py -q
+        run: python -m pytest backend/tests/test_malware_scanner.py backend/tests/test_malware_scanner_integration.py -q
