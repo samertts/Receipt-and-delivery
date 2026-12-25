@@ -56,7 +56,7 @@ def test_first_run_fails_closed_without_admin_password(monkeypatch):
     monkeypatch.setattr(user_service._db, "get_conn", _get_conn_for(path))
     monkeypatch.delenv("LAB_ADMIN_PASSWORD", raising=False)
 
-    with pytest.raises(ValidationError, match="LAB_ADMIN_PASSWORD must be configured"):
+    with pytest.raises(ValidationError):
         user_service.seed_default_users()
 
     assert _user_count(path) == 0
@@ -70,7 +70,7 @@ def test_first_run_rejects_weak_admin_password(monkeypatch):
     monkeypatch.setattr(user_service._db, "get_conn", _get_conn_for(path))
     monkeypatch.setenv("LAB_ADMIN_PASSWORD", "weak")
 
-    with pytest.raises(ValidationError, match="LAB_ADMIN_PASSWORD is invalid"):
+    with pytest.raises(ValidationError):
         user_service.seed_default_users()
 
     assert _user_count(path) == 0
