@@ -26,14 +26,14 @@ Provisional service objectives for the pilot:
 | Measure | Target | Evidence required |
 |---|---:|---|
 | Recovery point objective (RPO) | <= 5 minutes | measured WAL/archive lag during failure exercise |
-| Recovery time objective (RTO) | <= 60 minutes | timed failover and service validation |
+| Recovery time objective (RTO) | <= 2 hours | timed failover and service validation |
 | Backup freshness | <= 24 hours for full backup, continuous WAL archive | automated backup and archive monitoring |
 | Restore exercise | monthly | successful isolated restore report |
 | Primary availability | 99.9% monthly target | monitored service-level report; not yet achieved or certified |
 
 These are acceptance targets, not current service guarantees. The Directorate must approve final RPO/RTO based on its network, power and staffing capability.
 
-**Unresolved target mismatch:** this document proposes an RTO of 60 minutes, while `DEPLOYMENT.md` proposes 2 hours. The service owner must select and approve one target before production acceptance; neither value is currently measured or guaranteed.
+**Approval status:** the 2-hour RTO is the initial engineering target aligned with `DEPLOYMENT.md`. It is not approved or measured yet; the service owner must formally approve it after a witnessed exercise.
 
 ### Backup policy
 
@@ -243,7 +243,7 @@ The pilot begins with individually registered specimens. Historical backfill is 
 
 The application supports a bounded temporary key ring: one active MFA_ENCRYPTION_KEY plus up to two comma-separated previous keys in MFA_ENCRYPTION_KEY_PREVIOUS. New enrollment always uses the active key. Previous keys are decryption-only.
 
-Use the exact staged procedure in BACKUP_AND_RECOVERY_GUIDE.md. The operator must:
+Use the exact staged procedure in `security/BACKUP_AND_RECOVERY_GUIDE.md`. The operator must:
 
 - Verify a restorable database backup and independent key escrow before rotation.
 - Upgrade all application instances to key-ring-capable code before changing active key material.
