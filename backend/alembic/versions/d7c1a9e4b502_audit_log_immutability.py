@@ -1,4 +1,4 @@
-"""Protect audit history and add full-entry hash chaining.
+"""Protect audit history and add deterministic full-entry hash chaining.
 
 Revision ID: d7c1a9e4b502
 Revises: c2d9e4f1a0b3
@@ -16,16 +16,47 @@ depends_on = None
 
 
 def upgrade() -> None:
-    # Historical rows remain immutable and retain their legacy hash semantics.
-    # New rows populate entry_hash in the application after INSERT/flush.
+    # Existing audit records are immutable legacy entries. Give them a stable,
+    # monotonic order; new rows are linked by chain_sequence and entry_hash.
+    op.add_column(
+        "audit_logs",
+        sa.Column("chain_sequence", sa.BigInteger(), nullable=True),
+    )
     op.add_column(
         "audit_logs",
         sa.Column("entry_hash", sa.String(length=64), nullable=True),
     )
 
     if op.get_bind().dialect.name != "postgresql":
-        # SQLite remains the lightweight unit-test backend.
+        # SQLite remains the lightweight unit-test backend; application writes
+        # still assign sequence numbers and full-entry hashes.
         return
+
+    op.execute(
+        """
+        WITH ordered AS (
+            SELECT id,
+                   ROW_NUMBER() OVER (ORDER BY created_at ASC, id ASC) AS seq
+            FROM public.audit_logs
+        )
+        UPDATE public.audit_logs AS target
+        SET chain_sequence = ordered.seq
+        FROM ordered
+        WHERE target.id = ordered.id
+        """
+    )
+    op.create_index(
+        "uq_audit_logs_chain_sequence",
+        "audit_logs",
+        ["chain_sequence"],
+        unique=True,
+    )
+    op.alter_column(
+        "audit_logs",
+        "chain_sequence",
+        existing_type=sa.BigInteger(),
+        nullable=False,
+    )
 
     op.execute(
         """
@@ -55,7 +86,6 @@ def upgrade() -> None:
         """
     )
 
-    # The runtime API role may read and append audit records, never rewrite history.
     op.execute(
         """
         DO $$
