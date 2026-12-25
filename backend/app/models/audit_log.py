@@ -1,4 +1,6 @@
 import hashlib
+import json
+from datetime import datetime, timezone
 
 from sqlalchemy import String, Text
 from sqlalchemy.orm import Mapped, mapped_column
@@ -17,6 +19,8 @@ class AuditLog(UUIDMixin, TimestampMixin, Base):
     machine_name: Mapped[str] = mapped_column(String(100), default="")
     changes_json: Mapped[str] = mapped_column(Text, default="")
     prev_hash: Mapped[str] = mapped_column(String(64), default="")
+    # Nullable only for immutable legacy rows written before full-entry hashing.
+    entry_hash: Mapped[str | None] = mapped_column(String(64), nullable=True, default=None)
 
     @staticmethod
     def compute_hash(
@@ -27,5 +31,39 @@ class AuditLog(UUIDMixin, TimestampMixin, Base):
         details: str,
         prev_hash: str,
     ) -> str:
+        """Legacy digest retained to verify immutable pre-upgrade audit rows."""
         raw = f"{entry_id}|{user_id}|{action_type}|{ip_address}|{details}|{prev_hash}"
         return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+    @staticmethod
+    def _canonical_timestamp(value: datetime | None) -> str:
+        if value is None:
+            return ""
+        if value.tzinfo is None:
+            value = value.replace(tzinfo=timezone.utc)
+        else:
+            value = value.astimezone(timezone.utc)
+        return value.isoformat(timespec="microseconds")
+
+    @classmethod
+    def compute_entry_hash(cls, entry: "AuditLog") -> str:
+        """Hash every security-relevant audit field using canonical JSON."""
+        payload = {
+            "id": str(entry.id),
+            "created_at": cls._canonical_timestamp(entry.created_at),
+            "updated_at": cls._canonical_timestamp(entry.updated_at),
+            "user_id": entry.user_id or "",
+            "action_type": entry.action_type or "",
+            "ip_address": entry.ip_address or "",
+            "details": entry.details or "",
+            "machine_name": entry.machine_name or "",
+            "changes_json": entry.changes_json or "",
+            "prev_hash": entry.prev_hash or "",
+        }
+        encoded = json.dumps(
+            payload,
+            ensure_ascii=False,
+            sort_keys=True,
+            separators=(",", ":"),
+        ).encode("utf-8")
+        return hashlib.sha256(encoded).hexdigest()
