@@ -932,7 +932,7 @@ def test_collection_to_lab_limit_is_not_applied_at_intermediate_sector(
 
 
 def test_global_specimen_catalog_is_readable_but_only_admin_writable(
-    client, supervisor_token, admin_token
+    client, supervisor_token, admin_token, db
 ):
     payload = {
         "code": "BLS-CULTURE-01",
@@ -956,6 +956,14 @@ def test_global_specimen_catalog_is_readable_but_only_admin_writable(
         headers=_headers(admin_token),
     )
     assert created.status_code == 201
+    from app.models.audit_log import AuditLog
+    creation_audit = db.query(AuditLog).filter(
+        AuditLog.action_type == "specimen_type_created"
+    ).first()
+    assert creation_audit is not None
+    assert creation_audit.user_id is not None
+    assert "BLS-CULTURE-01" in creation_audit.changes_json
+
     listed = client.get("/api/bls/specimen-types", headers=_headers(supervisor_token))
     assert listed.status_code == 200
     row = next(x for x in _unwrap(listed) if x["code"] == "BLS-CULTURE-01")
@@ -1075,7 +1083,7 @@ def test_missing_specimen_can_be_recovered_with_audited_handover(
 
 
 def test_global_specimen_type_status_changes_require_central_admin(
-    client, supervisor_token, admin_token
+    client, supervisor_token, admin_token, db
 ):
     created = client.post(
         "/api/bls/specimen-types",
@@ -1107,6 +1115,13 @@ def test_global_specimen_type_status_changes_require_central_admin(
     )
     assert deactivated.status_code == 200
     assert _unwrap(deactivated)["is_active"] is False
+    from app.models.audit_log import AuditLog
+    status_audit = db.query(AuditLog).filter(
+        AuditLog.action_type == "specimen_type_status_changed"
+    ).first()
+    assert status_audit is not None
+    assert '"is_active_before": true' in status_audit.changes_json
+    assert '"is_active_after": false' in status_audit.changes_json
     listed = client.get("/api/bls/specimen-types", headers=_headers(supervisor_token))
     row = next(x for x in _unwrap(listed) if x["id"] == type_id)
     assert row["is_active"] is False
