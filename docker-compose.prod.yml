@@ -59,6 +59,7 @@ services:
     image: clamav/clamav:1.5.5-debian-unprivileged
     container_name: bls_clamav
     networks:
+      - scanner_net
       - scanner_egress
     volumes:
       - clamav_db:/var/lib/clamav
@@ -107,7 +108,7 @@ services:
     networks:
       - data_net
       - app_net
-      - scanner_egress
+      - scanner_net
     environment:
       ENVIRONMENT: production
       DEBUG: "false"
@@ -179,8 +180,10 @@ networks:
   # PostgreSQL and Valkey are unreachable from the frontend network.
   data_net:
     internal: true
-  # Only backend and ClamAV join this isolated egress network. It allows FreshClam
-  # signature updates while keeping clamd inaccessible from the frontend container.
+  # Backend reaches clamd only over this private, non-routable scanner network.
+  scanner_net:
+    internal: true
+  # ClamAV alone uses this egress bridge for FreshClam signature updates.
   scanner_egress:
     driver: bridge
   # Nginx and API share this network; API egress is needed for approved integrations.
