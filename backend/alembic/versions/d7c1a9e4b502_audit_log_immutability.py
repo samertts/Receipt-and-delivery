@@ -27,36 +27,53 @@ def upgrade() -> None:
         sa.Column("entry_hash", sa.String(length=64), nullable=True),
     )
 
-    if op.get_bind().dialect.name != "postgresql":
-        # SQLite remains the lightweight unit-test backend; application writes
-        # still assign sequence numbers and full-entry hashes.
-        return
-
+    # Keep the data backfill portable across PostgreSQL and SQLite. The
+    # deterministic tie-breaker makes the sequence stable for equal timestamps.
     op.execute(
-        """
-        WITH ordered AS (
-            SELECT id,
-                   ROW_NUMBER() OVER (ORDER BY created_at ASC, id ASC) AS seq
-            FROM public.audit_logs
+        sa.text(
+            """
+            UPDATE audit_logs
+            SET chain_sequence = (
+                SELECT COUNT(*)
+                FROM audit_logs AS earlier
+                WHERE earlier.created_at < audit_logs.created_at
+                   OR (
+                       earlier.created_at = audit_logs.created_at
+                       AND earlier.id <= audit_logs.id
+                   )
+            )
+            """
         )
-        UPDATE public.audit_logs AS target
-        SET chain_sequence = ordered.seq
-        FROM ordered
-        WHERE target.id = ordered.id
-        """
     )
+
+    if op.get_bind().dialect.name == "sqlite":
+        # SQLite cannot directly alter a column's nullability. Batch mode
+        # recreates the table while preserving its data and existing indexes.
+        with op.batch_alter_table("audit_logs", recreate="always") as batch_op:
+            batch_op.alter_column(
+                "chain_sequence",
+                existing_type=sa.BigInteger(),
+                nullable=False,
+            )
+    else:
+        op.alter_column(
+            "audit_logs",
+            "chain_sequence",
+            existing_type=sa.BigInteger(),
+            nullable=False,
+        )
+
     op.create_index(
         "uq_audit_logs_chain_sequence",
         "audit_logs",
         ["chain_sequence"],
         unique=True,
     )
-    op.alter_column(
-        "audit_logs",
-        "chain_sequence",
-        existing_type=sa.BigInteger(),
-        nullable=False,
-    )
+
+    if op.get_bind().dialect.name != "postgresql":
+        # SQLite remains the lightweight unit-test backend. It enforces the
+        # same schema contract; PostgreSQL additionally enforces immutability.
+        return
 
     op.execute(
         """
