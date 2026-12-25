@@ -97,3 +97,45 @@ def test_browser_logout_revokes_refresh_cookie(client, db):
         headers={"X-CSRF-Token": csrf_token},
     )
     assert replay.status_code == 401
+
+
+
+def test_browser_password_change_revokes_refresh_cookie(client, db):
+    user = User(
+        username="password_change_user",
+        full_name="Password Change User",
+        password_hash=hash_password("Original@1234"),
+        role="admin",
+        status="active",
+    )
+    db.add(user)
+    db.commit()
+
+    login = client.post(
+        "/api/auth/login",
+        json={"username": "password_change_user", "password": "Original@1234"},
+    )
+    assert login.status_code == 200
+    refresh_token = client.cookies.get("lab_refresh_token")
+    csrf_token = client.cookies.get("lab_csrf_token")
+    assert refresh_token
+    assert csrf_token
+
+    changed = client.post(
+        "/api/auth/change-password",
+        json={
+            "current_password": "Original@1234",
+            "new_password": "Changed@1234",
+        },
+        headers={"X-CSRF-Token": csrf_token},
+    )
+    assert changed.status_code == 200
+
+    # A copied refresh token from the pre-change session must not be reusable.
+    client.cookies.set("lab_refresh_token", refresh_token, path="/api")
+    client.cookies.set("lab_csrf_token", csrf_token, path="/api")
+    replay = client.post(
+        "/api/auth/refresh",
+        headers={"X-CSRF-Token": csrf_token},
+    )
+    assert replay.status_code == 401
