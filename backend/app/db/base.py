@@ -1,4 +1,5 @@
 from app.db.session import Base
+from app.models.administrative_order_document import AdministrativeOrderDocument
 from app.models.attachment import Attachment
 from app.models.custody_event import CustodyEvent
 from app.models.audit_log import AuditLog
@@ -21,6 +22,7 @@ from app.models.user import User
 from app.models.user_mfa import MFAChallenge, MFARecoveryCode, UserMFA
 
 __all__ = [
+    "AdministrativeOrderDocument",
     "Attachment",
     "CustodyEvent",
     "AuditLog",

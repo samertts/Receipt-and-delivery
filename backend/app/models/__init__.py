@@ -1,3 +1,4 @@
+from app.models.administrative_order_document import AdministrativeOrderDocument as AdministrativeOrderDocument  # noqa: F401
 from app.models.attachment import Attachment as Attachment  # noqa: F401
 from app.models.custody_event import CustodyEvent as CustodyEvent  # noqa: F401
 from app.models.audit_log import AuditLog as AuditLog  # noqa: F401

@@ -55,6 +55,25 @@ services:
     restart: unless-stopped
     logging: *default-logging
 
+  clamav:
+    image: clamav/clamav:1.5.5-debian-unprivileged
+    container_name: bls_clamav
+    networks:
+      - scanner_net
+      - scanner_egress
+    volumes:
+      - clamav_db:/var/lib/clamav
+    mem_limit: ${CLAMAV_MEM_LIMIT:-3g}
+    cpus: ${CLAMAV_CPU_LIMIT:-2.0}
+    healthcheck:
+      test: ["CMD", "clamdscan", "--ping", "3"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 180s
+    restart: unless-stopped
+    logging: *default-logging
+
   migrate:
     profiles: ["migration"]
     networks:
@@ -67,8 +86,15 @@ services:
       SECRET_KEY: ${SECRET_KEY:?Must set a strong SECRET_KEY}
       MFA_ENCRYPTION_KEY: ${MFA_ENCRYPTION_KEY:?Must set dedicated MFA_ENCRYPTION_KEY}
       MFA_ENCRYPTION_KEY_PREVIOUS: ${MFA_ENCRYPTION_KEY_PREVIOUS:-}
+      ARCHIVE_ENCRYPTION_KEY: ${ARCHIVE_ENCRYPTION_KEY:?Must set a dedicated 32-byte URL-safe base64 archive key}
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:?Must set explicit HTTPS ALLOWED_ORIGINS}
+      CLAMAV_HOST: clamav
+      CLAMAV_PORT: "3310"
+      CLAMAV_TIMEOUT_SECONDS: "15"
+      MALWARE_SCAN_REQUIRED: "true"
+      MALWARE_SCAN_MAX_SIGNATURE_AGE_HOURS: "72"
       DATABASE_URL: "postgresql+psycopg://bls_migrator:${POSTGRES_MIGRATOR_PASSWORD:?Must set POSTGRES_MIGRATOR_PASSWORD}@db:5432/lab_txn"
+      REDIS_URL: "redis://default:${VALKEY_PASSWORD:?Must set VALKEY_PASSWORD}@valkey:6379/0"
     depends_on:
       db:
         condition: service_healthy
@@ -83,6 +109,7 @@ services:
     networks:
       - data_net
       - app_net
+      - scanner_net
     environment:
       ENVIRONMENT: production
       DEBUG: "false"
@@ -101,6 +128,12 @@ services:
       DATABASE_POOL_SIZE: ${DATABASE_POOL_SIZE:-10}
       DATABASE_MAX_OVERFLOW: ${DATABASE_MAX_OVERFLOW:-20}
       STORAGE_ROOT: ${STORAGE_ROOT:-storage}
+      ARCHIVE_ENCRYPTION_KEY: ${ARCHIVE_ENCRYPTION_KEY:?Must set a dedicated 32-byte URL-safe base64 archive key}
+      CLAMAV_HOST: clamav
+      CLAMAV_PORT: "3310"
+      CLAMAV_TIMEOUT_SECONDS: "15"
+      MALWARE_SCAN_REQUIRED: "true"
+      MALWARE_SCAN_MAX_SIGNATURE_AGE_HOURS: "72"
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       CORS_ALLOW_CREDENTIALS: ${CORS_ALLOW_CREDENTIALS:-true}
       RATE_LIMIT_LOGIN_MAX: ${RATE_LIMIT_LOGIN_MAX:-5}
@@ -120,6 +153,8 @@ services:
       db:
         condition: service_healthy
       valkey:
+        condition: service_healthy
+      clamav:
         condition: service_healthy
     volumes:
       - lab_data:/app/storage
@@ -146,6 +181,12 @@ networks:
   # PostgreSQL and Valkey are unreachable from the frontend network.
   data_net:
     internal: true
+  # Backend reaches clamd only over this private, non-routable scanner network.
+  scanner_net:
+    internal: true
+  # ClamAV alone uses this egress bridge for FreshClam signature updates.
+  scanner_egress:
+    driver: bridge
   # Nginx and API share this network; API egress is needed for approved integrations.
   app_net:
     driver: bridge
@@ -154,3 +195,4 @@ volumes:
   pgdata:
   valkeydata:
   lab_data:
+  clamav_db:

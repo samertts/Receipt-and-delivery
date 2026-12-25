@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.api.v1 import (
+    administrative_orders,
     audit,
     auth,
     attachments,
@@ -155,6 +156,7 @@ app.include_router(auth.router, prefix="/api")
 app.include_router(users.router, prefix="/api")
 app.include_router(organizations.router, prefix="/api")
 app.include_router(transactions.router, prefix="/api")
+app.include_router(administrative_orders.router, prefix="/api")
 app.include_router(audit.router, prefix="/api")
 app.include_router(sync.router, prefix="/api")
 app.include_router(attachments.router, prefix="/api")
@@ -167,6 +169,7 @@ app.include_router(auth.router, prefix="/api/v1")
 app.include_router(users.router, prefix="/api/v1")
 app.include_router(organizations.router, prefix="/api/v1")
 app.include_router(transactions.router, prefix="/api/v1")
+app.include_router(administrative_orders.router, prefix="/api/v1")
 app.include_router(audit.router, prefix="/api/v1")
 app.include_router(sync.router, prefix="/api/v1")
 app.include_router(attachments.router, prefix="/api/v1")

@@ -68,6 +68,7 @@
             <td class="p-3"><span :class="u.status==='active'?'text-emerald-700':'text-red-700'">{{u.status==='active'?'فعال':'معطل'}}</span></td>
             <td v-if="canManage" class="p-3 space-y-1">
               <button v-if="u.id!==auth.user?.id && (auth.isAdmin || ['user','auditor'].includes(u.role))" @click="openStaffChange(u)" class="block rounded border border-blue-200 px-2 py-1 text-xs text-blue-700">تغيير إداري</button>
+              <button @click="openOrderArchive(u)" class="block rounded border border-slate-300 px-2 py-1 text-xs text-slate-700">الأوامر المرفقة</button>
               <button v-if="u.id!==auth.user?.id && (auth.isAdmin || ['user','auditor'].includes(u.role))" @click="changeUser(u,{status:u.status==='active'?'inactive':'active'})" class="block rounded border px-2 py-1 text-xs" :class="u.status==='active'?'border-red-200 text-red-700':'border-emerald-200 text-emerald-700'">{{u.status==='active'?'تعطيل الحساب':'إعادة التفعيل'}}</button>
               <span v-if="u.id===auth.user?.id || (!auth.isAdmin && !['user','auditor'].includes(u.role))" class="text-xs text-slate-400">{{u.id===auth.user?.id?'الحساب الحالي':'إدارة المدير فقط'}}</span>
             </td>
@@ -98,6 +99,30 @@
       </section>
     </div>
 
+    <div v-if="orderArchiveUser" class="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-3" @click.self="closeOrderArchive">
+      <section class="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-xl bg-white p-5 shadow-xl" dir="rtl">
+        <div class="mb-3 flex items-center justify-between gap-2"><div><h2 class="text-lg font-bold">أرشيف الأوامر الإدارية</h2><p class="text-sm text-slate-500">{{orderArchiveUser.full_name}} — {{orderArchiveDocs.length}} مستند</p></div><button type="button" class="rounded border px-3 py-1" @click="closeOrderArchive">إغلاق</button></div>
+        <form v-if="canManage" class="grid gap-3 rounded-lg border bg-slate-50 p-3 sm:grid-cols-2" @submit.prevent="uploadOrderDocument">
+          <label class="text-sm">رقم الأمر<input v-model.trim="orderForm.order_number" required maxlength="120" class="mt-1 w-full rounded border p-2"/></label>
+          <label class="text-sm">تاريخ الأمر<input v-model="orderForm.order_date" required type="date" class="mt-1 w-full rounded border p-2"/></label>
+          <label class="text-sm sm:col-span-2">الجهة المصدرة<input v-model.trim="orderForm.issuing_authority" required maxlength="180" class="mt-1 w-full rounded border p-2"/></label>
+          <label class="text-sm">تاريخ النفاذ<input v-model="orderForm.effective_date" type="date" class="mt-1 w-full rounded border p-2"/></label>
+          <label class="text-sm">المستند PDF / JPG / PNG<input type="file" required accept="application/pdf,image/jpeg,image/png" @change="orderFile=$event.target.files?.[0]||null" class="mt-1 block w-full text-sm"/></label>
+          <label class="text-sm sm:col-span-2">ملاحظات<input v-model.trim="orderForm.notes" maxlength="2000" class="mt-1 w-full rounded border p-2"/></label>
+          <div class="sm:col-span-2 flex flex-wrap items-center justify-between gap-2"><span class="text-xs text-slate-500">الحد الأقصى 10MB. المستندات خاصة ولا تظهر خارج صلاحيات الحساب.</span><button :disabled="saving || !orderFile" class="rounded bg-blue-700 px-4 py-2 text-sm text-white disabled:opacity-50">{{saving?'جارٍ الرفع...':'أرشفة الأمر'}}</button></div>
+        </form>
+        <p v-if="orderArchiveError" role="alert" class="mt-3 rounded bg-red-50 p-2 text-sm text-red-700">{{orderArchiveError}}</p>
+        <div v-if="orderArchiveLoading" class="py-6 text-center text-sm text-slate-500">جارٍ تحميل الأرشيف...</div>
+        <div v-else class="mt-3 divide-y rounded-lg border">
+          <div v-for="doc in orderArchiveDocs" :key="doc.id" class="flex flex-wrap items-center justify-between gap-3 p-3 text-sm">
+            <div class="min-w-0"><p class="font-semibold">{{doc.order_number}} — {{doc.issuing_authority}}</p><p class="text-xs text-slate-500">{{doc.order_date}} · {{doc.original_name}} · {{Math.ceil(doc.size_bytes/1024)}} KB</p><p class="break-all text-[11px] text-slate-400">SHA-256: {{doc.sha256_hash}}</p></div>
+            <button type="button" @click="downloadOrderDocument(doc)" class="shrink-0 rounded border px-3 py-1.5 text-xs text-blue-700">تنزيل آمن</button>
+          </div>
+          <p v-if="!orderArchiveDocs.length" class="p-5 text-center text-sm text-slate-400">لا توجد أوامر مؤرشفة لهذا الموظف.</p>
+        </div>
+      </section>
+    </div>
+
     <footer class="flex flex-wrap items-center justify-between gap-3 text-sm text-slate-600">
       <span>عدد الحسابات: {{totalUsers}} — الصفحة {{currentPage}} من {{pageCount}}</span>
       <div class="flex gap-2"><button :disabled="currentPage<=1" @click="loadUsers(currentPage-1)" class="rounded border px-3 py-1.5 disabled:opacity-40">السابق</button><button :disabled="currentPage>=pageCount" @click="loadUsers(currentPage+1)" class="rounded border px-3 py-1.5 disabled:opacity-40">التالي</button></div>
@@ -108,7 +133,7 @@
 
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
-import { usersApi, organizationsApi } from '../api'
+import { usersApi, organizationsApi, administrativeOrdersApi } from '../api'
 import { useAuthStore } from '../stores/auth'
 
 const auth = useAuthStore()
@@ -132,8 +157,38 @@ const analyzingImport = ref(false)
 const canManage = computed(() => auth.hasPermission('manage_users'))
 const form = reactive({ username:'', full_name:'', password:'', role:'user', organization_id:'', employee_code:'', job_title:'', grade:'' })
 const staffChangeUser = ref(null)
+const orderArchiveUser=ref(null),orderArchiveDocs=ref([]),orderArchiveLoading=ref(false),orderArchiveError=ref(''),orderFile=ref(null)
+const orderForm=reactive({order_number:'',order_date:'',issuing_authority:'',effective_date:'',notes:''})
 const staffChangeForm = reactive({organization_id:'',job_title:'',grade:'',employment_status:'active',administrative_order_number:'',administrative_order_date:'',administrative_issuing_authority:'',administrative_effective_date:'',administrative_notes:''})
 const filteredUsers = computed(() => users.value)
+async function openOrderArchive(user) {
+  orderArchiveUser.value=user;orderArchiveDocs.value=[];orderArchiveError.value='';orderArchiveLoading.value=true
+  Object.assign(orderForm,{order_number:'',order_date:'',issuing_authority:'',effective_date:'',notes:''});orderFile.value=null
+  try { const response=await administrativeOrdersApi.listEmployee(user.id);orderArchiveDocs.value=Array.isArray(response.data)?response.data:(response.data?.items||[]) }
+  catch(e){orderArchiveError.value=e.apiMessage||'تعذر تحميل أرشيف الأوامر'}
+  finally{orderArchiveLoading.value=false}
+}
+function closeOrderArchive(){orderArchiveUser.value=null;orderArchiveDocs.value=[];orderFile.value=null;orderArchiveError.value=''}
+async function uploadOrderDocument(){
+  if(!orderArchiveUser.value||!orderFile.value)return
+  saving.value=true;orderArchiveError.value=''
+  try{
+    await administrativeOrdersApi.uploadEmployee(orderArchiveUser.value.id,orderForm,orderFile.value)
+    const response=await administrativeOrdersApi.listEmployee(orderArchiveUser.value.id)
+    orderArchiveDocs.value=Array.isArray(response.data)?response.data:(response.data?.items||[])
+    Object.assign(orderForm,{order_number:'',order_date:'',issuing_authority:'',effective_date:'',notes:''});orderFile.value=null
+    notice.value='تمت أرشفة الأمر الإداري بنجاح.'
+  }catch(e){orderArchiveError.value=e.apiMessage||'تعذر أرشفة المستند'}
+  finally{saving.value=false}
+}
+async function downloadOrderDocument(doc){
+  try{
+    const response=await administrativeOrdersApi.download(doc.id)
+    const url=URL.createObjectURL(response.data),link=document.createElement('a')
+    link.href=url;link.download=doc.original_name||'administrative-order';document.body.appendChild(link);link.click();link.remove()
+    window.setTimeout(()=>URL.revokeObjectURL(url),1000)
+  }catch(e){orderArchiveError.value=e.apiMessage||'تعذر تنزيل المستند أو فشل التحقق من سلامته'}
+}
 function roleLabel(role) { return ({admin:'مدير نظام',supervisor:'مشرف',user:'موظف تشغيل',auditor:'مدقق'})[role] || role }
 function organizationName(id) { return organizations.value.find(o=>o.id===id)?.name || (id?'مؤسسة غير معروفة':'غير مربوط') }
 function employmentStatusLabel(status) { return ({active:'على الملاك',transferred:'منقول',seconded:'منتدب',leave:'إجازة',retired:'متقاعد',terminated:'منتهي الخدمة'})[status] || 'غير محدد' }
