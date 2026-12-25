@@ -456,12 +456,11 @@ def specimen_label_pdf(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_permission("view_specimens")),
 ):
-    specimen = db.query(Specimen).filter(Specimen.id == specimen_id).first()
-    if not specimen:
-        raise NotFoundError("العينة غير موجودة")
+    # Use the same historical custody visibility rule as specimen detail and
+    # barcode lookup. A facility that handled a specimen must retain access to
+    # its label after the specimen moves onward; unrelated tenants receive 404.
     scope = _data_access_scope(db, current_user)
-    if scope is not None and specimen.origin_organization_id not in scope and specimen.current_organization_id not in scope:
-        raise ForbiddenError("لا تملك صلاحية طباعة ملصق هذه العينة")
+    specimen, _events = SpecimenService(db).get_specimen_detail(specimen_id, scope)
     specimen_type = db.query(SpecimenType).filter(SpecimenType.id == specimen.specimen_type_id).first()
     qr_buffer = io.BytesIO()
     qrcode.make(specimen.barcode_token).save(qr_buffer, format="PNG")
