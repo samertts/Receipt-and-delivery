@@ -19,6 +19,7 @@ from app.models.sync_log import SyncLog
 from app.models.transaction import Transaction
 from app.models.transaction_item import TransactionItem
 from app.models.user import User
+from app.models.user_mfa import MFAChallenge, MFARecoveryCode, UserMFA
 
 __all__ = [
     "AdministrativeOrderDocument",
@@ -40,4 +41,7 @@ __all__ = [
     "Transaction",
     "TransactionItem",
     "User",
+    "UserMFA",
+    "MFAChallenge",
+    "MFARecoveryCode",
 ]

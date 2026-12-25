@@ -189,6 +189,7 @@ class OrganizationService:
                   ),
                   changes_json=json.dumps(changes, ensure_ascii=False, sort_keys=True),
                   db=self.db)
+        self.db.refresh(org)
         return org
 
     def delete_organization(self, org_id: str, request: Any = None,

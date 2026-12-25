@@ -1,3 +1,4 @@
+import base64
 import json
 import os
 import secrets
@@ -71,6 +72,10 @@ class Settings(BaseSettings):
     environment: str = "development"
 
     secret_key: str = ""
+    # Base64-encoded 32-byte key; provision independently from SECRET_KEY.
+    mfa_encryption_key: str = ""
+    # Comma-separated previous Base64 32-byte keys, retained only during rotation.
+    mfa_encryption_key_previous: str = ""
     access_token_expire_minutes: int = 30
     refresh_token_expire_days: int = 7
     algorithm: str = "HS256"
@@ -139,6 +144,30 @@ class Settings(BaseSettings):
             raise ValueError("Production JWT algorithm must be HS256; asymmetric and mixed algorithms are not supported")
         if len(self.secret_key.encode("utf-8")) < 32:
             raise ValueError("Production SECRET_KEY must contain at least 32 UTF-8 bytes")
+        try:
+            mfa_key = base64.b64decode(self.mfa_encryption_key, validate=True)
+        except (ValueError, base64.binascii.Error) as exc:
+            raise ValueError("Production MFA_ENCRYPTION_KEY must be Base64-encoded 32-byte key material") from exc
+        if len(mfa_key) != 32:
+            raise ValueError("Production MFA_ENCRYPTION_KEY must decode to exactly 32 bytes")
+        previous_values = [
+            value.strip()
+            for value in self.mfa_encryption_key_previous.split(",")
+            if value.strip()
+        ]
+        if len(previous_values) > 2:
+            raise ValueError("At most two previous MFA encryption keys may be configured")
+        previous_keys: set[bytes] = set()
+        for previous_value in previous_values:
+            try:
+                previous_key = base64.b64decode(previous_value, validate=True)
+            except (ValueError, base64.binascii.Error) as exc:
+                raise ValueError("MFA_ENCRYPTION_KEY_PREVIOUS contains an invalid Base64 key") from exc
+            if len(previous_key) != 32:
+                raise ValueError("Every previous MFA encryption key must decode to exactly 32 bytes")
+            if previous_key == mfa_key or previous_key in previous_keys:
+                raise ValueError("MFA encryption keys must be unique")
+            previous_keys.add(previous_key)
         origins = self.origin_list
         if "*" in origins or any(origin.startswith("http://") for origin in origins):
             raise ValueError("Production CORS origins must be explicit HTTPS origins")

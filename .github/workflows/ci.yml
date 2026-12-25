@@ -477,6 +477,7 @@ jobs:
           sed -i 's/^VALKEY_PASSWORD=.*/VALKEY_PASSWORD=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc/' .env
           sed -i 's/^SECRET_KEY=.*/SECRET_KEY=ci-test-secret-key-0123456789abcdef0123456789abcdef/' .env
           sed -i 's/^ARCHIVE_ENCRYPTION_KEY=.*/ARCHIVE_ENCRYPTION_KEY=YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWE=/' .env
+          sed -i "s#^MFA_ENCRYPTION_KEY=.*#MFA_ENCRYPTION_KEY=$(python3 -c 'import base64,secrets; print(base64.b64encode(secrets.token_bytes(32)).decode())')#" .env
           sed -i 's#^ALLOWED_ORIGINS=.*#ALLOWED_ORIGINS=https://bls.example.invalid#' .env
           docker compose -f docker-compose.prod.yml config --quiet
           docker compose --profile migration -f docker-compose.prod.yml config --format json > compose-config.json
@@ -491,6 +492,7 @@ jobs:
           assert "migration" in config["services"]["migrate"]["profiles"]
           assert backend["DATABASE_URL"].startswith("postgresql+psycopg://bls_runtime:")
           assert migrate["DATABASE_URL"].startswith("postgresql+psycopg://bls_migrator:")
+          assert backend["MFA_ENCRYPTION_KEY"] == migrate["MFA_ENCRYPTION_KEY"]
           assert "POSTGRES_PASSWORD" not in backend
           assert "POSTGRES_MIGRATOR_PASSWORD" not in backend
           assert "POSTGRES_RUNTIME_PASSWORD" not in backend

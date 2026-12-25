@@ -16,10 +16,27 @@ def _headers(token):
     return {"Authorization": f"Bearer {token}"}
 
 
+def _test_root_organization(db):
+    root = db.query(Organization).filter(Organization.code == "BLS-TEST-ROOT").first()
+    if root is None:
+        root = Organization(
+            name="BLS Test Directorate",
+            code="BLS-TEST-ROOT",
+            org_type="directorate",
+            facility_level="directorate",
+            status="active",
+        )
+        db.add(root)
+        db.flush()
+    return root
+
+
 def _create_orgs_and_type(db):
+    root_id = str(_test_root_organization(db).id)
     sender = Organization(
         name="مركز صحي تجريبي",
         code="BLS-CENTER-01",
+        parent_organization_id=root_id,
         org_type="health_center",
         facility_level="primary",
         status="active",
@@ -27,6 +44,7 @@ def _create_orgs_and_type(db):
     receiver = Organization(
         name="مختبر صحة عامة تجريبي",
         code="BLS-PHL-01",
+        parent_organization_id=root_id,
         org_type="public_health_laboratory",
         facility_level="laboratory",
         status="active",
@@ -61,7 +79,7 @@ def _create_orgs_and_type(db):
 
 
 def test_facility_retains_access_to_specimens_in_its_custody_history(
-    client, admin_token, db
+    client, supervisor_token, db
 ):
     from app.models.user import User
     from app.services.security import hash_password
@@ -72,6 +90,7 @@ def test_facility_retains_access_to_specimens_in_its_custody_history(
     destination = Organization(
         name="مختبر وجهة تاريخية",
         code="BLS-HISTORY-LAB",
+        parent_organization_id=str(_test_root_organization(db).id),
         org_type="public_health_laboratory",
         facility_level="laboratory",
         status="active",
@@ -92,7 +111,7 @@ def test_facility_retains_access_to_specimens_in_its_custody_history(
         json={
             "specimen_type_id": str(specimen_type.id),
             "origin_organization_id": str(sender.id),
-            "patient_ref": "LOCAL-REF-HISTORY-01",
+            "patient_ref": "LOCAL-REF-A17F3C9D-82E6-4B10-95A7-C3D9E2B6A401",
             "order_ref": "ORDER-HISTORY-01",
             "program_code": "PHC",
             "collected_at": (now - timedelta(minutes=5)).isoformat(),
@@ -102,7 +121,7 @@ def test_facility_retains_access_to_specimens_in_its_custody_history(
             "origin_device_id": "DEVICE-HISTORY",
             "idempotency_key": "registration-history-01",
         },
-        headers=_headers(admin_token),
+        headers=_headers(supervisor_token),
     )
     assert created.status_code == 201
     specimen = _unwrap(created)
@@ -121,7 +140,7 @@ def test_facility_retains_access_to_specimens_in_its_custody_history(
             "idempotency_key": "shipment-history-01",
             "notes": "",
         },
-        headers=_headers(admin_token),
+        headers=_headers(supervisor_token),
     )
     assert first_shipment.status_code == 201
     first_data = _unwrap(first_shipment)
@@ -138,7 +157,7 @@ def test_facility_retains_access_to_specimens_in_its_custody_history(
             "received_at": (now - timedelta(minutes=2)).isoformat(),
             "temperature_at_receipt_c": 4.0,
         },
-        headers=_headers(admin_token),
+        headers=_headers(supervisor_token),
     )
     assert first_receipt.status_code == 200
 
@@ -156,7 +175,7 @@ def test_facility_retains_access_to_specimens_in_its_custody_history(
             "idempotency_key": "shipment-history-02",
             "notes": "",
         },
-        headers=_headers(admin_token),
+        headers=_headers(supervisor_token),
     )
     assert second_shipment.status_code == 201
     second_data = _unwrap(second_shipment)
@@ -173,7 +192,7 @@ def test_facility_retains_access_to_specimens_in_its_custody_history(
             "received_at": now.isoformat(),
             "temperature_at_receipt_c": 4.0,
         },
-        headers=_headers(admin_token),
+        headers=_headers(supervisor_token),
     )
     assert second_receipt.status_code == 200
 
@@ -263,13 +282,13 @@ def test_bls_fails_closed_for_unassigned_field_user(client, user_token):
     assert response.status_code == 403
 
 
-def test_specimen_registration_is_individual_and_idempotent(client, admin_token, db):
+def test_specimen_registration_is_individual_and_idempotent(client, supervisor_token, db):
     sender, _, specimen_type = _create_orgs_and_type(db)
     now = datetime.now(timezone.utc)
     payload = {
         "specimen_type_id": str(specimen_type.id),
         "origin_organization_id": str(sender.id),
-        "patient_ref": "LOCAL-REF-0021",
+        "patient_ref": "LOCAL-REF-B28A4D6E-91F0-43C5-A8D2-E4F6B1C30975",
         "order_ref": "ORDER-0021",
         "program_code": "PHC",
         "collected_at": (now - timedelta(minutes=10)).isoformat(),
@@ -279,8 +298,8 @@ def test_specimen_registration_is_individual_and_idempotent(client, admin_token,
         "origin_device_id": "DEVICE-01",
         "idempotency_key": "registration-key-000021",
     }
-    first = client.post("/api/bls/specimens", json=payload, headers=_headers(admin_token))
-    second = client.post("/api/bls/specimens", json=payload, headers=_headers(admin_token))
+    first = client.post("/api/bls/specimens", json=payload, headers=_headers(supervisor_token))
+    second = client.post("/api/bls/specimens", json=payload, headers=_headers(supervisor_token))
 
     assert first.status_code == 201
     assert second.status_code == 201
@@ -290,12 +309,12 @@ def test_specimen_registration_is_individual_and_idempotent(client, admin_token,
     assert first_data["specimen_no"] == second_data["specimen_no"]
 
     changed = {**payload, "order_ref": "ORDER-CHANGED"}
-    conflict = client.post("/api/bls/specimens", json=changed, headers=_headers(admin_token))
+    conflict = client.post("/api/bls/specimens", json=changed, headers=_headers(supervisor_token))
     assert conflict.status_code == 409
 
 
 def test_shipment_requires_approved_route_and_receipt_is_idempotent(
-    client, admin_token, db
+    client, supervisor_token, db
 ):
     sender, receiver, specimen_type = _create_orgs_and_type(db)
     now = datetime.now(timezone.utc)
@@ -303,7 +322,7 @@ def test_shipment_requires_approved_route_and_receipt_is_idempotent(
     specimen_payload = {
         "specimen_type_id": str(specimen_type.id),
         "origin_organization_id": str(sender.id),
-        "patient_ref": "LOCAL-REF-0031",
+        "patient_ref": "LOCAL-REF-C39B5E7F-02A1-42D6-B9E3-F5A7C2D41086",
         "order_ref": "ORDER-0031",
         "program_code": "",
         "collected_at": collected_at.isoformat(),
@@ -316,7 +335,7 @@ def test_shipment_requires_approved_route_and_receipt_is_idempotent(
     created = client.post(
         "/api/bls/specimens",
         json=specimen_payload,
-        headers=_headers(admin_token),
+        headers=_headers(supervisor_token),
     )
     assert created.status_code == 201
     specimen = _unwrap(created)
@@ -337,7 +356,7 @@ def test_shipment_requires_approved_route_and_receipt_is_idempotent(
     dispatched = client.post(
         "/api/bls/shipments",
         json=shipment_payload,
-        headers=_headers(admin_token),
+        headers=_headers(supervisor_token),
     )
     assert dispatched.status_code == 201
     shipment = _unwrap(dispatched)
@@ -347,7 +366,7 @@ def test_shipment_requires_approved_route_and_receipt_is_idempotent(
     rejected_replay = client.post(
         "/api/bls/shipments",
         json=altered_replay,
-        headers=_headers(admin_token),
+        headers=_headers(supervisor_token),
     )
     assert rejected_replay.status_code == 409
 
@@ -366,12 +385,12 @@ def test_shipment_requires_approved_route_and_receipt_is_idempotent(
     first_receipt = client.post(
         f"/api/bls/shipments/{shipment['id']}/receive",
         json=receipt_payload,
-        headers=_headers(admin_token),
+        headers=_headers(supervisor_token),
     )
     duplicate_receipt = client.post(
         f"/api/bls/shipments/{shipment['id']}/receive",
         json=receipt_payload,
-        headers=_headers(admin_token),
+        headers=_headers(supervisor_token),
     )
 
     assert first_receipt.status_code == 200
@@ -381,7 +400,7 @@ def test_shipment_requires_approved_route_and_receipt_is_idempotent(
 
     specimen_detail = client.get(
         f"/api/bls/specimens/{specimen['id']}",
-        headers=_headers(admin_token),
+        headers=_headers(supervisor_token),
     )
     assert specimen_detail.status_code == 200
     detail = _unwrap(specimen_detail)
@@ -390,11 +409,12 @@ def test_shipment_requires_approved_route_and_receipt_is_idempotent(
 
 
 def test_form_templates_are_versioned_and_submissions_are_idempotent(
-    client, admin_token, db
+    client, supervisor_token, db
 ):
     org = Organization(
         name="مركز صحة للنماذج",
         code="BLS-FORM-01",
+        parent_organization_id=str(_test_root_organization(db).id),
         org_type="health_center",
         status="active",
     )
@@ -444,7 +464,7 @@ def test_form_templates_are_versioned_and_submissions_are_idempotent(
     assert self_approval.status_code == 403
     published = client.post(
         f"/api/bls/form-templates/{template['id']}/publish",
-        headers=_headers(admin_token),
+        headers=_headers(supervisor_token),
     )
     assert published.status_code == 200
 
@@ -457,12 +477,12 @@ def test_form_templates_are_versioned_and_submissions_are_idempotent(
     first = client.post(
         "/api/bls/form-submissions",
         json=submission_payload,
-        headers=_headers(admin_token),
+        headers=_headers(supervisor_token),
     )
     second = client.post(
         "/api/bls/form-submissions",
         json=submission_payload,
-        headers=_headers(admin_token),
+        headers=_headers(supervisor_token),
     )
     assert first.status_code == 201
     assert second.status_code == 201
@@ -472,7 +492,7 @@ def test_form_templates_are_versioned_and_submissions_are_idempotent(
     history = client.get(
         "/api/bls/form-submissions",
         params={"organization_id": str(org.id), "template_id": template["id"]},
-        headers=_headers(admin_token),
+        headers=_headers(supervisor_token),
     )
     assert history.status_code == 200
     history_data = _unwrap(history)
@@ -482,7 +502,7 @@ def test_form_templates_are_versioned_and_submissions_are_idempotent(
 
     retired = client.post(
         f"/api/bls/form-templates/{template['id']}/retire",
-        headers=_headers(admin_token),
+        headers=_headers(supervisor_token),
     )
     assert retired.status_code == 200
     assert _unwrap(retired)["status"] == "retired"
@@ -490,7 +510,7 @@ def test_form_templates_are_versioned_and_submissions_are_idempotent(
     retired_list = client.get(
         "/api/bls/form-templates",
         params={"status": "retired"},
-        headers=_headers(admin_token),
+        headers=_headers(supervisor_token),
     )
     assert retired_list.status_code == 200
     assert any(row["id"] == template["id"] for row in _unwrap(retired_list))
@@ -498,7 +518,7 @@ def test_form_templates_are_versioned_and_submissions_are_idempotent(
     next_version = client.post(
         "/api/bls/form-templates",
         json=template_payload,
-        headers=_headers(admin_token),
+        headers=_headers(supervisor_token),
     )
     assert next_version.status_code == 201
     assert _unwrap(next_version)["version"] == 2
@@ -506,7 +526,7 @@ def test_form_templates_are_versioned_and_submissions_are_idempotent(
 
 
 def test_late_specimen_is_quarantined_at_laboratory_receipt_not_registration(
-    client, admin_token, db
+    client, supervisor_token, db
 ):
     sender, receiver, specimen_type = _create_orgs_and_type(db)
     receiver.org_type = "public_health_laboratory"
@@ -518,7 +538,7 @@ def test_late_specimen_is_quarantined_at_laboratory_receipt_not_registration(
     payload = {
         "specimen_type_id": str(specimen_type.id),
         "origin_organization_id": str(sender.id),
-        "patient_ref": "LOCAL-REF-LAB-LATE-01",
+        "patient_ref": "LOCAL-REF-D40C6F80-13B2-45E7-8A04-F6B8D3E52197",
         "order_ref": "ORDER-LAB-LATE-01",
         "program_code": "PHC",
         "collected_at": (now - timedelta(minutes=30)).isoformat(),
@@ -528,7 +548,7 @@ def test_late_specimen_is_quarantined_at_laboratory_receipt_not_registration(
         "origin_device_id": "OFFLINE-LAB-DEVICE",
         "idempotency_key": "registration-lab-late-key-01",
     }
-    created = client.post("/api/bls/specimens", json=payload, headers=_headers(admin_token))
+    created = client.post("/api/bls/specimens", json=payload, headers=_headers(supervisor_token))
     assert created.status_code == 201
     specimen = _unwrap(created)
     assert specimen["status"] == "collected"
@@ -541,7 +561,7 @@ def test_late_specimen_is_quarantined_at_laboratory_receipt_not_registration(
             "specimen_type_id": str(specimen_type.id),
             "program_code": "PHC",
         },
-        headers=_headers(admin_token),
+        headers=_headers(supervisor_token),
     )
     assert route.status_code == 201
 
@@ -559,7 +579,7 @@ def test_late_specimen_is_quarantined_at_laboratory_receipt_not_registration(
             "idempotency_key": "shipment-lab-late-key-01",
             "notes": "",
         },
-        headers=_headers(admin_token),
+        headers=_headers(supervisor_token),
     )
     assert shipment.status_code == 201
     shipment_data = _unwrap(shipment)
@@ -577,20 +597,20 @@ def test_late_specimen_is_quarantined_at_laboratory_receipt_not_registration(
             "received_at": now.isoformat(),
             "temperature_at_receipt_c": 4.0,
         },
-        headers=_headers(admin_token),
+        headers=_headers(supervisor_token),
     )
     assert receipt.status_code == 200
     assert _unwrap(receipt)["status"] == "exception"
     detail = client.get(
         f"/api/bls/specimens/{specimen['id']}",
-        headers=_headers(admin_token),
+        headers=_headers(supervisor_token),
     )
     assert _unwrap(detail)["status"] == "quarantined"
 
     decision = client.post(
         f"/api/bls/specimens/{specimen['id']}/decision",
         json={"decision": "accepted", "reason": "مراجعة مختبرية موثقة بعد تقييم التأخير", "idempotency_key": "decision-late-specimen-01"},
-        headers=_headers(admin_token),
+        headers=_headers(supervisor_token),
     )
     assert decision.status_code == 200
     assert _unwrap(decision)["status"] == "accepted"
@@ -601,14 +621,14 @@ def test_late_specimen_is_quarantined_at_laboratory_receipt_not_registration(
             "reason": "مراجعة مختبرية موثقة بعد تقييم التأخير",
             "idempotency_key": "decision-late-specimen-01",
         },
-        headers=_headers(admin_token),
+        headers=_headers(supervisor_token),
     )
     assert replay_decision.status_code == 200
     assert _unwrap(replay_decision)["status"] == "accepted"
 
 
 def test_quarantined_specimen_can_only_be_forwarded_to_lab_for_review(
-    client, admin_token, db
+    client, supervisor_token, db
 ):
     sender, sector, specimen_type = _create_orgs_and_type(db)
     sector.org_type = "primary_health_care_sector"
@@ -617,6 +637,7 @@ def test_quarantined_specimen_can_only_be_forwarded_to_lab_for_review(
     laboratory = Organization(
         name="مختبر مركزي للتقييم",
         code="BLS-QUARANTINE-LAB",
+        parent_organization_id=str(_test_root_organization(db).id),
         org_type="public_health_laboratory",
         facility_level="laboratory",
         status="active",
@@ -646,7 +667,7 @@ def test_quarantined_specimen_can_only_be_forwarded_to_lab_for_review(
         json={
             "specimen_type_id": str(specimen_type.id),
             "origin_organization_id": str(sender.id),
-            "patient_ref": "LOCAL-REF-QUAR-01",
+            "patient_ref": "LOCAL-REF-E51D7091-24C3-46F8-9B15-A7C9E4F63208",
             "order_ref": "ORDER-QUAR-01",
             "program_code": "PHC",
             "collected_at": (now - timedelta(minutes=5)).isoformat(),
@@ -656,7 +677,7 @@ def test_quarantined_specimen_can_only_be_forwarded_to_lab_for_review(
             "origin_device_id": "DEVICE-QUAR",
             "idempotency_key": "registration-quar-forward-01",
         },
-        headers=_headers(admin_token),
+        headers=_headers(supervisor_token),
     )
     assert created.status_code == 201
     specimen = _unwrap(created)
@@ -675,7 +696,7 @@ def test_quarantined_specimen_can_only_be_forwarded_to_lab_for_review(
             "idempotency_key": "shipment-quar-sector-01",
             "notes": "",
         },
-        headers=_headers(admin_token),
+        headers=_headers(supervisor_token),
     )
     assert first_shipment.status_code == 201
     first_data = _unwrap(first_shipment)
@@ -692,7 +713,7 @@ def test_quarantined_specimen_can_only_be_forwarded_to_lab_for_review(
             "received_at": now.isoformat(),
             "temperature_at_receipt_c": 20.0,
         },
-        headers=_headers(admin_token),
+        headers=_headers(supervisor_token),
     )
     assert first_receipt.status_code == 200
     assert _unwrap(first_receipt)["status"] == "exception"
@@ -711,7 +732,7 @@ def test_quarantined_specimen_can_only_be_forwarded_to_lab_for_review(
             "idempotency_key": "shipment-quar-wrong-01",
             "notes": "",
         },
-        headers=_headers(admin_token),
+        headers=_headers(supervisor_token),
     )
     assert forbidden_forward.status_code == 422
 
@@ -729,7 +750,7 @@ def test_quarantined_specimen_can_only_be_forwarded_to_lab_for_review(
             "idempotency_key": "shipment-quar-lab-01",
             "notes": "إحالة مختبرية لعينة محجورة",
         },
-        headers=_headers(admin_token),
+        headers=_headers(supervisor_token),
     )
     assert second_shipment.status_code == 201
     second_data = _unwrap(second_shipment)
@@ -746,26 +767,26 @@ def test_quarantined_specimen_can_only_be_forwarded_to_lab_for_review(
             "received_at": now.isoformat(),
             "temperature_at_receipt_c": 4.0,
         },
-        headers=_headers(admin_token),
+        headers=_headers(supervisor_token),
     )
     assert second_receipt.status_code == 200
     assert _unwrap(second_receipt)["status"] == "exception"
     detail = client.get(
         f"/api/bls/specimens/{specimen['id']}",
-        headers=_headers(admin_token),
+        headers=_headers(supervisor_token),
     )
     assert _unwrap(detail)["status"] == "quarantined"
     decision = client.post(
         f"/api/bls/specimens/{specimen['id']}/decision",
         json={"decision": "accepted", "reason": "قرار مختبري بعد التقييم"},
-        headers=_headers(admin_token),
+        headers=_headers(supervisor_token),
     )
     assert decision.status_code == 200
     assert _unwrap(decision)["status"] == "accepted"
 
 
 def test_intermediate_sector_cannot_make_final_laboratory_rejection(
-    client, admin_token, db
+    client, supervisor_token, db
 ):
     sender, sector, specimen_type = _create_orgs_and_type(db)
     sector.org_type = "primary_health_care_sector"
@@ -777,7 +798,7 @@ def test_intermediate_sector_cannot_make_final_laboratory_rejection(
         json={
             "specimen_type_id": str(specimen_type.id),
             "origin_organization_id": str(sender.id),
-            "patient_ref": "LOCAL-REF-SECTOR-REJECT-01",
+            "patient_ref": "LOCAL-REF-F62E81A2-35D4-4709-AC26-B8D0F5A74319",
             "order_ref": "ORDER-SECTOR-REJECT-01",
             "program_code": "PHC",
             "collected_at": (now - timedelta(minutes=1)).isoformat(),
@@ -787,7 +808,7 @@ def test_intermediate_sector_cannot_make_final_laboratory_rejection(
             "origin_device_id": "DEVICE-SECTOR-REJECT",
             "idempotency_key": "registration-sector-reject-01",
         },
-        headers=_headers(admin_token),
+        headers=_headers(supervisor_token),
     )
     assert created.status_code == 201
     specimen = _unwrap(created)
@@ -805,7 +826,7 @@ def test_intermediate_sector_cannot_make_final_laboratory_rejection(
             "idempotency_key": "shipment-sector-reject-01",
             "notes": "",
         },
-        headers=_headers(admin_token),
+        headers=_headers(supervisor_token),
     )
     assert shipment.status_code == 201
     shipment_data = _unwrap(shipment)
@@ -822,18 +843,18 @@ def test_intermediate_sector_cannot_make_final_laboratory_rejection(
             "received_at": now.isoformat(),
             "temperature_at_receipt_c": 4.0,
         },
-        headers=_headers(admin_token),
+        headers=_headers(supervisor_token),
     )
     assert receipt.status_code == 422
     detail = client.get(
         f"/api/bls/specimens/{specimen['id']}",
-        headers=_headers(admin_token),
+        headers=_headers(supervisor_token),
     )
     assert _unwrap(detail)["status"] == "in_transit"
 
 
 def test_collection_to_lab_limit_is_not_applied_at_intermediate_sector(
-    client, admin_token, db
+    client, supervisor_token, db
 ):
     sender, receiver, specimen_type = _create_orgs_and_type(db)
     receiver.org_type = "primary_health_care_sector"
@@ -846,7 +867,7 @@ def test_collection_to_lab_limit_is_not_applied_at_intermediate_sector(
         json={
             "specimen_type_id": str(specimen_type.id),
             "origin_organization_id": str(sender.id),
-            "patient_ref": "LOCAL-REF-SECTOR-01",
+            "patient_ref": "LOCAL-REF-073F92B3-46E5-481A-BB37-C9E10B6A8542",
             "order_ref": "ORDER-SECTOR-01",
             "program_code": "PHC",
             "collected_at": (now - timedelta(minutes=30)).isoformat(),
@@ -856,7 +877,7 @@ def test_collection_to_lab_limit_is_not_applied_at_intermediate_sector(
             "origin_device_id": "DEVICE-SECTOR",
             "idempotency_key": "registration-sector-time-01",
         },
-        headers=_headers(admin_token),
+        headers=_headers(supervisor_token),
     )
     assert created.status_code == 201
     specimen = _unwrap(created)
@@ -876,7 +897,7 @@ def test_collection_to_lab_limit_is_not_applied_at_intermediate_sector(
             "idempotency_key": "shipment-sector-time-01",
             "notes": "",
         },
-        headers=_headers(admin_token),
+        headers=_headers(supervisor_token),
     )
     assert shipment.status_code == 201
     shipment_data = _unwrap(shipment)
@@ -893,24 +914,24 @@ def test_collection_to_lab_limit_is_not_applied_at_intermediate_sector(
             "received_at": now.isoformat(),
             "temperature_at_receipt_c": 4.0,
         },
-        headers=_headers(admin_token),
+        headers=_headers(supervisor_token),
     )
     assert receipt.status_code == 200
     assert _unwrap(receipt)["status"] == "received"
     detail = client.get(
         f"/api/bls/specimens/{specimen['id']}",
-        headers=_headers(admin_token),
+        headers=_headers(supervisor_token),
     )
     assert _unwrap(detail)["status"] == "received"
     rejected_sector_decision = client.post(
         f"/api/bls/specimens/{specimen['id']}/decision",
         json={"decision": "accepted", "reason": "قرار تجريبي"},
-        headers=_headers(admin_token),
+        headers=_headers(supervisor_token),
     )
     assert rejected_sector_decision.status_code == 403
 
 
-def test_specimen_type_catalog_returns_reference_acceptance_rules(client, admin_token):
+def test_specimen_type_catalog_returns_reference_acceptance_rules(client, supervisor_token):
     created = client.post(
         "/api/bls/specimen-types",
         json={
@@ -922,10 +943,10 @@ def test_specimen_type_catalog_returns_reference_acceptance_rules(client, admin_
             "handling_instructions": "تطبق تعليمات المختبر المعتمدة",
             "acceptance_rules": {"policy_reference": "LAB-SOP-001", "version": "1"},
         },
-        headers=_headers(admin_token),
+        headers=_headers(supervisor_token),
     )
     assert created.status_code == 201
-    listed = client.get("/api/bls/specimen-types", headers=_headers(admin_token))
+    listed = client.get("/api/bls/specimen-types", headers=_headers(supervisor_token))
     assert listed.status_code == 200
     row = next(x for x in _unwrap(listed) if x["code"] == "BLS-CULTURE-01")
     assert row["acceptance_rules"] == {
@@ -935,7 +956,7 @@ def test_specimen_type_catalog_returns_reference_acceptance_rules(client, admin_
 
 
 def test_missing_specimen_can_be_recovered_with_audited_handover(
-    client, admin_token, db
+    client, supervisor_token, db
 ):
     sender, receiver, specimen_type = _create_orgs_and_type(db)
     now = datetime.now(timezone.utc)
@@ -944,7 +965,7 @@ def test_missing_specimen_can_be_recovered_with_audited_handover(
         json={
             "specimen_type_id": str(specimen_type.id),
             "origin_organization_id": str(sender.id),
-            "patient_ref": "LOCAL-REF-RECOVER-01",
+            "patient_ref": "LOCAL-REF-1840A3C4-57F6-492B-8048-DAF21C7B9653",
             "order_ref": "ORDER-RECOVER-01",
             "program_code": "PHC",
             "collected_at": (now - timedelta(minutes=2)).isoformat(),
@@ -954,7 +975,7 @@ def test_missing_specimen_can_be_recovered_with_audited_handover(
             "origin_device_id": "DEVICE-RECOVER",
             "idempotency_key": "registration-recover-01",
         },
-        headers=_headers(admin_token),
+        headers=_headers(supervisor_token),
     )
     assert created.status_code == 201
     specimen = _unwrap(created)
@@ -972,7 +993,7 @@ def test_missing_specimen_can_be_recovered_with_audited_handover(
             "idempotency_key": "shipment-recover-01",
             "notes": "",
         },
-        headers=_headers(admin_token),
+        headers=_headers(supervisor_token),
     )
     assert shipment.status_code == 201
     shipment_data = _unwrap(shipment)
@@ -989,12 +1010,12 @@ def test_missing_specimen_can_be_recovered_with_audited_handover(
             "received_at": now.isoformat(),
             "temperature_at_receipt_c": 4.0,
         },
-        headers=_headers(admin_token),
+        headers=_headers(supervisor_token),
     )
     assert receipt.status_code == 200
     missing = client.get(
         f"/api/bls/specimens/{specimen['id']}",
-        headers=_headers(admin_token),
+        headers=_headers(supervisor_token),
     )
     assert _unwrap(missing)["status"] == "missing"
 
@@ -1043,7 +1064,7 @@ def test_missing_specimen_can_be_recovered_with_audited_handover(
     assert _unwrap(replay)["status"] == "quarantined"
 
 
-def test_specimen_type_can_be_deactivated_without_deleting_history(client, admin_token):
+def test_specimen_type_can_be_deactivated_without_deleting_history(client, supervisor_token):
     created = client.post(
         "/api/bls/specimen-types",
         json={
@@ -1055,30 +1076,30 @@ def test_specimen_type_can_be_deactivated_without_deleting_history(client, admin
             "handling_instructions": "تعليمات معتمدة للاختبار",
             "acceptance_rules": {"policy_reference": "SOP-URINE-01"},
         },
-        headers=_headers(admin_token),
+        headers=_headers(supervisor_token),
     )
     assert created.status_code == 201
     type_id = _unwrap(created)["id"]
     deactivated = client.patch(
         f"/api/bls/specimen-types/{type_id}/status",
         json={"is_active": False},
-        headers=_headers(admin_token),
+        headers=_headers(supervisor_token),
     )
     assert deactivated.status_code == 200
     assert _unwrap(deactivated)["is_active"] is False
-    listed = client.get("/api/bls/specimen-types", headers=_headers(admin_token))
+    listed = client.get("/api/bls/specimen-types", headers=_headers(supervisor_token))
     row = next(x for x in _unwrap(listed) if x["id"] == type_id)
     assert row["is_active"] is False
     reactivated = client.patch(
         f"/api/bls/specimen-types/{type_id}/status",
         json={"is_active": True},
-        headers=_headers(admin_token),
+        headers=_headers(supervisor_token),
     )
     assert reactivated.status_code == 200
     assert _unwrap(reactivated)["is_active"] is True
 
 
-def test_specimen_reference_must_be_a_pseudonymous_code(client, admin_token, db):
+def test_specimen_reference_must_be_a_pseudonymous_code(client, supervisor_token, db):
     sender, _, specimen_type = _create_orgs_and_type(db)
     base_payload = {
         "specimen_type_id": str(specimen_type.id),
@@ -1094,27 +1115,83 @@ def test_specimen_reference_must_be_a_pseudonymous_code(client, admin_token, db)
         "idempotency_key": "registration-pii-ref-key-01",
     }
     rejected_name = client.post(
-        "/api/bls/specimens", json=base_payload, headers=_headers(admin_token)
+        "/api/bls/specimens", json=base_payload, headers=_headers(supervisor_token)
     )
     assert rejected_name.status_code == 422
 
     base_payload["patient_ref"] = "NID-123456789012"
     base_payload["idempotency_key"] = "registration-pii-ref-key-02"
     rejected_national_id = client.post(
-        "/api/bls/specimens", json=base_payload, headers=_headers(admin_token)
+        "/api/bls/specimens", json=base_payload, headers=_headers(supervisor_token)
     )
     assert rejected_national_id.status_code == 422
 
+    base_payload["patient_ref"] = "PATIENT-JaneDoe"
+    base_payload["idempotency_key"] = "registration-pii-ref-key-03"
+    rejected_patient_name = client.post(
+        "/api/bls/specimens", json=base_payload, headers=_headers(supervisor_token)
+    )
+    assert rejected_patient_name.status_code == 422
+
+    base_payload["patient_ref"] = "LOCAL-REF-JaneDoe"
+    base_payload["idempotency_key"] = "registration-pii-ref-key-04"
+    rejected_name_like_local_ref = client.post(
+        "/api/bls/specimens", json=base_payload, headers=_headers(supervisor_token)
+    )
+    assert rejected_name_like_local_ref.status_code == 422
+
+    base_payload["patient_ref"] = "SITE-123456789012"
+    base_payload["idempotency_key"] = "registration-pii-ref-key-05"
+    rejected_direct_numeric_identifier = client.post(
+        "/api/bls/specimens", json=base_payload, headers=_headers(supervisor_token)
+    )
+    assert rejected_direct_numeric_identifier.status_code == 422
+
+    base_payload["patient_ref"] = "LOCAL-JaneDoe1984"
+    base_payload["idempotency_key"] = "registration-pii-ref-key-06"
+    rejected_name_with_year = client.post(
+        "/api/bls/specimens", json=base_payload, headers=_headers(supervisor_token)
+    )
+    assert rejected_name_with_year.status_code == 422
+
+
+def test_system_admin_cannot_access_patient_level_specimen_data(client, admin_token, db):
+    sender, _, specimen_type = _create_orgs_and_type(db)
+    now = datetime.now(timezone.utc)
+    headers = _headers(admin_token)
+
+    listing = client.get("/api/bls/specimens", headers=headers)
+    assert listing.status_code == 403
+
+    creation = client.post(
+        "/api/bls/specimens",
+        json={
+            "specimen_type_id": str(specimen_type.id),
+            "origin_organization_id": str(sender.id),
+            "patient_ref": "LOCAL-REF-2951B4D5-6807-4A3C-B159-EB032D8C4A76",
+            "order_ref": "ORDER-ADMIN-01",
+            "program_code": "PHC",
+            "collected_at": (now - timedelta(minutes=1)).isoformat(),
+            "collected_by": "COLLECTOR-ADMIN",
+            "priority": "routine",
+            "metadata": {},
+            "origin_device_id": "DEVICE-ADMIN",
+            "idempotency_key": "registration-admin-denied-01",
+        },
+        headers=headers,
+    )
+    assert creation.status_code == 403
+
 
 def test_bls_report_summary_is_aggregated_and_contains_no_patient_reference(
-    client, admin_token, db
+    client, supervisor_token, db
 ):
     sender, _, specimen_type = _create_orgs_and_type(db)
     now = datetime.now(timezone.utc)
     payload = {
         "specimen_type_id": str(specimen_type.id),
         "origin_organization_id": str(sender.id),
-        "patient_ref": "LOCAL-REF-REPORT-01",
+        "patient_ref": "LOCAL-REF-3A62C5E6-7918-4B4D-826A-FCD143E9B587",
         "order_ref": "ORDER-REPORT-01",
         "program_code": "NBS",
         "collected_at": (now - timedelta(minutes=2)).isoformat(),
@@ -1131,7 +1208,7 @@ def test_bls_report_summary_is_aggregated_and_contains_no_patient_reference(
     ).astimezone(timezone.utc)
     previous_day_payload = {
         **payload,
-        "patient_ref": "LOCAL-REF-REPORT-PREV",
+        "patient_ref": "LOCAL-REF-4B73D6F7-8029-4C5E-937B-0DE254FAC698",
         "order_ref": "ORDER-REPORT-PREV",
         "program_code": "PHC",
         "collected_at": (local_start_utc - timedelta(seconds=10)).isoformat(),
@@ -1140,26 +1217,26 @@ def test_bls_report_summary_is_aggregated_and_contains_no_patient_reference(
     previous_day = client.post(
         "/api/bls/specimens",
         json=previous_day_payload,
-        headers=_headers(admin_token),
+        headers=_headers(supervisor_token),
     )
     assert previous_day.status_code == 201
 
     created = client.post(
-        "/api/bls/specimens", json=payload, headers=_headers(admin_token)
+        "/api/bls/specimens", json=payload, headers=_headers(supervisor_token)
     )
     assert created.status_code == 201
 
     report = client.get(
         "/api/bls/reports/summary",
         params={"start_date": now.astimezone(ZoneInfo("Asia/Baghdad")).date().isoformat(), "end_date": now.astimezone(ZoneInfo("Asia/Baghdad")).date().isoformat()},
-        headers=_headers(admin_token),
+        headers=_headers(supervisor_token),
     )
     assert report.status_code == 200
     data = _unwrap(report)
     assert data["summary"]["specimens_total"] == 1
     assert data["summary"]["nbs_total"] == 1
     assert data["summary"]["nbs_coverage_rate"] is None
-    assert "LOCAL-REF-REPORT-01" not in report.text
+    assert "LOCAL-REF-3A62C5E6-7918-4B4D-826A-FCD143E9B587" not in report.text
 
 
 
@@ -1242,3 +1319,78 @@ def test_specimen_time_helpers_normalize_offsets_and_legacy_event_storage():
     assert _utc_naive(local_time) == expected.replace(tzinfo=None)
     assert _as_utc_aware(expected.replace(tzinfo=None)) == expected
     assert _iso_utc(expected.replace(tzinfo=None)) == "2026-12-23T09:00:00+00:00"
+
+
+def test_specimen_detail_barcode_label_and_routes_respect_tenant_scope(
+    client, supervisor_token, db
+):
+    from app.models.user import User
+    from app.services.security import hash_password
+
+    sender, receiver, specimen_type = _create_orgs_and_type(db)
+    now = datetime.now(timezone.utc)
+    created = client.post(
+        "/api/bls/specimens",
+        json={
+            "specimen_type_id": str(specimen_type.id),
+            "origin_organization_id": str(sender.id),
+            "patient_ref": "LOCAL-REF-5C84E7A8-913A-4D6F-A48C-1EF3650BD7A9",
+            "order_ref": "TENANT-ORDER-01",
+            "program_code": "PHC",
+            "collected_at": (now - timedelta(minutes=5)).isoformat(),
+            "collected_by": "TENANT-COLLECTOR",
+            "priority": "routine",
+            "metadata": {},
+            "origin_device_id": "TENANT-DEVICE",
+            "idempotency_key": "tenant-isolation-specimen-001",
+        },
+        headers=_headers(supervisor_token),
+    )
+    assert created.status_code == 201
+    specimen = _unwrap(created)
+
+    supervisor = User(
+        username="tenant-boundary-supervisor",
+        full_name="Tenant Boundary Supervisor",
+        password_hash=hash_password("TenantBoundary@123"),
+        role="supervisor",
+        status="active",
+        organization_id=str(receiver.id),
+    )
+    db.add(supervisor)
+    db.commit()
+    login = client.post(
+        "/api/v1/auth/login",
+        json={
+            "username": "tenant-boundary-supervisor",
+            "password": "TenantBoundary@123",
+        },
+    )
+    assert login.status_code == 200
+    token = login.json().get("data", login.json())["access_token"]
+    headers = _headers(token)
+
+    listing = client.get("/api/bls/specimens", headers=headers)
+    assert listing.status_code == 200
+    assert all(row["id"] != specimen["id"] for row in _unwrap(listing)["items"])
+
+    detail = client.get(
+        f"/api/bls/specimens/{specimen['id']}", headers=headers
+    )
+    assert detail.status_code == 404
+    barcode = client.get(
+        f"/api/bls/specimens/by-barcode/{specimen['barcode_token']}",
+        headers=headers,
+    )
+    assert barcode.status_code == 404
+    label = client.get(
+        f"/api/bls/specimens/{specimen['id']}/label.pdf", headers=headers
+    )
+    assert label.status_code == 403
+
+    routes = client.get("/api/bls/routes", headers=headers)
+    assert routes.status_code == 200
+    assert all(
+        row["sender_organization_id"] != str(sender.id)
+        for row in _unwrap(routes)
+    )
