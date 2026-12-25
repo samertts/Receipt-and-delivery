@@ -4,9 +4,16 @@ from app.core.exceptions import ForbiddenError
 from app.models.organization import Organization
 from app.models.user import User
 from app.services.organization_access import organization_scope
+from app.services.security import hash_password
 
 
-def _organization(db, code: str, *, parent_id: str | None = None, status: str = "active"):
+def _organization(
+    db,
+    code: str,
+    *,
+    parent_id: str | None = None,
+    status: str = "active",
+):
     organization = Organization(
         name=f"Organization {code}",
         code=code,
@@ -56,9 +63,6 @@ def test_supervisor_scope_excludes_inactive_descendants(db):
 
 
 def test_browser_logout_revokes_refresh_cookie(client, db):
-    from app.models.user import User
-    from app.services.security import hash_password
-
     user = User(
         username="logout_cookie_user",
         full_name="Logout Cookie User",
