@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from typing import Any
 
 from sqlalchemy.orm import Session
@@ -70,10 +71,15 @@ class UserService:
         organization_id: str | None = None,
         request: Any = None,
         current_user: User | None = None,
+        employee_code: str = "",
+        job_title: str = "",
+        grade: str = "",
     ) -> User:
         existing = self.repo.find_by_username(username)
         if existing:
             raise ConflictError("اسم المستخدم موجود مسبقاً")
+        if employee_code.strip() and self.db.query(User).filter(User.employee_code == employee_code.strip()).first():
+            raise ConflictError("الرقم الوظيفي مسجل لموظف آخر")
         error = validate_password_strength(password)
         if error:
             raise ValidationError(error)
@@ -97,6 +103,9 @@ class UserService:
             password_hash=hash_password(password),
             role=role,
             organization_id=organization_id,
+            employee_code=employee_code.strip(),
+            job_title=job_title.strip(),
+            grade=grade.strip(),
             must_change_password=True,
         )
         log_audit(
@@ -130,6 +139,15 @@ class UserService:
         organization_id: str | None = None,
         request: Any = None,
         current_user: User | None = None,
+        employee_code: str | None = None,
+        job_title: str | None = None,
+        grade: str | None = None,
+        employment_status: str | None = None,
+        administrative_order_number: str | None = None,
+        administrative_order_date: Any = None,
+        administrative_issuing_authority: str | None = None,
+        administrative_effective_date: Any = None,
+        administrative_notes: str | None = None,
     ) -> User:
         user = self.repo.get(user_id)
         if not user:
@@ -149,10 +167,6 @@ class UserService:
                 raise ForbiddenError(
                     "لا يجوز تحويل حساب مسؤول النظام إلى حساب تشغيلي أو ربطه بمؤسسة"
                 )
-        if current_user is not None and current_user.role == "admin" and user.role != "admin":
-            raise ForbiddenError(
-                "لا يجوز لمسؤول النظام تعطيل حساب تشغيلي؛ يتولى مشرف المؤسسة ذلك ضمن نطاقه"
-            )
         if current_user is not None and current_user.role == "supervisor":
             if user.role not in {"user", "auditor"} or not user.organization_id:
                 raise ForbiddenError("لا يملك المشرف إدارة حسابات مديري النظام أو المشرفين")
@@ -174,6 +188,23 @@ class UserService:
             raise ValidationError("لا يمكن تعطيل المستخدم الحالي")
 
         target_role = role or user.role
+        clear_organization = organization_id == ""
+        if clear_organization:
+            if target_role != "admin":
+                raise ValidationError("لا يمكن فك ارتباط حساب موظف عن مؤسسته؛ انقله إلى مؤسسة أخرى أولاً")
+            organization_id = None
+        leaving_responsibility = (
+            clear_organization
+            or (organization_id is not None and organization_id != user.organization_id)
+            or status == "inactive"
+            or (employment_status is not None and employment_status != "active")
+        )
+        if leaving_responsibility:
+            assigned_org = self.db.query(Organization.id).filter(
+                Organization.responsible_user_id == user.id
+            ).first()
+            if assigned_org:
+                raise ValidationError("عيّن مسؤولاً بديلاً للمؤسسة أولاً قبل نقل الموظف أو تعطيله أو تغيير حالته الوظيفية")
         if organization_id is not None:
             self._validate_org(organization_id, target_role)
         elif target_role != "admin" and not user.organization_id:
@@ -187,14 +218,70 @@ class UserService:
             raise ValidationError("لا يمكن إزالة أو تعطيل آخر مدير نظام")
 
         update_kwargs: dict[str, Any] = {}
+        changes: dict[str, dict[str, str]] = {}
         if full_name is not None:
             update_kwargs["full_name"] = full_name
+            if full_name != user.full_name:
+                changes["full_name"] = {"old": user.full_name, "new": full_name}
         if role is not None:
             update_kwargs["role"] = role
+            if role != user.role:
+                changes["role"] = {"old": user.role, "new": role}
         if status is not None:
             update_kwargs["status"] = status
-        if organization_id is not None:
+            if status != user.status:
+                changes["status"] = {"old": user.status, "new": status}
+        if organization_id is not None or clear_organization:
             update_kwargs["organization_id"] = organization_id
+            if organization_id != user.organization_id:
+                old_org = self.db.get(Organization, user.organization_id) if user.organization_id else None
+                new_org = self.db.get(Organization, organization_id) if organization_id else None
+                changes["organization_id"] = {
+                    "old": user.organization_id or "",
+                    "old_name": old_org.name if old_org else "",
+                    "new": organization_id or "",
+                    "new_name": new_org.name if new_org else "",
+                }
+        if employee_code is not None:
+            normalized_code = employee_code.strip()
+            duplicate = self.db.query(User).filter(User.employee_code == normalized_code, User.id != user.id).first() if normalized_code else None
+            if duplicate:
+                raise ConflictError("الرقم الوظيفي مسجل لموظف آخر")
+            update_kwargs["employee_code"] = normalized_code
+            if normalized_code != user.employee_code:
+                changes["employee_code"] = {"old": user.employee_code, "new": normalized_code}
+        if job_title is not None:
+            update_kwargs["job_title"] = job_title.strip()
+            if job_title.strip() != user.job_title:
+                changes["job_title"] = {"old": user.job_title, "new": job_title.strip()}
+        if grade is not None:
+            update_kwargs["grade"] = grade.strip()
+            if grade.strip() != user.grade:
+                changes["grade"] = {"old": user.grade, "new": grade.strip()}
+        if employment_status is not None:
+            update_kwargs["employment_status"] = employment_status
+            if employment_status != user.employment_status:
+                changes["employment_status"] = {"old": user.employment_status, "new": employment_status}
+            if employment_status in {"retired", "terminated"} and user.status == "active" and status is None:
+                update_kwargs["status"] = "inactive"
+                changes["status"] = {"old": user.status, "new": "inactive"}
+        formal_change_keys = {"organization_id", "job_title", "grade", "employment_status"}
+        if formal_change_keys.intersection(changes):
+            if not (
+                administrative_order_number
+                and administrative_order_number.strip()
+                and administrative_order_date
+                and administrative_issuing_authority
+                and administrative_issuing_authority.strip()
+            ):
+                raise ValidationError("تغيير العنوان أو الدرجة أو المؤسسة أو الحالة الوظيفية يتطلب رقم الأمر الإداري وتاريخه والجهة المصدرة")
+            changes["administrative_order"] = {
+                "number": administrative_order_number.strip(),
+                "date": administrative_order_date.isoformat(),
+                "issuing_authority": administrative_issuing_authority.strip(),
+                "effective_date": administrative_effective_date.isoformat() if administrative_effective_date else "",
+                "notes": (administrative_notes or "").strip(),
+            }
         if password:
             error = validate_password_strength(password)
             if error:
@@ -208,12 +295,18 @@ class UserService:
             )
             if security_changed:
                 update_kwargs["token_version"] = user.token_version + 1
-            user = self.repo.update(user_id, **update_kwargs)
+            for field, value in update_kwargs.items():
+                setattr(user, field, value)
+            self.db.flush()
         log_audit(
             user_id=str(current_user.id) if current_user else "system",
             action_type="user_updated",
             request=request,
-            details=f"تحديث مستخدم: {user.username}",
+            details=(
+                f"تحديث ملف موظف/حساب: {user.username}; "
+                f"changes={json.dumps(changes, ensure_ascii=False, sort_keys=True)}"
+            ),
+            changes_json=json.dumps(changes, ensure_ascii=False, sort_keys=True),
             db=self.db,
         )
         return user
@@ -236,6 +329,11 @@ class UserService:
             )
         if current_user and str(user.id) == str(current_user.id):
             raise ValidationError("لا يمكن حذف المستخدم الحالي")
+        assigned_org = self.db.query(Organization.id).filter(
+            Organization.responsible_user_id == user.id
+        ).first()
+        if assigned_org:
+            raise ValidationError("عيّن مسؤولاً بديلاً للمؤسسة أولاً قبل تعطيل هذا الحساب")
         if user.role == "admin":
             admin_count = self.db.query(User).filter(
                 User.role == "admin", User.status == "active"
