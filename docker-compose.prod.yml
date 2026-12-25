@@ -62,6 +62,8 @@ services:
       - scanner_egress
     volumes:
       - clamav_db:/var/lib/clamav
+    mem_limit: ${CLAMAV_MEM_LIMIT:-3g}
+    cpus: ${CLAMAV_CPU_LIMIT:-2.0}
     healthcheck:
       test: ["CMD", "clamdscan", "--ping", "3"]
       interval: 15s
