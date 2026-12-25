@@ -2,7 +2,7 @@ from app.core.audit import log_audit, verify_audit_chain
 from app.models.audit_log import AuditLog
 
 
-def test_new_audit_entries_have_full_hash_and_chain(client, db):
+def test_new_audit_entries_have_full_hash_and_monotonic_sequence(db):
     log_audit(
         user_id="audit-test-user",
         action_type="test_created",
@@ -18,8 +18,9 @@ def test_new_audit_entries_have_full_hash_and_chain(client, db):
         db=db,
     )
 
-    rows = db.query(AuditLog).order_by(AuditLog.created_at.asc(), AuditLog.id.asc()).all()
+    rows = db.query(AuditLog).order_by(AuditLog.chain_sequence.asc()).all()
     assert len(rows) == 2
+    assert [row.chain_sequence for row in rows] == [1, 2]
     assert all(row.entry_hash and len(row.entry_hash) == 64 for row in rows)
     assert rows[1].prev_hash == rows[0].entry_hash
     assert verify_audit_chain(db)[0] is True
@@ -62,6 +63,7 @@ def test_audit_chain_detects_machine_name_tampering(db):
 
 def test_legacy_audit_rows_remain_verifiable_and_new_rows_link_to_them(db):
     legacy = AuditLog(
+        chain_sequence=1,
         user_id="legacy-user",
         action_type="legacy_action",
         ip_address="127.0.0.1",
@@ -73,7 +75,6 @@ def test_legacy_audit_rows_remain_verifiable_and_new_rows_link_to_them(db):
     )
     db.add(legacy)
     db.flush()
-    legacy.prev_hash = ""
     db.commit()
 
     legacy_digest = AuditLog.compute_hash(
@@ -91,7 +92,8 @@ def test_legacy_audit_rows_remain_verifiable_and_new_rows_link_to_them(db):
         db=db,
     )
 
-    rows = db.query(AuditLog).order_by(AuditLog.created_at.asc(), AuditLog.id.asc()).all()
+    rows = db.query(AuditLog).order_by(AuditLog.chain_sequence.asc()).all()
+    assert [row.chain_sequence for row in rows] == [1, 2]
     assert rows[1].prev_hash == legacy_digest
     assert rows[1].entry_hash
     assert verify_audit_chain(db)[0] is True
