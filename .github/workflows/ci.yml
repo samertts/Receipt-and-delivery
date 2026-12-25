@@ -493,6 +493,8 @@ jobs:
           assert "migration" in config["services"]["migrate"]["profiles"]
           assert backend["DATABASE_URL"].startswith("postgresql+psycopg://bls_runtime:")
           assert migrate["DATABASE_URL"].startswith("postgresql+psycopg://bls_migrator:")
+          assert migrate["REDIS_URL"].startswith("redis://default:")
+          assert migrate["ARCHIVE_ENCRYPTION_KEY"] == backend["ARCHIVE_ENCRYPTION_KEY"]
           assert backend["MFA_ENCRYPTION_KEY"] == migrate["MFA_ENCRYPTION_KEY"]
           assert "POSTGRES_PASSWORD" not in backend
           assert "POSTGRES_MIGRATOR_PASSWORD" not in backend
