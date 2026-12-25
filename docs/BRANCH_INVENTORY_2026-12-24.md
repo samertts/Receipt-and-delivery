@@ -7,8 +7,8 @@ Point-in-time inventory from the GitHub API. Re-query before any branch deletion
 - Default branch: `main`
 - Active BLS integration lane: `feature/bls-track-specimen-v2`
 - Branches observed: **50**
-- Open pull requests observed: **20**
-- Branches without an open PR head, excluding `main`: **29**
+- Open pull requests observed: **19**
+- Branches without an open PR head, excluding `main`: **30**
 - The security/dependency refresh PR #38 was merged into the BLS integration lane on 2026-12-25. Its source branch remains in GitHub.
 - Ruleset / branch protection status: not confirmed as enabled. A repository owner must configure this in GitHub settings.
 - Historical root reports remain in place. They are catalogued in [the archive index](archive/README.md); no historical file was moved or deleted.
@@ -36,7 +36,7 @@ Point-in-time inventory from the GitHub API. Re-query before any branch deletion
 | #49 | `security/mfa-admin-recovery-2026-12` | BLS integration | Two-person MFA recovery | Stacked; verify API/migration, dual approval, replay prevention, expiry and audit tests. |
 | #50 | `architecture/repository-portfolio-governance-2026-12` | BLS integration | Repository portfolio governance | Separate policy PR; no repository consolidation or code movement implied. |
 | #54 | `feature/bls-archive-secure-storage-2026` | PR #29 | Secure archive storage | Stacked; validate encrypted storage, scanning order, key management and attachment access scope. |
-| #55 | `security/admin-bootstrap-secret-2026-12` | BLS integration | Admin bootstrap and credential logging | Separate security fix; verify no secret leakage, fail-closed startup and exact-head tests. |
+
 
 ## Dependency graph
 
@@ -62,14 +62,20 @@ main
 │   └── PR #40: repository governance
 ├── PR #46: GULA integration contract (now based on BLS integration)
 ├── PR #50: repository portfolio governance (now based on BLS integration)
-└── PR #55: admin bootstrap hardening (now based on BLS integration)
+
 ```
 
 The graph describes current PR base relationships, not a recommendation to merge all branches. PR #38 is already merged into the BLS integration lane; its source branch remains as historical lineage for stacked PRs.
 
+## Closed / superseded PRs
+
+| PR | Head branch | Outcome |
+|---:|---|---|
+| #55 | `security/admin-bootstrap-secret-2026-12` | Closed as superseded on 2026-12-25. Fail-closed bootstrap code, `.env.example`, README/SECURITY guidance and regression tests are present in the BLS integration tree; exact blob hashes were compared. The branch is retained, not deleted. |
+
 ## Base-branch normalization
 
-PRs #39, #46, #49, #50 and #55 were moved from `main` or the retired security-refresh parent to the active BLS integration lane after their changes were preserved on top of the current integration tree. PR #40 is also synchronized to that lane. This reduces drift and ensures these workstreams validate against the same current product baseline. The PRs remain Draft.
+PRs #39, #46, #49 and #50 were moved from `main` or the retired security-refresh parent to the active BLS integration lane after their changes were preserved on top of the current integration tree. PR #40 is also synchronized to that lane. This reduces drift and ensures these workstreams validate against the same current product baseline. The PRs remain Draft.
 
 PR #54 remains stacked on PR #29 and has a dependency fix for `cryptography`; however, its archive implementation overlaps with newer changes in PR #29. Do not merge either archive branch until the two implementations are reconciled and one canonical design is selected.
 
