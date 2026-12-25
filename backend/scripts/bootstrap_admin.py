@@ -47,6 +47,7 @@ def bootstrap_admin(
         password_hash=hash_password(password),
         role="admin",
         status="active",
+        must_change_password=True,
         organization_id=None,
     )
     db.add(user)
