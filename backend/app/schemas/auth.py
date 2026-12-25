@@ -27,6 +27,8 @@ class LogoutRequest(BaseModel):
 class ChangePasswordRequest(BaseModel):
     current_password: str = Field(..., min_length=1, max_length=128)
     new_password: str = Field(..., min_length=8, max_length=128)
+    # Bearer clients may provide the refresh token; browser clients use the HttpOnly cookie.
+    refresh_token: Optional[str] = Field(default=None, max_length=4096)
 
 
 class UserCreate(BaseModel):
