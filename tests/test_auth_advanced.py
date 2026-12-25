@@ -328,4 +328,4 @@ class TestSeedDefaultUsers:
             assert row is not None
             assert row["role"] == "Admin"
             assert row["status"] == "Active"
-            assert row["password_changed_at"] != ""
+            assert row["password_changed_at"] == ""
