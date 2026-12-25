@@ -41,4 +41,3 @@ class User(UUIDMixin, TimestampMixin, Base):
     employment_status: Mapped[str] = mapped_column(
         String(24), nullable=False, default="active", server_default="active", index=True
     )
-}
