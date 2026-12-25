@@ -1,13 +1,13 @@
 import threading
 from typing import Optional
 
-from sqlalchemy import text
+from sqlalchemy import func, text
+from sqlalchemy.orm import Session
 
 from app.core.logging import logger
 from app.db.session import SessionLocal
 from app.models.audit_log import AuditLog
 from fastapi import Request
-from sqlalchemy.orm import Session
 
 _audit_lock = threading.Lock()
 
@@ -26,13 +26,11 @@ def _legacy_entry_hash(entry: AuditLog) -> str:
 def _get_prev_hash(db: Session) -> str:
     prev = (
         db.query(AuditLog)
-        .order_by(AuditLog.created_at.desc(), AuditLog.id.desc())
+        .order_by(AuditLog.chain_sequence.desc())
         .first()
     )
     if prev is None:
         return ""
-    # New rows link to the full-entry digest. Historical immutable rows retain
-    # their legacy digest so the existing chain remains verifiable.
     return prev.entry_hash or _legacy_entry_hash(prev)
 
 
@@ -58,8 +56,10 @@ def log_audit(
                         "hashtextextended('BLS_AUDIT_HASH_CHAIN', 0))"
                     )
                 )
+            last_sequence = db.query(func.max(AuditLog.chain_sequence)).scalar() or 0
             prev_hash = _get_prev_hash(db)
             audit = AuditLog(
+                chain_sequence=int(last_sequence) + 1,
                 user_id=user_id,
                 action_type=action_type,
                 ip_address=ip_address,
@@ -68,7 +68,6 @@ def log_audit(
                 prev_hash=prev_hash,
             )
             db.add(audit)
-            # UUID and timestamp defaults must be materialized before hashing.
             db.flush()
             audit.entry_hash = AuditLog.compute_entry_hash(audit)
             db.commit()
@@ -87,10 +86,15 @@ def log_audit(
 
 def verify_audit_chain(db: Session) -> tuple[bool, int, str]:
     entries = (
-        db.query(AuditLog).order_by(AuditLog.created_at.asc(), AuditLog.id.asc()).all()
+        db.query(AuditLog)
+        .order_by(AuditLog.chain_sequence.asc())
+        .all()
     )
     expected_prev = ""
+    expected_sequence = 1
     for index, entry in enumerate(entries):
+        if entry.chain_sequence != expected_sequence:
+            return False, index, f"Sequence mismatch at row {entry.id}"
         if (entry.prev_hash or "") != expected_prev:
             return False, index, f"Previous-hash mismatch at row {entry.id}"
 
@@ -100,7 +104,7 @@ def verify_audit_chain(db: Session) -> tuple[bool, int, str]:
                 return False, index, f"Entry-hash mismatch at row {entry.id}"
             expected_prev = entry.entry_hash
         else:
-            # Legacy rows are checked with their original limited digest.
             expected_prev = _legacy_entry_hash(entry)
+        expected_sequence += 1
 
     return True, len(entries), f"Chain intact: {len(entries)} entries"
