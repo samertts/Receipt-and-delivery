@@ -1,7 +1,7 @@
 # BLS-Track Current Release Status and Production Blockers
 # الحالة الفعلية لإصدار BLS-Track وموانع الإنتاج
 
-**Date:** 2026-12-24  
+**Date:** 2026-12-25  
 **Applies to:** `feature/bls-track-specimen-v2` and the BLS-Track web/API product  
 **Purpose:** authoritative status clarification; this is not a production certificate.
 
@@ -28,6 +28,7 @@ The following items exist in source code on the development branch. Their presen
 - Append-only PostgreSQL custody event protection using database privileges and mutation-rejection triggers.
 - Separate PostgreSQL migrator and runtime roles; runtime may append custody events but must not rewrite/delete/truncate custody history.
 - TOTP MFA enrollment and login challenge, AES-256-GCM encrypted TOTP secrets, one-time hashed recovery codes, replay protection, lockout controls and privileged-role enforcement in production/staging configuration.
+- First-administrator bootstrap now fails closed unless a strong explicit `BLS_BOOTSTRAP_PASSWORD` (API) or `LAB_ADMIN_PASSWORD` (legacy desktop) is configured; no default/generated credential is accepted or logged. The legacy desktop bootstrap account is forced to rotate its password at first sign-in. Regression tests are present on the integration branch; production secret provisioning and old installer containment remain outstanding.
 - User token-version session revocation across authenticated requests and refresh.
 - Shared login rate limiting backed by PostgreSQL and shared general API rate limiting backed by authenticated Valkey/Redis protocol. Production fails closed when the shared API limiter is unavailable.
 - Docker Compose network segmentation: PostgreSQL/Valkey/migration service on the internal data network; Nginx/frontend on the application network; backend attached to both.
@@ -37,11 +38,12 @@ The following items exist in source code on the development branch. Their presen
 
 | Area | Current state | Production evidence still required |
 |---|---|---|
-| MFA administrative recovery | No approved controlled admin reset/independent approval workflow | Implement, audit and test safe recovery; define custodians |
+| MFA administrative recovery | Draft PR #49 implements three-person separation, fresh re-authentication, 30-minute expiry, token revocation and audit; not merged or operationally accepted | Exact-head CI, independent security review and supervised recovery drill |
 | MFA key lifecycle | Dedicated key required; full rotation and recovery runbook incomplete | Key rotation, backup/recovery and incident drill |
 | MFA security acceptance | TOTP implemented in development | Exact-head CI, concurrency, threat review and field recovery drill |
-| Tenant/facility isolation | Organization-subtree checks exist; full national tenant isolation not certified | Negative IDOR tests for all APIs, exports, attachments, jobs, sync and WebSockets |
-| Trusted proxy boundary | Compose has a forwarded-IP allowlist setting, but real ingress trust chain is not approved | Sanitize inbound forwarding headers, narrow trusted proxy CIDRs, test spoofed headers |
+| Admin bootstrap | Explicit strong API/desktop secrets required; no default/generated password; desktop first login forces rotation | Exact-head CI, independent secret-provisioning review and containment of historical installer releases |
+| Tenant/facility isolation | Cross-organization specimen tests and report/attachment protections are in Draft PRs #23/#35; full national tenant isolation not certified | Complete negative IDOR review for all APIs, exports, attachments, jobs, sync and WebSockets |
+| Trusted proxy boundary | Draft PR #34 narrows the host-proxy → frontend Nginx → backend trust chain; not merged and not live-validated | Check subnet collision, host proxy header overwrite, spoofed-header tests and real ingress path |
 | Valkey HA | Single private Valkey node in Compose | Persistence/restart test and redundant topology for site failover |
 | Offline operations | Specimen registration queue only | Device binding, revocation/quarantine behavior and field tests; custody transfer remains online-only |
 | Desktop parity/encryption | PySide6/SQLite client is legacy; not BLS specimen workflow parity and local DB/attachments are not fully encrypted | Explicitly exclude from BLS production or implement full encryption and validated BLS parity |
@@ -57,7 +59,7 @@ The following items exist in source code on the development branch. Their presen
 
 CI evidence must always be reported against the exact commit SHA. A green run on an earlier commit does not certify a later branch head. A successful backend/frontend job does not replace the final quality gate. A successful CI run does not certify production infrastructure, clinical forms, security operations or field acceptance.
 
-For the corrected MFA recovery-rotation tests, commit `c1ad958dcd47405c3f4b0f3f97c3c379126d9430` corrected the tests to use the fresh session returned after MFA enrollment. Workflow `51585785456` completed backend, frontend, lint, test and container/Compose jobs successfully; its final quality job was still running at the time of the recorded check. Subsequent documentation-only commits changed the branch head, so a new exact-head run is required before any release decision.
+**CI snapshot (2026-12-25):** BLS integration commit `5dcb01129b74821caa2931c66b2aee8eb7591916`, workflow run `51750817635`: backend, frontend, test and lint jobs passed; container/Compose validation was still queued at the time of this update. The final quality gate is therefore not complete. This status note itself changes the branch head, so a fresh exact-head workflow must finish before any release decision.
 
 ## 5. Release policy
 
