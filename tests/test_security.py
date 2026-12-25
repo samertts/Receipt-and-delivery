@@ -287,22 +287,18 @@ class TestAuditLog:
 
 
 class TestValidators:
-    def test_admin_password_from_env(self):
-        import os
+    def test_admin_password_requires_explicit_environment_secret(self, monkeypatch):
+        import pytest
 
-        orig = os.environ.pop("LAB_ADMIN_PASSWORD", None)
-        try:
-            from lab_system.app.services.user_service import _generate_admin_password
+        from lab_system.app.services.user_service import _generate_admin_password
+        from lab_system.app.utils.errors import ValidationError
 
-            pw = _generate_admin_password()
-            assert len(pw) == 16
-            os.environ["LAB_ADMIN_PASSWORD"] = "Custom@Pass123"
-            assert _generate_admin_password() == "Custom@Pass123"
-        finally:
-            if orig is not None:
-                os.environ["LAB_ADMIN_PASSWORD"] = orig
-            else:
-                os.environ.pop("LAB_ADMIN_PASSWORD", None)
+        monkeypatch.delenv("LAB_ADMIN_PASSWORD", raising=False)
+        with pytest.raises(ValidationError, match="LAB_ADMIN_PASSWORD"):
+            _generate_admin_password()
+
+        monkeypatch.setenv("LAB_ADMIN_PASSWORD", "Custom@Pass123")
+        assert _generate_admin_password() == "Custom@Pass123"
 
     def test_validate_required_empty(self):
         import pytest
