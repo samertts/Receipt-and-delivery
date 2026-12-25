@@ -8,6 +8,7 @@ This directory is the canonical home for maintained product, architecture, secur
 | Audience | Document | Purpose |
 |---|---|---|
 | Everyone | [Repository governance](REPOSITORY_GOVERNANCE.md) | Repository structure, branch policy, PR lifecycle and release evidence |
+| Maintainers | [Branch and PR inventory](BRANCH_INVENTORY_2026-12-24.md) | Live snapshot of branch stacks, open PRs and cleanup safeguards |
 | Product and operations | [Current release status](BLS_TRACK_CURRENT_RELEASE_STATUS.md) | What is implemented, what is not, and current release blockers |
 | Operations | [BLS operations](BLS_TRACK_OPERATIONS.md) | Hosting, offline limits, recovery, security and pilot sequence |
 | Laboratory owners | [Form catalog](BLS_TRACK_FORM_CATALOG.md) | Form ownership, versioning and approval status |
