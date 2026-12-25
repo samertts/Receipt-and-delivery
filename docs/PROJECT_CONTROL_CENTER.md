@@ -236,3 +236,63 @@ At the latest check on 2026-12-25 there were 25 open PRs. Newly added:
 - A fresh inspection of `feature/bls-track-specimen-v2` confirms `LAB_ADMIN_PASSWORD` is required by the legacy desktop bootstrap, the security test asserts missing configuration fails closed, the seed path requires explicit configuration, and first-admin password rotation is enforced.
 - PR #23 has advanced to head SHA `18af718bea1a973c0dac1070223ff956076e7552`. A new CI run [51749228189](https://github.com/samertts/Receipt-and-delivery/actions/runs/51749228189) was queued for that exact head. This is the next authoritative validation run; the earlier two-failure result belongs to the previous head and must not be carried forward as the current result.
 - PR #55 and PR #59 are closed without merge. Their branches remain as history. Current open PR count was rechecked as 24.
+
+
+---
+
+## Phase 1 — Foundation validation evidence / أدلة التحقق من المرحلة الأولى
+
+**Validation snapshot:** 2026-12-25 16:30 Asia/Baghdad  
+**Validated PR #23 head:** `9c058f31bc817c80f999cc909439f3c9a1db6cbb`  
+**GitHub Actions run:** [51752783489](https://github.com/samertts/Receipt-and-delivery/actions/runs/51752783489)  
+**Run conclusion:** SUCCESS — all six jobs completed successfully. PR #23 remains Draft and is not merged.
+
+### Verified results / النتائج المثبتة
+
+| Gate | Result | Evidence |
+|---|---:|---|
+| Legacy desktop/root tests | 1,602 passed, 0 failed | `test` job |
+| Legacy/root coverage | 82.06% | `quality` job; threshold 75% |
+| Backend tests | 162 passed, 0 failed | `backend` job |
+| Backend coverage | 83.71% | `backend` job; configured threshold 40% |
+| Backend Ruff | Passed | `backend` job |
+| Root Ruff | Passed | `lint` and `quality` jobs |
+| Frontend integration tests | Passed | `frontend` job |
+| Frontend npm audit | 0 vulnerabilities reported | `frontend` job |
+| Frontend production build/PWA | Passed | `frontend` job |
+| PostgreSQL migrations from empty DB | Passed | `backend` job |
+| Alembic drift check | No new upgrade operations detected | `backend` job |
+| Runtime DB least privilege and append-only custody | Passed | `backend` job |
+| Valkey atomic distributed rate-limit concurrency | Passed: 5 allowed / 20 limited | `backend` job |
+| Docker image builds, Compose checks and Nginx config | Passed | `Container Build and Compose Validation` job |
+| Bandit high/medium findings | 0 / 0 in backend; 0 / 0 in legacy root | backend and quality jobs |
+
+These results apply only to the exact PR #23 head and CI run above. They do not establish production availability, live disaster recovery, clinical approval, or penetration-test completion.
+
+### Earlier failure superseded / معالجة الفشل السابق
+
+An earlier run against an older commit failed two legacy bootstrap tests because the tests still expected an implicit generated administrator password, while the implementation had correctly changed to require an operator-provided `LAB_ADMIN_PASSWORD`. The tests were aligned with fail-closed behavior in later commits. The latest exact-head run now passes all 1,602 root tests. Do not report the older failure as current, but retain it in historical evidence.
+
+### Non-blocking warnings and follow-up / تحذيرات غير مانعة ومتابعة
+
+1. Backend test warnings include deprecated `crypt` usage through Passlib, Starlette's deprecated `HTTP_422_UNPROCESSABLE_ENTITY` constant, and per-request cookie handling in tests. Schedule compatibility cleanup; do not perform broad dependency upgrades without regression testing.
+2. Frontend CI reports Node.js 20 deprecation for `actions/setup-node@v4`, plus transitive `punycode` and `url.parse()` warnings. Review the dependency/action provenance and update in a controlled CI-only change after confirming supported action/runtime versions.
+3. Bandit reports 23 LOW findings in the legacy desktop tree and 1 LOW finding in the backend; no HIGH or MEDIUM findings were reported. These LOW findings still require triage and documented disposition.
+4. Dependency audit reported one ignored advisory, `CVE-2026-137940`, under a documented narrow exception. The exception is not equivalent to a clean audit. Track upstream fix availability and reassess the exception on every dependency refresh.
+5. CI service logs include PostgreSQL local `trust` initialization and Valkey memory-overcommit warnings. These are CI container observations; production configuration must independently prove authenticated database access and host memory settings.
+6. MyPy strict validation is not currently a required job in the inspected workflow. Do not claim strict type-checking completion. Introduce it only after a bounded baseline and staged error reduction plan; do not hide the historical debt by suppressing all errors.
+
+### Phase 1 status / حالة المرحلة الأولى
+
+**CI and code-quality baseline: PASS for the exact PR #23 head above.**  
+**Phase 1 overall: NOT CLOSED.** Remaining gates include review/validation of outstanding security fixes, exact-head validation of PR #66 (historical specimen label access), review of PR #60 (unscoped legacy sync gate), installer containment, live operational backup/restore and DR evidence, and formal field/clinical acceptance. Green CI is necessary but insufficient for production.
+
+### Phase 2 preparation only / التحضير للمرحلة الثانية فقط
+
+PR #64, `docs/phase-2-security-readiness-plan`, already contains a documentation-only Phase 2 security readiness plan. It remains Draft and is based on `feature/bls-track-specimen-v2`. Its stated boundary prohibits runtime implementation, schema changes, secret rotation, infrastructure changes, or deployment before Phase 1 acceptance and explicit owner authorization.
+
+The Phase 2 plan is preparation only. **No Phase 2 implementation is authorized or started by this update.** Before Phase 2 can begin, reconcile its plan with the Phase 1 evidence above, resolve dependency ordering, define measurable test cases, and obtain explicit authorization.
+
+### Repository snapshot refresh / تحديث لقطة المستودع
+
+At the latest check on 2026-12-25, 28 PRs were open. PR #23 remains Draft against `main`; PR #58 remains Draft against `main`; PR #64 is the Phase 2 planning-only draft against PR #23's feature branch; PR #66 is a Phase 1 historical label-scope fix draft against the same feature branch. Recheck live counts and head SHAs before any merge decision.
