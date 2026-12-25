@@ -70,7 +70,7 @@ describe('deterministic specimen OCR field extraction', () => {
     const extracted = extractSpecimenSuggestions([
       'المعرف المرجعي المحلي: 123456789',
       'وقت الجمع: 2026-19-45 29:88',
-    ].join('\\n'))
+    ].join('\n'))
     expect(extracted.values).toEqual({})
   })
 })

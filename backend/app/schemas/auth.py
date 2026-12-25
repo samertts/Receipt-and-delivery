@@ -13,6 +13,7 @@ class TokenResponse(BaseModel):
     access_token: str
     refresh_token: str = ""
     token_type: str = "bearer"
+    mfa_enrollment_required: bool = False
 
 
 class RefreshTokenRequest(BaseModel):
@@ -73,3 +74,22 @@ class UserResponse(BaseModel):
     updated_at: Optional[datetime] = None
 
     model_config = {"from_attributes": True}
+
+class MFALoginVerifyRequest(BaseModel):
+    challenge_token: str = Field(..., min_length=32, max_length=128)
+    code: Optional[str] = Field(None, min_length=6, max_length=6)
+    recovery_code: Optional[str] = Field(None, min_length=32, max_length=39)
+
+
+class MFAEnrollmentStartRequest(BaseModel):
+    current_password: str = Field(..., min_length=1, max_length=128)
+
+
+class MFAEnrollmentVerifyRequest(BaseModel):
+    code: str = Field(..., min_length=6, max_length=6)
+
+
+class MFARecoveryRotateRequest(BaseModel):
+    current_password: str = Field(..., min_length=1, max_length=128)
+    code: Optional[str] = Field(None, min_length=6, max_length=6)
+    recovery_code: Optional[str] = Field(None, min_length=32, max_length=39)

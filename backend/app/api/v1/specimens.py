@@ -22,6 +22,7 @@ from reportlab.pdfgen import canvas
 
 from app.api.deps import require_permission
 from app.core.config import settings
+from app.core.audit import log_audit
 from app.core.exceptions import ConflictError, ForbiddenError, NotFoundError, ValidationError
 from app.db.session import get_db
 from app.domain.specimen_workflow import (
@@ -45,10 +46,12 @@ from app.models.specimen import (
 )
 from app.models.user import User
 from app.services.shipment_receipt_pdf import generate_shipment_receipt_pdf
+from app.services.specimen_service import SpecimenService
 from app.services.organization_access import (
     organization_ancestors,
     organization_descendants,
     organization_scope as _organization_scope,
+    data_access_scope as _data_access_scope,
     require_organization_access as _require_org_access,
 )
 from app.core.rbac import has_permission
@@ -321,7 +324,7 @@ def _shipment_dict(db: Session, shipment: SpecimenShipment) -> dict[str, Any]:
 @router.get("/specimen-types")
 def list_specimen_types(
     db: Session = Depends(get_db),
-    _: User = Depends(require_permission("view_specimens")),
+    _: User = Depends(require_permission("view_specimen_catalog")),
 ):
     rows = db.query(SpecimenType).order_by(
         SpecimenType.category, SpecimenType.name
@@ -403,104 +406,13 @@ def create_specimen(
     current_user: User = Depends(require_permission("create_specimens")),
 ):
     organization = _require_org_access(db, current_user, payload.origin_organization_id)
-    collected_at = _utc_aware(payload.collected_at)
-    metadata_json = _validate_metadata(payload.metadata)
-    normalized_program = payload.program_code.strip().upper()
-    normalized_ref = payload.patient_ref.strip()
-    normalized_order = payload.order_ref.strip()
-    existing = db.query(Specimen).filter(
-        Specimen.registration_idempotency_key == payload.idempotency_key
-    ).first()
-    if existing:
-        same_payload = (
-            existing.origin_organization_id == str(organization.id)
-            and existing.specimen_type_id == payload.specimen_type_id
-            and existing.patient_ref == normalized_ref
-            and existing.order_ref == normalized_order
-            and existing.program_code == normalized_program
-            and _as_utc_aware(existing.collected_at) == collected_at
-            and existing.collected_by == payload.collected_by.strip()
-            and existing.priority == payload.priority
-            and existing.metadata_json == metadata_json
-            and existing.origin_device_id == payload.origin_device_id.strip()
-        )
-        if same_payload:
-            return _specimen_dict(existing)
-        raise ConflictError("مفتاح تسجيل العينة مستخدم مع بيانات مختلفة")
-    specimen_type = db.query(SpecimenType).filter(
-        SpecimenType.id == payload.specimen_type_id,
-        SpecimenType.is_active.is_(True),
-    ).first()
-    if not specimen_type:
-        raise NotFoundError("نوع العينة غير موجود أو غير فعال")
-    now_aware = datetime.now(timezone.utc)
-    now = now_aware.replace(tzinfo=None)
-    if collected_at > now_aware:
-        raise ValidationError("وقت جمع العينة لا يمكن أن يكون في المستقبل")
-    # Collection-to-laboratory transport time is evaluated at lab receipt,
-    # not when a health center registers the specimen.
-    initial_status = SpecimenStatus.COLLECTED.value
-    specimen = Specimen(
-        specimen_no=f"SP-{datetime.now(timezone.utc):%y%m%d}-{secrets.token_hex(5).upper()}",
-        barcode_token=secrets.token_urlsafe(24),
-        registration_idempotency_key=payload.idempotency_key,
-        specimen_type_id=str(specimen_type.id),
-        origin_organization_id=str(organization.id),
-        current_organization_id=str(organization.id),
-        patient_ref=normalized_ref,
-        order_ref=normalized_order,
-        program_code=normalized_program,
-        collected_at=collected_at,
-        collected_by=payload.collected_by.strip(),
-        status=initial_status,
-        priority=payload.priority,
-        metadata_json=metadata_json,
-        created_by=str(current_user.id),
-        origin_device_id=payload.origin_device_id.strip(),
+    specimen = SpecimenService(db).register(
+        payload=payload,
+        organization_id=str(organization.id),
+        actor=current_user,
+        request_id=request.headers.get("X-Request-ID", ""),
     )
-    db.add(specimen)
-    try:
-        db.flush()
-        _append_event(
-            db,
-            specimen=specimen,
-            actor=current_user,
-            event_type="specimen_registered",
-            from_state="none",
-            to_state=initial_status,
-            idempotency_key=_derived_key(payload.idempotency_key, "registered"),
-            occurred_at=now,
-            from_org_id=None,
-            to_org_id=str(organization.id),
-            reason="",
-            metadata={"request_id": request.headers.get("X-Request-ID", "")},
-        )
-        db.commit()
-    except IntegrityError as exc:
-        db.rollback()
-        duplicate = db.query(Specimen).filter(
-            Specimen.registration_idempotency_key == payload.idempotency_key
-        ).first()
-        if duplicate:
-            same_payload = (
-                duplicate.origin_organization_id == str(organization.id)
-                and duplicate.specimen_type_id == payload.specimen_type_id
-                and duplicate.patient_ref == normalized_ref
-                and duplicate.order_ref == normalized_order
-                and duplicate.program_code == normalized_program
-                and _as_utc_aware(duplicate.collected_at) == collected_at
-                and duplicate.collected_by == payload.collected_by.strip()
-                and duplicate.priority == payload.priority
-                and duplicate.metadata_json == metadata_json
-                and duplicate.origin_device_id == payload.origin_device_id.strip()
-            )
-            if same_payload:
-                return _specimen_dict(duplicate)
-            raise ConflictError("مفتاح تسجيل العينة مستخدم مع بيانات مختلفة") from exc
-        raise ConflictError("تعذر تسجيل العينة بسبب تعارض معرف؛ أعد المحاولة بمفتاح جديد") from exc
-    db.refresh(specimen)
     return _specimen_dict(specimen)
-
 
 @router.get("/specimens")
 def list_specimens(
@@ -511,23 +423,18 @@ def list_specimens(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_permission("view_specimens")),
 ):
-    query = db.query(Specimen)
-    scope = _organization_scope(db, current_user)
-    if scope is not None:
-        query = query.filter(_specimen_scope_clause(db, scope))
-    if status:
-        query = query.filter(Specimen.status == status)
-    if search:
-        query = query.filter(
-            or_(
-                Specimen.specimen_no.ilike(f"%{search}%"),
-                Specimen.order_ref.ilike(f"%{search}%"),
-                Specimen.patient_ref.ilike(f"%{search}%"),
-            )
-        )
-    total = query.count()
-    rows = query.order_by(Specimen.created_at.desc()).offset((page - 1) * limit).limit(limit).all()
-    return {"items": [_specimen_dict(row) for row in rows], "total": total, "page": page, "per_page": limit}
+    scope = _data_access_scope(db, current_user)
+    rows, total = SpecimenService(db).list_specimens(
+        scope=scope, status=status, search=search, page=page, limit=limit
+    )
+    return {
+        "items": [_specimen_dict(row) for row in rows],
+        "total": total,
+        "page": page,
+        "per_page": limit,
+    }
+
+
 
 
 @router.get("/specimens/by-barcode/{barcode_value}")
@@ -536,17 +443,11 @@ def get_specimen_by_barcode(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_permission("view_specimens")),
 ):
-    specimen = db.query(Specimen).filter(
-        or_(Specimen.barcode_token == barcode_value, Specimen.specimen_no == barcode_value)
-    ).first()
-    if not specimen:
-        raise NotFoundError("رمز العينة غير موجود")
-    scope = _organization_scope(db, current_user)
-    if scope is not None and not db.query(Specimen.id).filter(
-        Specimen.id == str(specimen.id), _specimen_scope_clause(db, scope)
-    ).first():
-        raise ForbiddenError("لا تملك صلاحية الاطلاع على هذه العينة")
+    scope = _data_access_scope(db, current_user)
+    specimen = SpecimenService(db).get_specimen_by_barcode(barcode_value, scope)
     return _specimen_dict(specimen)
+
+
 
 
 @router.get("/specimens/{specimen_id}/label.pdf")
@@ -558,7 +459,7 @@ def specimen_label_pdf(
     specimen = db.query(Specimen).filter(Specimen.id == specimen_id).first()
     if not specimen:
         raise NotFoundError("العينة غير موجودة")
-    scope = _organization_scope(db, current_user)
+    scope = _data_access_scope(db, current_user)
     if scope is not None and specimen.origin_organization_id not in scope and specimen.current_organization_id not in scope:
         raise ForbiddenError("لا تملك صلاحية طباعة ملصق هذه العينة")
     specimen_type = db.query(SpecimenType).filter(SpecimenType.id == specimen.specimen_type_id).first()
@@ -600,17 +501,8 @@ def get_specimen(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_permission("view_specimens")),
 ):
-    specimen = db.query(Specimen).filter(Specimen.id == specimen_id).first()
-    if not specimen:
-        raise NotFoundError("العينة غير موجودة")
-    scope = _organization_scope(db, current_user)
-    if scope is not None and not db.query(Specimen.id).filter(
-        Specimen.id == str(specimen.id), _specimen_scope_clause(db, scope)
-    ).first():
-        raise ForbiddenError("لا تملك صلاحية الاطلاع على هذه العينة")
-    events = db.query(CustodyEvent).filter(
-        CustodyEvent.sample_id == str(specimen.id)
-    ).order_by(CustodyEvent.created_at.asc(), CustodyEvent.id.asc()).all()
+    scope = _data_access_scope(db, current_user)
+    specimen, events = SpecimenService(db).get_specimen_detail(specimen_id, scope)
     return {
         **_specimen_dict(specimen),
         "custody_events": [
@@ -632,10 +524,12 @@ def get_specimen(
     }
 
 
+
+
 @router.get("/routes")
 def list_specimen_routes(
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_permission("view_specimens")),
+    current_user: User = Depends(require_permission("view_specimen_routes")),
 ):
     scope = _organization_scope(db, current_user)
     query = db.query(SpecimenRoute).filter(SpecimenRoute.is_active.is_(True))
@@ -857,7 +751,7 @@ def list_shipments(
     current_user: User = Depends(require_permission("view_specimens")),
 ):
     query = db.query(SpecimenShipment)
-    scope = _organization_scope(db, current_user)
+    scope = _data_access_scope(db, current_user)
     if scope is not None:
         query = query.filter(
             or_(
@@ -875,6 +769,7 @@ def list_shipments(
 @router.get("/shipments/{shipment_id}/receipt.pdf")
 def shipment_receipt_pdf(
     shipment_id: str,
+    request: Request,
     paper_size: str = Query("a5", pattern="^(a5|a6|thermal80)$"),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_permission("view_specimens")),
@@ -886,7 +781,7 @@ def shipment_receipt_pdf(
     if not shipment:
         raise NotFoundError("الشحنة غير موجودة")
 
-    scope = _organization_scope(db, current_user)
+    scope = _data_access_scope(db, current_user)
     if scope is not None and (
         shipment.sender_organization_id not in scope
         and shipment.receiver_organization_id not in scope
@@ -974,6 +869,23 @@ def shipment_receipt_pdf(
         items=item_rows,
         storage_root=settings.storage_root,
         paper_size=paper_size,
+    )
+    log_audit(
+        user_id=str(current_user.id),
+        action_type="shipment_receipt_downloaded",
+        request=request,
+        details=json.dumps(
+            {
+                "shipment_id": str(shipment.id),
+                "shipment_no": shipment.shipment_no,
+                "sender_organization_id": str(shipment.sender_organization_id),
+                "receiver_organization_id": str(shipment.receiver_organization_id),
+                "paper_size": paper_size,
+            },
+            ensure_ascii=False,
+            sort_keys=True,
+        ),
+        db=db,
     )
     safe_number = "".join(ch for ch in shipment.shipment_no if ch.isalnum() or ch in "-_")[:80]
     filename = f"{safe_number or 'shipment'}-receipt-{paper_size}.pdf"
@@ -1290,7 +1202,7 @@ def specimen_report_summary(
         specimen_query = specimen_query.filter(Specimen.collected_at < upper)
         shipment_query = shipment_query.filter(SpecimenShipment.dispatched_at < upper)
 
-    allowed = _organization_scope(db, current_user)
+    allowed = _data_access_scope(db, current_user)
     if allowed is not None:
         specimen_query = specimen_query.filter(_specimen_scope_clause(db, allowed))
         shipment_query = shipment_query.filter(
@@ -1383,7 +1295,7 @@ def specimen_report_summary(
 def list_form_templates(
     status: str = Query("published", pattern=r"^(draft|published|retired)?$"),
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_permission("view_specimens")),
+    current_user: User = Depends(require_permission("view_form_templates")),
 ):
     if status in {"draft", "retired"} and not has_permission(current_user.role, "manage_form_templates"):
         raise ForbiddenError("عرض المسودات والنماذج المؤرشفة يتطلب صلاحية إدارة النماذج")
@@ -1522,7 +1434,7 @@ def list_form_submissions(
     query = db.query(FormSubmission, FormTemplate).join(
         FormTemplate, FormSubmission.template_id == FormTemplate.id
     )
-    allowed = _organization_scope(db, current_user)
+    allowed = _data_access_scope(db, current_user)
     if allowed is not None:
         query = query.filter(FormSubmission.organization_id.in_(allowed))
     if organization_id:

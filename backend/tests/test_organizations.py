@@ -158,6 +158,7 @@ def test_admin_can_upload_and_retrieve_organization_logo(client, admin_token, db
     organization = Organization(name="مختبر تجريبي", code="LOGO-TEST", status="active")
     db.add(organization)
     db.commit()
+    admin = db.query(User).filter(User.username == "admin").one()
     org_id = str(organization.id)
 
     image_buffer = io.BytesIO()
@@ -181,9 +182,114 @@ def test_admin_can_upload_and_retrieve_organization_logo(client, admin_token, db
     assert downloaded.status_code == 200
     assert downloaded.headers["content-type"].startswith("image/png")
     assert downloaded.content.startswith(b"\x89PNG\r\n\x1a\n")
+    assert downloaded.headers["cache-control"] == "private, no-store"
+
+    from app.models.audit_log import AuditLog
+
+    audit = (
+        db.query(AuditLog)
+        .filter(
+            AuditLog.action_type == "organization_logo_downloaded",
+            AuditLog.user_id == str(admin.id),
+        )
+        .order_by(AuditLog.created_at.desc(), AuditLog.id.desc())
+        .first()
+    )
+    assert audit is not None
+    assert f"organization_id={org_id}" in audit.details
 
     stored_file = Path(settings.storage_root) / organization.logo_path
     stored_file.unlink(missing_ok=True)
+
+
+def test_organization_logo_rolls_back_when_audit_write_fails(
+    client, admin_token, db, monkeypatch
+):
+    import io
+    from pathlib import Path
+
+    import pytest
+    from PIL import Image
+
+    from app.core.config import settings
+    import app.services.organization_service as organization_service_module
+
+    organization = Organization(
+        name="مختبر اختبار فشل التدقيق",
+        code="LOGO-AUDIT-FAIL",
+        status="active",
+    )
+    db.add(organization)
+    db.commit()
+
+    storage_dir = Path(settings.storage_root) / "organization-logos"
+    before = set(storage_dir.glob("org-*.png")) if storage_dir.exists() else set()
+
+    def fail_audit(**kwargs):
+        raise RuntimeError("audit store unavailable")
+
+    monkeypatch.setattr(organization_service_module, "log_audit", fail_audit)
+    image_buffer = io.BytesIO()
+    Image.new("RGB", (24, 24), color=(20, 80, 140)).save(image_buffer, format="PNG")
+
+    with pytest.raises(RuntimeError, match="audit store unavailable"):
+        client.post(
+            f"/api/organizations/{organization.id}/logo",
+            files={"file": ("logo.png", image_buffer.getvalue(), "image/png")},
+            headers={"Authorization": f"Bearer {admin_token}"},
+        )
+
+    db.refresh(organization)
+    assert organization.logo_path == ""
+    after = set(storage_dir.glob("org-*.png")) if storage_dir.exists() else set()
+    assert after == before
+
+
+def test_replacing_logo_preserves_asset_referenced_by_another_organization(
+    client, admin_token, db
+):
+    import io
+    from pathlib import Path
+
+    from PIL import Image
+
+    from app.core.config import settings
+
+    first = Organization(name="مختبر الشعار الأول", code="LOGO-SHARED-A", status="active")
+    second = Organization(name="مختبر الشعار الثاني", code="LOGO-SHARED-B", status="active")
+    db.add_all([first, second])
+    db.commit()
+    headers = {"Authorization": f"Bearer {admin_token}"}
+
+    def image_bytes(color):
+        buffer = io.BytesIO()
+        Image.new("RGB", (24, 24), color=color).save(buffer, format="PNG")
+        return buffer.getvalue()
+
+    initial = client.post(
+        f"/api/organizations/{first.id}/logo",
+        files={"file": ("first.png", image_bytes((20, 80, 140)), "image/png")},
+        headers=headers,
+    )
+    assert initial.status_code == 200
+    db.refresh(first)
+    shared_key = first.logo_path
+    second.logo_path = shared_key
+    db.commit()
+
+    replacement = client.post(
+        f"/api/organizations/{first.id}/logo",
+        files={"file": ("replacement.png", image_bytes((80, 120, 160)), "image/png")},
+        headers=headers,
+    )
+    assert replacement.status_code == 200
+    db.refresh(first)
+    db.refresh(second)
+    assert second.logo_path == shared_key
+    assert (Path(settings.storage_root) / shared_key).is_file()
+
+    (Path(settings.storage_root) / shared_key).unlink(missing_ok=True)
+    (Path(settings.storage_root) / first.logo_path).unlink(missing_ok=True)
 
 
 def test_organization_logo_rejects_non_image_upload(client, admin_token, db):

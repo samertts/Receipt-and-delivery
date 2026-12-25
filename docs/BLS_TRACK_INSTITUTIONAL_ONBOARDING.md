@@ -56,15 +56,26 @@ Public self-registration is intentionally disabled. Uncontrolled signup is unsui
 - Role permissions are resolved by the backend; hiding a button in the UI does not grant or revoke server permission.
 - Deactivation preserves user identity and historical custody/audit references.
 
-### Not yet implemented
+### Implemented on the development branch (not production-certified)
 
-- MFA/TOTP enrollment and recovery codes.
+- TOTP MFA enrollment and login challenge for privileged accounts, with AES-256-GCM encrypted secrets.
+- One-time hashed recovery codes, replay prevention, bounded challenge attempts and persistent per-account cooldown.
+- Session invalidation using the user's token-version after enrollment and security-sensitive account changes.
+- MFA login challenge, recovery-code login and enrollment UI flows.
+
+### Still not implemented or not accepted
+
 - A time-limited invitation flow that lets a staff member activate an account without an administrator handing over a reusable temporary password.
 - A formally verified password-recovery process.
+- A controlled administrative MFA reset workflow with independent approval, reason capture and recovery ownership.
+- A dedicated first-administrator bootstrap process.
+- MFA-specific distributed rate limits, key rotation/recovery procedure and operational monitoring.
 - A complete administrator interface for session/device revocation.
 - Bulk import with preview, validation and rollback for large organization and staff directories.
 - A one-screen institution activation wizard that validates local settings, printers, barcode formats and specimen workflows.
 - Production infrastructure provisioning, second-site disaster recovery, clinical sign-off and field acceptance.
+
+The MFA implementation is development-branch functionality only. Do not treat it as production authorization until exact-head CI, security review, restore/recovery drills and field acceptance pass.
 
 Do not describe the current login page as open registration or the current setup as one-click production activation.
 

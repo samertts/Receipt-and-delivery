@@ -62,7 +62,8 @@ client.interceptors.response.use(
       error.apiErrorCode = errorPayload.meta?.error_code || errorPayload.error_code || ''
       if (!errorPayload.detail) errorPayload.detail = error.apiMessage
     }
-    if (error.response?.status === 401 && !originalRequest._retry && !originalRequest.url?.endsWith('/auth/refresh')) {
+    const isAuthEntry = originalRequest.url?.endsWith('/auth/login') || originalRequest.url?.endsWith('/auth/mfa/verify-login')
+    if (error.response?.status === 401 && !isAuthEntry && !originalRequest._retry && !originalRequest.url?.endsWith('/auth/refresh')) {
       originalRequest._retry = true
       if (isRefreshing) {
         return new Promise((resolve, reject) => {

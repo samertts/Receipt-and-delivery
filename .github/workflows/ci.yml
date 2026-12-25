@@ -1,7 +1,8 @@
 name: CI
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.head.ref || github.ref_name }}
+  # Keep push and PR validation independent while cancelling superseded runs within each event.
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref_name }}
   cancel-in-progress: true
 
 on:
@@ -38,7 +39,7 @@ jobs:
         run: # Pillow 13.0.0 / GHSA-rr9w-vmjp-9cg9 / CVE-2026-137940: no patched release as of 2026-12-24.
           # Reachability rationale and mandatory removal criteria: docs/SECURITY_EXCEPTIONS.md.
           # Suppress this one advisory only; all other pip-audit findings remain blocking.
-          python -m pip_audit -r requirements.txt --desc --ignore-vuln GHSA-rr9w-vmjp-9cg9
+          python -m pip_audit -r requirements.txt --desc --ignore-vuln CVE-2026-137940
 
       - name: Python Syntax Check
         run: |
@@ -71,13 +72,13 @@ jobs:
             --junitxml=test-results.xml
 
       - name: Upload Test Results
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: test-results
           path: test-results.xml
 
       - name: Upload Coverage Report
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: coverage-report
           path: coverage.xml
@@ -117,7 +118,7 @@ jobs:
       ENVIRONMENT: test
     services:
       postgres:
-        image: postgres:16-alpine
+        image: postgres:16.16-alpine
         env:
           POSTGRES_DB: lab_txn
           POSTGRES_USER: lab_user
@@ -174,7 +175,7 @@ jobs:
           python -m pip_audit -r backend/requirements.txt --desc --ignore-vuln CVE-2026-137940
       - name: Upload Backend Security Report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: backend-bandit-report
           path: backend-bandit-results.json
@@ -452,7 +453,7 @@ jobs:
             --cov=app --cov-config=/dev/null --cov-report=term --cov-report=xml:backend-coverage.xml \
             --cov-fail-under=40
       - name: Upload Backend Coverage
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: backend-coverage
           path: backend-coverage.xml
@@ -477,6 +478,7 @@ jobs:
           sed -i 's/^VALKEY_PASSWORD=.*/VALKEY_PASSWORD=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc/' .env
           sed -i 's/^SECRET_KEY=.*/SECRET_KEY=ci-test-secret-key-0123456789abcdef0123456789abcdef/' .env
           sed -i 's/^ARCHIVE_ENCRYPTION_KEY=.*/ARCHIVE_ENCRYPTION_KEY=YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWE=/' .env
+          sed -i "s#^MFA_ENCRYPTION_KEY=.*#MFA_ENCRYPTION_KEY=$(python3 -c 'import base64,secrets; print(base64.b64encode(secrets.token_bytes(32)).decode())')#" .env
           sed -i 's#^ALLOWED_ORIGINS=.*#ALLOWED_ORIGINS=https://bls.example.invalid#' .env
           docker compose -f docker-compose.prod.yml config --quiet
           docker compose --profile migration -f docker-compose.prod.yml config --format json > compose-config.json
@@ -484,32 +486,37 @@ jobs:
           import json
           config = json.load(open("compose-config.json", encoding="utf-8"))
           backend = config["services"]["backend"]["environment"]
+          networks = config["networks"]
           migrate = config["services"]["migrate"]["environment"]
           database = config["services"]["db"]["environment"]
           assert backend["RUN_MIGRATIONS"] == "false"
           assert "migration" in config["services"]["migrate"]["profiles"]
           assert backend["DATABASE_URL"].startswith("postgresql+psycopg://bls_runtime:")
           assert migrate["DATABASE_URL"].startswith("postgresql+psycopg://bls_migrator:")
+          assert backend["MFA_ENCRYPTION_KEY"] == migrate["MFA_ENCRYPTION_KEY"]
           assert "POSTGRES_PASSWORD" not in backend
           assert "POSTGRES_MIGRATOR_PASSWORD" not in backend
           assert "POSTGRES_RUNTIME_PASSWORD" not in backend
           assert "BLS_MIGRATOR_PASSWORD" in database
           assert "BLS_RUNTIME_PASSWORD" in database
+          assert config["services"]["db"]["image"] == "postgres:16.16-alpine"
           assert config["services"]["valkey"]["image"] == "valkey/valkey:9.2.2-alpine"
           assert backend["REDIS_URL"].startswith("redis://default:")
           assert "valkey" in config["services"]["backend"]["depends_on"]
           assert "clamav" in config["services"]["backend"]["depends_on"]
           assert backend["ARCHIVE_ENCRYPTION_KEY"] == "YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWE="
           assert config["services"]["clamav"]["image"] == "clamav/clamav:1.5.5-debian-unprivileged"
-          assert set(config["services"]["clamav"]["networks"]) == {"data_net"}
+          assert set(config["services"]["clamav"]["networks"]) == {"scanner_egress"}
+          assert set(config["services"]["backend"]["networks"]) == {"data_net", "app_net", "scanner_egress"}
           assert not config["services"]["clamav"].get("ports")
+          assert networks["scanner_egress"].get("internal") is not True
+          assert set(config["services"]["frontend"]["networks"]) == {"app_net"}
           assert "VALKEY_PASSWORD" not in backend
           networks = config["networks"]
           assert networks["data_net"]["internal"] is True
           assert set(config["services"]["db"]["networks"]) == {"data_net"}
           assert set(config["services"]["valkey"]["networks"]) == {"data_net"}
           assert set(config["services"]["migrate"]["networks"]) == {"data_net"}
-          assert set(config["services"]["backend"]["networks"]) == {"data_net", "app_net"}
           assert set(config["services"]["frontend"]["networks"]) == {"app_net"}
           assert not config["services"]["valkey"].get("ports")
           print("Production DB, Valkey and network segmentation: verified")
@@ -630,7 +637,7 @@ jobs:
 
       - name: Upload Desktop Bandit Report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: desktop-bandit-report
           path: bandit.json

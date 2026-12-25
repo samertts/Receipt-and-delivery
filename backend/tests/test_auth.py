@@ -72,7 +72,7 @@ class TestLoginAPI:
         )
         assert response.status_code == 200
         data = _unwrap(response.json())
-        assert data == {"authenticated": True}
+        assert data == {"authenticated": True, "mfa_enrollment_required": True}
         assert _cookie_from_response(response, "lab_access_token")
         assert _cookie_from_response(response, "lab_refresh_token")
         assert _cookie_from_response(response, "lab_csrf_token")
@@ -239,6 +239,43 @@ class TestChangePassword:
             headers={"Authorization": f"Bearer {new_token}"},
         )
         assert allowed.status_code == 200
+
+    def test_password_change_revokes_other_active_sessions(self, client, db):
+        from app.models.user import User
+
+        user = User(
+            username="multi-session-user",
+            full_name="Multi Session User",
+            password_hash=hash_password("OldPass@123"),
+            role="user",
+            status="active",
+        )
+        db.add(user)
+        db.commit()
+
+        first_login = client.post(
+            "/api/v1/auth/login",
+            json={"username": "multi-session-user", "password": "OldPass@123"},
+        )
+        second_login = client.post(
+            "/api/v1/auth/login",
+            json={"username": "multi-session-user", "password": "OldPass@123"},
+        )
+        first_token = _unwrap(first_login.json())["access_token"]
+        second_token = _unwrap(second_login.json())["access_token"]
+
+        changed = client.post(
+            "/api/v1/auth/change-password",
+            json={"current_password": "OldPass@123", "new_password": "NewPass@456"},
+            headers={"Authorization": f"Bearer {first_token}"},
+        )
+        assert changed.status_code == 200
+
+        stale_session = client.get(
+            "/api/v1/auth/me",
+            headers={"Authorization": f"Bearer {second_token}"},
+        )
+        assert stale_session.status_code == 401
 
     def test_change_password_wrong_current(self, client, admin_token):
         response = client.post(

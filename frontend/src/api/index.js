@@ -1,7 +1,7 @@
 import client from './client'
 
 const multipartConfig = { headers: { 'Content-Type': 'multipart/form-data' } }
-export const authApi={login:d=>client.post('/auth/login',d),me:()=>client.get('/auth/me'),refresh:d=>client.post('/auth/refresh',d),logout:()=>client.post('/auth/logout'),changePassword:d=>client.post('/auth/change-password',d)}
+export const authApi={login:d=>client.post('/auth/login',d),verifyMfaLogin:d=>client.post('/auth/mfa/verify-login',d),me:()=>client.get('/auth/me'),refresh:d=>client.post('/auth/refresh',d),logout:()=>client.post('/auth/logout'),changePassword:d=>client.post('/auth/change-password',d),mfaStatus:()=>client.get('/auth/mfa/status'),mfaEnrollStart:d=>client.post('/auth/mfa/enroll/start',d),mfaEnrollVerify:d=>client.post('/auth/mfa/enroll/verify',d),mfaRotateRecoveryCodes:d=>client.post('/auth/mfa/recovery-codes/rotate',d)}
 export const transactionsApi={list:p=>client.get('/transactions',{params:p}),get:id=>client.get(`/transactions/${id}`),create:d=>client.post('/transactions',d),update:(id,d)=>client.put(`/transactions/${id}`,d),delete:id=>client.delete(`/transactions/${id}`)}
 export const usersApi={list:p=>client.get('/users',{params:p}),get:id=>client.get(`/users/${id}`),create:d=>client.post('/users',d),update:(id,d)=>client.put(`/users/${id}`,d),analyzeImport:file=>{const form=new FormData();form.append('file',file);return client.post('/users/import/analysis',form,multipartConfig)},delete:id=>client.delete(`/users/${id}`)}
 export const administrativeOrdersApi={
