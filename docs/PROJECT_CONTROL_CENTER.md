@@ -229,3 +229,10 @@ At the latest check on 2026-12-25 there were 25 open PRs. Newly added:
 - PR #61 changes the label endpoint to use the same historical-custody visibility predicate and adds a regression assertion to the existing multi-hop custody test.
 - PR #61 is draft and CI is queued; no fix is considered verified until its exact-head CI completes.
 - Current open PR count after PR #61 opened and duplicate PR #59 closed: **24** in the latest GitHub query (subject to fresh recheck).
+
+
+### Bootstrap fix integrated into the BLS development branch — 2026-12-25
+- PR #55 was closed as **superseded, not merged**. Its fail-closed bootstrap changes and regression tests were ported directly to the BLS integration branch.
+- A fresh inspection of `feature/bls-track-specimen-v2` confirms `LAB_ADMIN_PASSWORD` is required by the legacy desktop bootstrap, the security test asserts missing configuration fails closed, the seed path requires explicit configuration, and first-admin password rotation is enforced.
+- PR #23 has advanced to head SHA `18af718bea1a973c0dac1070223ff956076e7552`. A new CI run [51749228189](https://github.com/samertts/Receipt-and-delivery/actions/runs/51749228189) was queued for that exact head. This is the next authoritative validation run; the earlier two-failure result belongs to the previous head and must not be carried forward as the current result.
+- PR #55 and PR #59 are closed without merge. Their branches remain as history. Current open PR count was rechecked as 24.
