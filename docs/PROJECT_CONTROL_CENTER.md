@@ -222,3 +222,10 @@ At the latest check on 2026-12-25 there were 25 open PRs. Newly added:
 - Current open PR count is therefore **24** (the previously observed 25 included the now-closed #59).
 - PR #55 remains the preferred bootstrap fix stack. Its latest head is `23a4fccea9ae2305886f0e0b4f381a96a747dbcf`; its CI run was queued at the time of this check.
 - PR #60 remains the separate draft for disabling unscoped legacy sync outside local development/test. Its CI was queued at the time of this check.
+
+
+### Functional regression found — historical custody label printing
+- In the specimen API, list/detail/barcode lookup use historical custody visibility, but the label PDF endpoint previously checked only origin/current organization. A facility that had handled the specimen earlier could read its custody history but could not print its label after a later handover.
+- PR #61 changes the label endpoint to use the same historical-custody visibility predicate and adds a regression assertion to the existing multi-hop custody test.
+- PR #61 is draft and CI is queued; no fix is considered verified until its exact-head CI completes.
+- Current open PR count after PR #61 opened and duplicate PR #59 closed: **25** (subject to fresh GitHub recheck).
