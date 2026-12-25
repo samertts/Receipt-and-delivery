@@ -292,6 +292,16 @@ jobs:
                   custody_privileges = cur.fetchone()
                   assert custody_privileges == (True, True, False, False, False), custody_privileges
 
+                  cur.execute(
+                      "SELECT has_table_privilege(current_user, 'public.audit_logs', 'SELECT'), "
+                      "has_table_privilege(current_user, 'public.audit_logs', 'INSERT'), "
+                      "has_table_privilege(current_user, 'public.audit_logs', 'UPDATE'), "
+                      "has_table_privilege(current_user, 'public.audit_logs', 'DELETE'), "
+                      "has_table_privilege(current_user, 'public.audit_logs', 'TRUNCATE')"
+                  )
+                  audit_privileges = cur.fetchone()
+                  assert audit_privileges == (True, True, False, False, False), audit_privileges
+
                   cur.execute("SELECT 1 FROM specimens LIMIT 1")
                   cur.execute(
                       """
@@ -388,6 +398,64 @@ jobs:
                       raise AssertionError("Custody truncate unexpectedly succeeded")
           PY
 
+
+      - name: Verify append-only audit triggers
+        env:
+          MIGRATOR_PASSWORD: ${{ steps.db_roles.outputs.migrator_password }}
+        run: |
+          python - <<'PY'
+          import os
+          import psycopg
+
+          url = (
+              "postgresql://bls_migrator:"
+              + os.environ["MIGRATOR_PASSWORD"]
+              + "@localhost:5432/lab_txn"
+          )
+          with psycopg.connect(url) as conn:
+              with conn.cursor() as cur:
+                  cur.execute("""
+                      INSERT INTO audit_logs
+                        (id, created_at, updated_at, user_id, action_type,
+                         ip_address, details, machine_name, changes_json, prev_hash,
+                         chain_sequence, entry_hash)
+                      VALUES
+                        (gen_random_uuid(), now(), now(), 'CI',
+                         'ci_append_only_check', '127.0.0.1',
+                         'CI immutability test', '', '', '', 1, NULL)
+                      RETURNING id
+                  """)
+                  audit_id = cur.fetchone()[0]
+                  for index, statement in enumerate((
+                      "UPDATE audit_logs SET details = 'tamper' WHERE id = %s",
+                      "DELETE FROM audit_logs WHERE id = %s",
+                  )):
+                      savepoint = f"audit_guard_{index}"
+                      cur.execute(f"SAVEPOINT {savepoint}")
+                      try:
+                          cur.execute(statement, (audit_id,))
+                      except psycopg.Error as exc:
+                          if exc.sqlstate != "55000":
+                              raise
+                          cur.execute(f"ROLLBACK TO SAVEPOINT {savepoint}")
+                          cur.execute(f"RELEASE SAVEPOINT {savepoint}")
+                      else:
+                          raise AssertionError("Audit mutation unexpectedly succeeded")
+
+                  cur.execute("SAVEPOINT audit_guard_truncate")
+                  try:
+                      cur.execute("TRUNCATE audit_logs")
+                  except psycopg.Error as exc:
+                      if exc.sqlstate != "55000":
+                          raise
+                      cur.execute("ROLLBACK TO SAVEPOINT audit_guard_truncate")
+                      cur.execute("RELEASE SAVEPOINT audit_guard_truncate")
+                  else:
+                      raise AssertionError("Audit truncate unexpectedly succeeded")
+
+                  cur.execute("SELECT 1 FROM audit_logs WHERE id = %s", (audit_id,))
+                  assert cur.fetchone() is not None
+          PY
 
       - name: Verify data-bearing migrations are forward-only
         env:
