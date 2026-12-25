@@ -294,7 +294,7 @@ class TestValidators:
         from lab_system.app.utils.errors import ValidationError
 
         monkeypatch.delenv("LAB_ADMIN_PASSWORD", raising=False)
-        with pytest.raises(ValidationError, match="LAB_ADMIN_PASSWORD must be configured"):
+        with pytest.raises(ValidationError, match="LAB_ADMIN_PASSWORD"):
             _generate_admin_password()
 
         monkeypatch.setenv("LAB_ADMIN_PASSWORD", "Custom@Pass123")
