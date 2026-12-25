@@ -1,7 +1,7 @@
 # Historical reports and superseded evidence
 # التقارير التاريخية والأدلة المستبدلة
 
-**Inventory snapshot:** 2026-12-24  
+**Inventory snapshot:** 2026-12-25  
 **Root Markdown files observed:** 121  
 **Historical/report files catalogued below:** 102
 
