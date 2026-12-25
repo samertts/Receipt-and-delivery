@@ -81,35 +81,30 @@ Set-ExecutionPolicy -Scope Process Bypass
 
 ### واجهة الويب (API)
 
-يتطلب المسار الخلفي Python 3.12 وقاعدة PostgreSQL وخدمة Valkey محليتين. من جذر المشروع:
-
 ```bash
 cd backend
-python -m venv .venv
-source .venv/bin/activate
-python -m pip install --upgrade pip
-python -m pip install -r requirements.txt
+pip install -r requirements.txt
 uvicorn app.main:app --reload --port 8000
 ```
-
-على Windows فعّل البيئة عبر `.venv\\Scripts\\Activate.ps1`. إعداد قواعد البيانات والمتغيرات موضح في [دليل التشغيل](docs/BLS_TRACK_OPERATIONS.md).
 
 الوثائق التفاعلية: http://localhost:8000/api/docs
 
 ### باستخدام Docker
-
-هذا المسار للتطوير المحلي فقط، وليس إعداد نشر إنتاجي:
 
 ```bash
 cp .env.example .env
 docker compose up -d
 ```
 
-لا تستخدم `docker-compose.yml` الافتراضي كنشر إنتاجي. راجع [دليل التشغيل](docs/BLS_TRACK_OPERATIONS.md) و[دليل النشر](DEPLOYMENT_GUIDE.md) قبل إعداد بيئة فعلية.
-
 ### إنشاء مسؤول النظام الأول
 
-لا توجد كلمة مرور افتراضية مشتركة. يُنشأ حساب المسؤول الأول مرة واحدة عبر أداة التهيئة الآمنة، باستخدام المتغيرات `BLS_BOOTSTRAP_USERNAME` و`BLS_BOOTSTRAP_FULL_NAME` و`BLS_BOOTSTRAP_PASSWORD`. راجع [دليل تشغيل BLS-Track](docs/BLS_TRACK_OPERATIONS.md) وطريقة التهيئة في `backend/scripts/bootstrap_admin.py`.
+لا توجد كلمة مرور افتراضية مشتركة أو كلمة مرور عشوائية مجهولة تُطبع في السجلات.
+
+- **واجهة API:** أنشئ المسؤول الأول مرة واحدة عبر `backend/scripts/bootstrap_admin.py` باستخدام `BLS_BOOTSTRAP_USERNAME` و`BLS_BOOTSTRAP_FULL_NAME` و`BLS_BOOTSTRAP_PASSWORD` من بيئة تشغيل محمية. تُفرض عليه إعادة تعيين كلمة المرور عند أول دخول، ثم تفعيل MFA قبل استخدام الوظائف الحساسة.
+- **تطبيق سطح المكتب القديم:** إذا استُخدم للتطوير فقط، يتطلب إنشاء أول مسؤول تعيين `LAB_ADMIN_PASSWORD` صراحةً في بيئة العملية قبل التهيئة. يجب أن يطابق سياسة القوة، ولا يُسجل أو يُولد تلقائياً. تُفرض إعادة تعيينه عند أول دخول. قواعد البيانات القائمة التي تحتوي مستخدمين لا يعاد تهيئتها.
+- **تحذير البيانات:** قاعدة SQLite ومرفقات تطبيق سطح المكتب غير مشفرة بالكامل؛ لا تستخدمه مع بيانات مرضى أو عينات حقيقية.
+
+لا تضع كلمات المرور في أوامر محفوظة أو ملفات المستودع أو GitHub Issues أو سجلات التشغيل. استخدم مدير أسرار/قناة تشغيل محمية، ثم أزل متغير التهيئة بعد نجاح العملية.
 
 **لا تستخدم حسابات أو كلمات مرور افتراضية في أي بيئة فعلية.**
 
@@ -132,6 +127,6 @@ docker compose up -d
 
 ---
 
-## الترخيص
+## الترخيص والحقوق
 
-هذا النظام مملوك لـ Iraqi Health Laboratory Directorate.
+يُرجع إلى ملف `LICENSE` في جذر المستودع لمعرفة شروط الترخيص البرمجي الحالية. لا يُنسب النظام إلى جهة حكومية أو يُعلن أن جهة بعينها هي مالكة الحقوق المؤسسية قبل وجود تفويض أو اتفاق مكتوب من صاحب الحق. أي اعتماد أو إعادة توزيع باسم مؤسسة صحية عراقية يحتاج موافقة الجهة المختصة وتدقيقاً قانونياً مستقلاً.
