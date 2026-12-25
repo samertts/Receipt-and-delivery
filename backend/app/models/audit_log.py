@@ -2,7 +2,7 @@ import hashlib
 import json
 from datetime import datetime, timezone
 
-from sqlalchemy import BigInteger, String, Text
+from sqlalchemy import BigInteger, Index, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.session import Base
@@ -11,6 +11,9 @@ from app.models.common import TimestampMixin, UUIDMixin
 
 class AuditLog(UUIDMixin, TimestampMixin, Base):
     __tablename__ = "audit_logs"
+    __table_args__ = (
+        Index("uq_audit_logs_chain_sequence", "chain_sequence", unique=True),
+    )
 
     user_id: Mapped[str] = mapped_column(String(36), index=True)
     action_type: Mapped[str] = mapped_column(String(80), index=True)
@@ -19,7 +22,7 @@ class AuditLog(UUIDMixin, TimestampMixin, Base):
     machine_name: Mapped[str] = mapped_column(String(100), default="")
     changes_json: Mapped[str] = mapped_column(Text, default="")
     prev_hash: Mapped[str] = mapped_column(String(64), default="")
-    chain_sequence: Mapped[int | None] = mapped_column(BigInteger, nullable=True, unique=True)
+    chain_sequence: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     # Nullable only for immutable legacy rows written before full-entry hashing.
     entry_hash: Mapped[str | None] = mapped_column(String(64), nullable=True, default=None)
 
