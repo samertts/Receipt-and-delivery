@@ -188,6 +188,20 @@ class Settings(BaseSettings):
             raise ValueError("CLAMAV_TIMEOUT_SECONDS must be positive")
         if self.malware_scan_max_signature_age_hours <= 0:
             raise ValueError("MALWARE_SCAN_MAX_SIGNATURE_AGE_HOURS must be positive")
+        try:
+            archive_key = base64.b64decode(
+                self.archive_encryption_key.encode("ascii"),
+                altchars=b"-_",
+                validate=True,
+            )
+        except (UnicodeEncodeError, ValueError, base64.binascii.Error) as exc:
+            raise ValueError(
+                "Production ARCHIVE_ENCRYPTION_KEY must be URL-safe Base64-encoded 32-byte key material"
+            ) from exc
+        if len(archive_key) != 32:
+            raise ValueError(
+                "Production ARCHIVE_ENCRYPTION_KEY must decode to exactly 32 bytes"
+            )
 
 
 settings = Settings()
