@@ -125,13 +125,19 @@ def change_password(
 ):
     auth_header = request.headers.get("Authorization", "")
     bearer_token = auth_header[7:] if auth_header.lower().startswith("bearer ") else None
-    token = request_token(request, bearer_token)
+    access_token = request_token(request, bearer_token)
+    refresh_token = request_token(
+        request,
+        payload.refresh_token,
+        cookie_name=REFRESH_COOKIE,
+    )
     svc = get_auth_service(db)
     svc.change_password(
         payload.current_password,
         payload.new_password,
         current_user,
-        token=token,
+        token=access_token,
+        refresh_token=refresh_token,
         request=request,
     )
     return wrap_response(data=None, message="تم تغيير كلمة المرور بنجاح")
