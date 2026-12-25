@@ -26,6 +26,65 @@ class TestDefaultAdminSeeding:
         assert secret not in caplog.text
         assert "Admin password generated" not in caplog.text
 
+        from lab_system.app.services.user_service import needs_password_change
+        from lab_system.app.database import db as database
+
+        with database.get_conn() as conn:
+            admin = conn.execute(
+                "SELECT password_changed_at FROM users WHERE username='admin'"
+            ).fetchone()
+        assert needs_password_change(dict(admin)) is True
+
+
+
+    def test_bootstrap_requires_an_operator_provided_password(
+        self, fresh_db, monkeypatch
+    ):
+        from lab_system.app.services.user_service import seed_default_users
+        from lab_system.app.utils.errors import ValidationError
+        from lab_system.app.database import db as database
+
+        monkeypatch.delenv("LAB_ADMIN_PASSWORD", raising=False)
+        with pytest.raises(ValidationError, match="LAB_ADMIN_PASSWORD"):
+            seed_default_users()
+        with database.get_conn() as conn:
+            count = conn.execute("SELECT COUNT(*) AS c FROM users").fetchone()["c"]
+        assert count == 0
+
+    def test_bootstrap_rejects_a_weak_operator_password(
+        self, fresh_db, monkeypatch
+    ):
+        from lab_system.app.services.user_service import seed_default_users
+        from lab_system.app.utils.errors import ValidationError
+        from lab_system.app.database import db as database
+
+        monkeypatch.setenv("LAB_ADMIN_PASSWORD", "weak")
+        with pytest.raises(ValidationError):
+            seed_default_users()
+        with database.get_conn() as conn:
+            count = conn.execute("SELECT COUNT(*) AS c FROM users").fetchone()["c"]
+        assert count == 0
+
+    def test_existing_database_is_not_modified_without_bootstrap_secret(
+        self, fresh_db, monkeypatch
+    ):
+        from lab_system.app.services.user_service import seed_default_users
+        from lab_system.app.database import db as database
+
+        monkeypatch.setenv("LAB_ADMIN_PASSWORD", "Existing-Admin-Only!9")
+        assert seed_default_users() is True
+        with database.get_conn() as conn:
+            before = conn.execute(
+                "SELECT password_hash FROM users WHERE username='admin'"
+            ).fetchone()["password_hash"]
+        monkeypatch.delenv("LAB_ADMIN_PASSWORD", raising=False)
+        assert seed_default_users() is False
+        with database.get_conn() as conn:
+            after = conn.execute(
+                "SELECT password_hash FROM users WHERE username='admin'"
+            ).fetchone()["password_hash"]
+        assert after == before
+
 
 class TestAuthenticate:
     def test_valid_login(self, fresh_db, seed_data):

@@ -1,5 +1,13 @@
 # Security Policy - نظام إدارة الاستلام المختبري
 
+## First Administrator Bootstrap
+
+- API deployments must create the first administrator once through `backend/scripts/bootstrap_admin.py` using operator-supplied `BLS_BOOTSTRAP_USERNAME`, `BLS_BOOTSTRAP_FULL_NAME`, and `BLS_BOOTSTRAP_PASSWORD` values delivered through a protected process environment/secret manager.
+- The bootstrap command never generates or prints a password. It writes an audit event and sets `must_change_password=true`; protected application permissions remain blocked until the operator changes the initial password.
+- The legacy desktop seed path requires an explicit strong `LAB_ADMIN_PASSWORD` only when the database is empty. It never generates an undisclosed password or logs the supplied value, and marks the first account for password change.
+- Existing databases containing users are not re-seeded or modified by first-admin bootstrap.
+- Never commit bootstrap values, place them in issue comments, or expose them in shell history or CI logs. Remove one-time environment values after successful initialization.
+
 ## Authentication
 
 - Passwords hashed with **bcrypt** (12 salt rounds)
