@@ -125,6 +125,7 @@ class AuthService:
         current_user: User,
         token: Optional[str] = None,
         request: Any = None,
+        refresh_token: Optional[str] = None,
     ) -> None:
         if not verify_password(current_password, current_user.password_hash):
             raise UnauthorizedError("كلمة المرور الحالية غير صحيحة")
@@ -137,6 +138,8 @@ class AuthService:
 
         if token:
             self._blacklist_token(token)
+        if refresh_token and refresh_token != token:
+            self._blacklist_token(refresh_token)
 
         log_audit(
             user_id=str(current_user.id),
