@@ -81,6 +81,8 @@ Use lowercase kebab-case:
 - security/<short-control> or fix/security-<short-control>
 - docs/<short-topic>
 - chore/<short-maintenance>
+- integration/<short-contract> for cross-system integration contracts
+- architecture/<short-decision> for architecture and portfolio proposals
 - experiment/<technology>-<compatibility>
 - release/<semver>
 
