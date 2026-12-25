@@ -79,6 +79,8 @@ PRs #39, #46, #49 and #50 were moved from `main` or the retired security-refresh
 
 PR #54 remains stacked on PR #29 and has a dependency fix for `cryptography`; however, its archive implementation overlaps with newer changes in PR #29. Do not merge either archive branch until the two implementations are reconciled and one canonical design is selected.
 
+PR #41 and PR #44 both modify GitHub security automation and provenance controls (including Dependabot/CodeQL/SECURITY-related files). PR #41 is stacked on the OCR chain and has a current parent; PR #44 is stacked on stale PR #25. Reconcile overlapping workflow definitions and security documentation before merging either set twice; PR #44 must first be separated from the stale UI branch.
+
 ## Branches without an open PR
 
 There are 29 branches without an open PR head (excluding `main`). This inventory does not classify them as deletable. They include legacy Codex-generated branches, older feature branches, superseded v1.2 branches, prior security-fix branches, and the merged PR #38 source branch.
