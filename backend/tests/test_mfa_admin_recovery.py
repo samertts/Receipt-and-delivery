@@ -233,7 +233,7 @@ def test_target_cannot_approve_and_requester_cannot_target_self(client, db):
         json=_request_payload(requester, requester_secret, requester_step),
         headers=_bearer(requester_token),
     )
-    assert self_target.status_code == 400
+    assert self_target.status_code == 422
 
     target, target_secret, target_token, target_step, _ = _enroll_admin(client, db, "recovery-target-approval")
     requested = client.post(
