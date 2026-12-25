@@ -144,7 +144,5 @@ class TestRBAC:
             "/api/bls/specimens",
             headers={"Authorization": f"Bearer {admin_token}"},
         )
-        assert response.status_code == 200
-        payload = response.json()
-        assert payload["total"] == 0
-        assert payload["items"] == []
+        # Admin is deliberately denied this operational endpoint altogether.
+        assert response.status_code == 403
