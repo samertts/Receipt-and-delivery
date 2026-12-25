@@ -226,6 +226,13 @@ def test_facility_retains_access_to_specimens_in_its_custody_history(
         headers=_headers(token),
     )
     assert barcode.status_code == 200
+    label = client.get(
+        f"/api/bls/specimens/{specimen['id']}/label.pdf",
+        headers=_headers(token),
+    )
+    assert label.status_code == 200
+    assert label.headers["content-type"] == "application/pdf"
+    assert label.headers["cache-control"] == "no-store"
 
 
 def test_custody_event_idempotency_rejects_payload_changes(db):
@@ -1386,7 +1393,7 @@ def test_specimen_detail_barcode_label_and_routes_respect_tenant_scope(
     label = client.get(
         f"/api/bls/specimens/{specimen['id']}/label.pdf", headers=headers
     )
-    assert label.status_code == 403
+    assert label.status_code == 404
 
     routes = client.get("/api/bls/routes", headers=headers)
     assert routes.status_code == 200
