@@ -104,8 +104,7 @@ class AuthService:
         refresh_token: str | None = None,
         request: Any = None,
     ) -> None:
-        # Revoke both credentials for the current session. Clearing browser
-        # cookies alone is not revocation: a copied refresh token would remain usable.
+        self._validate_session_refresh_token(refresh_token, current_user)
         if token:
             self._blacklist_token(token)
         if refresh_token and refresh_token != token:
@@ -134,6 +133,7 @@ class AuthService:
         if pwd_error:
             raise ValidationError(pwd_error)
 
+        self._validate_session_refresh_token(refresh_token, current_user)
         current_user.password_hash = hash_password(new_password)
 
         if token:
@@ -148,6 +148,27 @@ class AuthService:
             details=f"تغيير كلمة المرور للمستخدم: {current_user.username}",
             db=self.db,
         )
+
+    @staticmethod
+    def _validate_session_refresh_token(
+        token: str | None, current_user: User
+    ) -> None:
+        if not token:
+            raise UnauthorizedError("رمز التحديث مطلوب لإنهاء الجلسة بأمان")
+        try:
+            payload = jwt.decode(
+                token,
+                settings.effective_secret_key,
+                algorithms=[settings.algorithm],
+                options={"verify_exp": False},
+            )
+        except Exception as exc:
+            raise UnauthorizedError("رمز التحديث غير صالح") from exc
+        if (
+            payload.get("type") != "refresh"
+            or payload.get("sub") != current_user.username
+        ):
+            raise UnauthorizedError("رمز التحديث لا يخص الجلسة الحالية")
 
     def _token_blacklisted(self, token: str) -> bool:
         return (
