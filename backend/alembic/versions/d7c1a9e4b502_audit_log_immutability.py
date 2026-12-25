@@ -1,4 +1,4 @@
-"""Protect audit history with database-enforced append-only controls.
+"""Protect audit history and add full-entry hash chaining.
 
 Revision ID: d7c1a9e4b502
 Revises: c2d9e4f1a0b3
@@ -6,6 +6,7 @@ Revises: c2d9e4f1a0b3
 
 from __future__ import annotations
 
+import sqlalchemy as sa
 from alembic import op
 
 revision = "d7c1a9e4b502"
@@ -15,8 +16,15 @@ depends_on = None
 
 
 def upgrade() -> None:
+    # Historical rows remain immutable and retain their legacy hash semantics.
+    # New rows populate entry_hash in the application after INSERT/flush.
+    op.add_column(
+        "audit_logs",
+        sa.Column("entry_hash", sa.String(length=64), nullable=True),
+    )
+
     if op.get_bind().dialect.name != "postgresql":
-        # Production uses PostgreSQL. SQLite remains the lightweight unit-test backend.
+        # SQLite remains the lightweight unit-test backend.
         return
 
     op.execute(
