@@ -12,6 +12,17 @@ from sqlalchemy.orm import Session
 _audit_lock = threading.Lock()
 
 
+def _legacy_entry_hash(entry: AuditLog) -> str:
+    return AuditLog.compute_hash(
+        str(entry.id),
+        entry.user_id,
+        entry.action_type,
+        entry.ip_address,
+        entry.details,
+        entry.prev_hash or "",
+    )
+
+
 def _get_prev_hash(db: Session) -> str:
     prev = (
         db.query(AuditLog)
@@ -20,14 +31,9 @@ def _get_prev_hash(db: Session) -> str:
     )
     if prev is None:
         return ""
-    return AuditLog.compute_hash(
-        str(prev.id),
-        prev.user_id,
-        prev.action_type,
-        prev.ip_address,
-        prev.details,
-        prev.prev_hash or "",
-    )
+    # New rows link to the full-entry digest. Historical immutable rows retain
+    # their legacy digest so the existing chain remains verifiable.
+    return prev.entry_hash or _legacy_entry_hash(prev)
 
 
 def log_audit(
@@ -62,6 +68,9 @@ def log_audit(
                 prev_hash=prev_hash,
             )
             db.add(audit)
+            # UUID and timestamp defaults must be materialized before hashing.
+            db.flush()
+            audit.entry_hash = AuditLog.compute_entry_hash(audit)
             db.commit()
         logger.info(
             f"Audit: {action_type} by user {user_id}",
@@ -80,18 +89,18 @@ def verify_audit_chain(db: Session) -> tuple[bool, int, str]:
     entries = (
         db.query(AuditLog).order_by(AuditLog.created_at.asc(), AuditLog.id.asc()).all()
     )
-    for i, entry in enumerate(entries):
-        expected_prev = ""
-        if i > 0:
-            prev = entries[i - 1]
-            expected_prev = AuditLog.compute_hash(
-                str(prev.id),
-                prev.user_id,
-                prev.action_type,
-                prev.ip_address,
-                prev.details,
-                prev.prev_hash or "",
-            )
+    expected_prev = ""
+    for index, entry in enumerate(entries):
         if (entry.prev_hash or "") != expected_prev:
-            return False, i, f"Hash mismatch at row {entry.id}"
+            return False, index, f"Previous-hash mismatch at row {entry.id}"
+
+        if entry.entry_hash:
+            calculated = AuditLog.compute_entry_hash(entry)
+            if entry.entry_hash != calculated:
+                return False, index, f"Entry-hash mismatch at row {entry.id}"
+            expected_prev = entry.entry_hash
+        else:
+            # Legacy rows are checked with their original limited digest.
+            expected_prev = _legacy_entry_hash(entry)
+
     return True, len(entries), f"Chain intact: {len(entries)} entries"
