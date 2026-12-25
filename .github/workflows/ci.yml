@@ -416,11 +416,12 @@ jobs:
                   cur.execute("""
                       INSERT INTO audit_logs
                         (id, created_at, updated_at, user_id, action_type,
-                         ip_address, details, machine_name, changes_json, prev_hash)
+                         ip_address, details, machine_name, changes_json, prev_hash,
+                         chain_sequence, entry_hash)
                       VALUES
                         (gen_random_uuid(), now(), now(), 'CI',
                          'ci_append_only_check', '127.0.0.1',
-                         'CI immutability test', '', '', '')
+                         'CI immutability test', '', '', '', 1, NULL)
                       RETURNING id
                   """)
                   audit_id = cur.fetchone()[0]
