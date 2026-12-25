@@ -24,10 +24,13 @@
 
 ## Data Protection
 
-- **SQLite**: WAL mode, foreign keys enforced
-- **PostgreSQL**: Connection pooling, SSL recommended
-- **Attachments**: SHA-256 hash verification, image compression
-- **Backups**: Automated optional, retention configurable
+- **SQLite (legacy desktop):** WAL mode and foreign keys; full at-rest encryption of the database and attachments is not implemented. Do not use with live patient/specimen data.
+- **PostgreSQL:** Connection pooling; production TLS and private-network restrictions are mandatory.
+- **Database identities:** `lab_user` is a bootstrap/operator identity only; `bls_migrator` owns the schema and runs Alembic; `bls_runtime` is a non-owner, non-superuser application role. FastAPI must never receive the bootstrap or migrator password.
+- **Custody history:** `bls_runtime` receives `SELECT, INSERT` only on `sample_custody_events`; it has no `UPDATE`, `DELETE`, `TRUNCATE`, `TRIGGER` or ownership rights there. PostgreSQL triggers separately reject row mutation and truncation. Both privilege and trigger layers are checked in CI.
+- **Distributed API rate limiting:** Valkey is the shared store; one Lua script performs the sliding-window count and insert atomically. Production requires an authenticated `REDIS_URL`, checks Valkey during startup, and returns HTTP 503 if the shared store fails after startup. It never silently downgrades to per-process memory.
+- **Attachments:** SHA-256 integrity/deduplication is not encryption.
+- **Backups:** The production Compose stack does not provision a PostgreSQL backup agent; a verified restore is required before any production use.
 
 ## API Security
 
@@ -43,12 +46,15 @@ Do not disclose vulnerabilities publicly until they are resolved.
 
 ## Production Deployment Checklist
 
-- [ ] Set a unique `LAB_ADMIN_PASSWORD` before first initialization; do not use or rely on `Admin@123` (stale documentation value).
-- [ ] Set strong `SECRET_KEY` in `.env`
+- [ ] Create the first administrator once through the audited bootstrap CLI; no shared default credentials are supported.
+- [ ] Implement and enforce MFA for all privileged accounts (not yet implemented; production blocker).
+- [ ] Set a strong `SECRET_KEY` in the protected production environment.
 - [ ] Restrict CORS origins to specific domains
 - [ ] Enable HTTPS (reverse proxy: nginx/caddy)
-- [ ] Configure proper database credentials
-- [ ] Enable auto-backup
-- [ ] Set log level to `WARNING` in production
-- [ ] Verify first-admin credential delivery and confirm no secrets appear in logs (tracked in [issue #48](https://github.com/samertts/Receipt-and-delivery/issues/48))
+- [ ] Configure three independent database identities and prove the FastAPI role is not a superuser or schema owner.
+- [ ] Confirm runtime role cannot UPDATE, DELETE or TRUNCATE specimen custody events.
+- [ ] Deploy encrypted PostgreSQL full backups and continuous WAL archiving to a separate site.
+- [ ] Complete an isolated restore drill and prove approved RPO/RTO before enabling production writes.
+- [ ] Do not set `AUTO_BACKUP_ENABLED=true` until a real backup agent is deployed and restore-verified.
+- [ ] Set log level to `WARNING` in production and verify that credentials/tokens/health data never enter logs.
 - [ ] Regular security audits
