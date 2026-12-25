@@ -328,4 +328,9 @@ class TestSeedDefaultUsers:
             assert row is not None
             assert row["role"] == "Admin"
             assert row["status"] == "Active"
-            assert row["password_changed_at"] != ""
+            # First-run bootstrap credentials are temporary; force the admin
+            # to rotate the password on first successful sign-in.
+            assert row["password_changed_at"] == ""
+            from lab_system.app.services.user_service import needs_password_change
+
+            assert needs_password_change(dict(row)) is True
