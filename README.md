@@ -34,34 +34,27 @@
 ## هيكل المشروع
 
 ```
-├── backend/                    # FastAPI web API
-│   ├── app/
-│   │   ├── api/v1/            # API endpoints
-│   │   ├── core/              # Config, security, logging, exceptions
-│   │   ├── db/                # Database session & base
-│   │   ├── models/            # SQLAlchemy models
-│   │   ├── schemas/           # Pydantic schemas
-│   │   └── services/          # Business logic
-│   └── tests/                 # API tests
-├── frontend/                   # Vue 3 PWA
-│   └── src/
-│       ├── api/               # API client
-│       ├── components/        # Layout & shared components
-│       ├── pages/             # Page components
-│       ├── router/            # Vue Router
-│       └── stores/            # Pinia stores
-├── lab_system/                 # PySide6 desktop app
-│   └── app/
-│       ├── auth/              # Authentication & permissions
-│       ├── database/          # SQLite schema & migrations
-│       ├── printing/          # PDF generation
-│       ├── services/          # Business logic
-│       └── ui/                # Desktop UI
-├── scripts/                    # Utility scripts
-├── installer/                  # Windows installer (Inno Setup)
-├── tests/                     # Desktop app tests
-├── docker-compose.yml         # Docker setup
-└── .env.example               # Environment template
+├── backend/                   # BLS-Track FastAPI API
+│   ├── app/                   # API, domain services, models and schemas
+│   ├── alembic/               # PostgreSQL migrations
+│   └── tests/                 # Backend/API/security tests
+├── frontend/                  # BLS-Track Vue 3 PWA
+│   ├── src/                   # API client, views, components and stores
+│   └── tests/                 # Frontend tests
+├── docs/                      # Maintained product, security and operations docs
+│   ├── adr/                   # Architecture decision records
+│   ├── security/              # Threat model and authorization controls
+│   ├── operations/            # Runbooks and operational procedures
+│   ├── deployment/            # Deployment and acceptance evidence
+│   ├── performance/           # Benchmarks and baselines
+│   └── archive/               # Historical reports (not current certification)
+├── lab_system/                # Legacy PySide6/SQLite desktop application
+├── scripts/                   # Build, maintenance and migration utilities
+├── installer/                 # Legacy Windows installer assets
+├── tests/                     # Legacy desktop test suite
+├── deploy/                    # Deployment examples and host configuration
+├── docker-compose*.yml        # Local and production Compose profiles
+└── .github/                   # CI, templates and dependency automation
 ```
 
 ---
@@ -118,6 +111,8 @@ docker compose up -d
 ---
 
 ## التوثيق
+
+ابدأ من [فهرس التوثيق](docs/README.md) و[حوكمة المستودع](docs/REPOSITORY_GOVERNANCE.md). يوضح [حالة الإصدار الحالية](docs/BLS_TRACK_CURRENT_RELEASE_STATUS.md) ما هو منفذ فعلياً وما يزال مانعاً للإنتاج. التقارير التاريخية ليست شهادات إنتاج حالية؛ راجع [سياسة الأرشفة](docs/archive/README.md).
 
 | الملف | الوصف |
 |------|-------|
