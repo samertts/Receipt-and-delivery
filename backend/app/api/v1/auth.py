@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+from uuid import UUID
+
 from fastapi import APIRouter, Depends, Request, Response
 from sqlalchemy.orm import Session
 
 from app.api.container_deps import get_auth_service
-from app.api.deps import get_current_user, verify_csrf
+from app.api.deps import get_current_user, require_permission, verify_csrf
 from app.core.cookie_auth import (
     REFRESH_COOKIE,
     clear_session_cookies,
@@ -27,6 +29,9 @@ from app.schemas.auth import (
     MFAEnrollmentVerifyRequest,
     MFAEnrollmentStartRequest,
     MFARecoveryRotateRequest,
+    MFAAdminRecoveryCreateRequest,
+    MFAAdminRecoveryDecisionRequest,
+    MFAAdminRecoveryNotificationOutcomeRequest,
 )
 
 router = APIRouter(prefix="/auth", tags=["المصادقة"])
@@ -327,4 +332,150 @@ def rotate_mfa_recovery_codes(
     return wrap_response(
         data={"recovery_codes": codes, "session": session_result},
         message="تم إنشاء رموز استرداد جديدة وإبطال الرموز السابقة؛ احفظها الآن",
+    )
+
+
+@router.post("/mfa/admin-recovery/requests", status_code=201)
+def create_admin_mfa_recovery_request(
+    payload: MFAAdminRecoveryCreateRequest,
+    request: Request,
+    response: Response,
+    current_user: User = Depends(require_permission("manage_mfa_recovery")),
+    db: Session = Depends(get_db),
+):
+    verify_csrf(request)
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Pragma"] = "no-cache"
+    from app.services.mfa_admin_recovery_service import MFAAdminRecoveryService
+
+    row = MFAAdminRecoveryService(db).create_request(
+        requester_id=str(current_user.id),
+        target_user_id=str(payload.target_user_id),
+        current_password=payload.current_password,
+        code=payload.code,
+        recovery_code=payload.recovery_code,
+        reason=payload.reason,
+        ticket_reference=payload.ticket_reference,
+        request=request,
+    )
+    return wrap_response(
+        data={
+            "id": str(row.id),
+            "status": row.status,
+            "created_at": row.created_at,
+            "expires_at": row.expires_at,
+        },
+        message="تم تسجيل طلب استرداد المصادقة؛ ينتظر موافقة مدير نظام مستقل",
+    )
+
+
+@router.get("/mfa/admin-recovery/requests")
+def list_admin_mfa_recovery_requests(
+    response: Response,
+    status: str | None = None,
+    current_user: User = Depends(require_permission("manage_mfa_recovery")),
+    db: Session = Depends(get_db),
+):
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Pragma"] = "no-cache"
+    from app.services.mfa_admin_recovery_service import MFAAdminRecoveryService
+
+    rows = MFAAdminRecoveryService(db).list_requests(status=status)
+    return wrap_response(data=rows, message="طلبات استرداد المصادقة الإدارية")
+
+
+@router.post("/mfa/admin-recovery/requests/{request_id}/approve")
+def approve_admin_mfa_recovery_request(
+    request_id: UUID,
+    payload: MFAAdminRecoveryDecisionRequest,
+    request: Request,
+    response: Response,
+    current_user: User = Depends(require_permission("manage_mfa_recovery")),
+    db: Session = Depends(get_db),
+):
+    verify_csrf(request)
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Pragma"] = "no-cache"
+    from app.services.mfa_admin_recovery_service import MFAAdminRecoveryService
+
+    row = MFAAdminRecoveryService(db).approve(
+        request_id=str(request_id),
+        approver_id=str(current_user.id),
+        current_password=payload.current_password,
+        code=payload.code,
+        recovery_code=payload.recovery_code,
+        request=request,
+    )
+    return wrap_response(
+        data={
+            "id": str(row.id),
+            "status": row.status,
+            "target_user_id": str(row.target_user_id),
+            "target_must_reenroll_mfa": True,
+            "notification_status": row.notification_status,
+        },
+        message="تم اعتماد الاسترداد وإبطال عامل المصادقة والجلسات السابقة؛ يجب على المستخدم إعادة التسجيل",
+    )
+
+
+@router.post("/mfa/admin-recovery/requests/{request_id}/reject")
+def reject_admin_mfa_recovery_request(
+    request_id: UUID,
+    payload: MFAAdminRecoveryDecisionRequest,
+    request: Request,
+    response: Response,
+    current_user: User = Depends(require_permission("manage_mfa_recovery")),
+    db: Session = Depends(get_db),
+):
+    verify_csrf(request)
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Pragma"] = "no-cache"
+    from app.services.mfa_admin_recovery_service import MFAAdminRecoveryService
+
+    row = MFAAdminRecoveryService(db).reject(
+        request_id=str(request_id),
+        approver_id=str(current_user.id),
+        current_password=payload.current_password,
+        code=payload.code,
+        recovery_code=payload.recovery_code,
+        decision_reason=payload.decision_reason,
+        request=request,
+    )
+    return wrap_response(
+        data={"id": str(row.id), "status": row.status},
+        message="تم رفض طلب استرداد المصادقة",
+    )
+
+
+@router.post("/mfa/admin-recovery/requests/{request_id}/notification-outcome")
+def record_admin_mfa_recovery_notification_outcome(
+    request_id: UUID,
+    payload: MFAAdminRecoveryNotificationOutcomeRequest,
+    request: Request,
+    response: Response,
+    current_user: User = Depends(require_permission("manage_mfa_recovery")),
+    db: Session = Depends(get_db),
+):
+    verify_csrf(request)
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Pragma"] = "no-cache"
+    from app.services.mfa_admin_recovery_service import MFAAdminRecoveryService
+
+    row = MFAAdminRecoveryService(db).record_notification_outcome(
+        request_id=str(request_id),
+        actor_id=str(current_user.id),
+        current_password=payload.current_password,
+        code=payload.code,
+        recovery_code=payload.recovery_code,
+        outcome=payload.outcome,
+        note=payload.note,
+        request=request,
+    )
+    return wrap_response(
+        data={
+            "id": str(row.id),
+            "notification_status": row.notification_status,
+            "notification_attempts": row.notification_attempts,
+        },
+        message="تم تسجيل نتيجة إبلاغ المستخدم",
     )

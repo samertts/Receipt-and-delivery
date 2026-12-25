@@ -28,6 +28,7 @@ The following items exist in source code on the development branch. Their presen
 - Append-only PostgreSQL custody event protection using database privileges and mutation-rejection triggers.
 - Separate PostgreSQL migrator and runtime roles; runtime may append custody events but must not rewrite/delete/truncate custody history.
 - TOTP MFA enrollment and login challenge, AES-256-GCM encrypted TOTP secrets, one-time hashed recovery codes, replay protection, lockout controls and privileged-role enforcement in production/staging configuration.
+- A separate development branch contains a two-person administrative MFA recovery API, its forward-only request-table migration, re-authentication, audit events, session revocation and manual notification-outcome recording. This is not yet part of the BLS integration branch or production-approved.
 - User token-version session revocation across authenticated requests and refresh.
 - Shared login rate limiting backed by PostgreSQL and shared general API rate limiting backed by authenticated Valkey/Redis protocol. Production fails closed when the shared API limiter is unavailable.
 - Docker Compose network segmentation: PostgreSQL/Valkey/migration service on the internal data network; Nginx/frontend on the application network; backend attached to both.
@@ -37,8 +38,8 @@ The following items exist in source code on the development branch. Their presen
 
 | Area | Current state | Production evidence still required |
 |---|---|---|
-| MFA administrative recovery | No approved controlled admin reset/independent approval workflow | Implement, audit and test safe recovery; define custodians |
-| MFA key lifecycle | Dedicated key required; full rotation and recovery runbook incomplete | Key rotation, backup/recovery and incident drill |
+| MFA administrative recovery | Two-person API implemented in Draft PR #49; not merged or accepted. See [implementation status](security/MFA_ADMIN_RECOVERY_IMPLEMENTATION.md). | Exact-head CI, independent security review, three-person recovery drill, approved target-notification channel and distributed endpoint rate limits |
+| MFA key lifecycle | Dedicated key required; staged rotation procedure is documented, but operational key escrow/recovery drill is not evidenced | Test rotation and recovery with independent escrow custodians; record evidence |
 | MFA security acceptance | TOTP implemented in development | Exact-head CI, concurrency, threat review and field recovery drill |
 | Tenant/facility isolation | Organization-subtree checks exist; full national tenant isolation not certified | Negative IDOR tests for all APIs, exports, attachments, jobs, sync and WebSockets |
 | Trusted proxy boundary | Compose has a forwarded-IP allowlist setting, but real ingress trust chain is not approved | Sanitize inbound forwarding headers, narrow trusted proxy CIDRs, test spoofed headers |
@@ -51,7 +52,7 @@ The following items exist in source code on the development branch. Their presen
 | Field acceptance | No evidence of live device/label/network/power testing | Synthetic pilot at selected PHC, sector and receiving laboratory; signed acceptance |
 | National scale | Architecture supports configurable hierarchy; no national-scale proof | Load tests with realistic facility/staff/specimen volumes and p95/p99 targets |
 | Cloudflare | Deployment profile is documentation only | Approved zone/domain, data-governance review, staging Tunnel/Pages and outage tests |
-| RPO/RTO | Conflicting 60-minute and 2-hour RTO references exist | Service owner must approve one measured RPO/RTO pair |
+| RPO/RTO | Proposed RPO <= 5 minutes and RTO <= 2 hours; neither approved nor measured | Service owner approval and witnessed backup/restore/failover exercise; see `docs/security/BACKUP_AND_RECOVERY_GUIDE.md` |
 
 ## 4. CI status rules
 
@@ -73,7 +74,7 @@ For the corrected MFA recovery-rotation tests, commit `c1ad958dcd47405c3f4b0f3f9
 ## 6. Immediate priority order
 
 1. Obtain a final green CI result on the exact feature-branch head.
-2. Close authorization/IDOR, trusted-proxy and MFA recovery/key-lifecycle security gaps.
+2. Close authorization/IDOR and trusted-proxy gaps; complete exact-head CI, security review, distributed MFA endpoint limits and field recovery drills for the isolated two-person MFA recovery implementation.
 3. Contain the legacy installer credential issue and publish a safe, data-preserving replacement path.
 4. Provision and test the primary and secondary Iraqi hosting sites, backups, WAL archive, restore and failover.
 5. Obtain formal PHC/NBS/DBS form approvals and field acceptance.

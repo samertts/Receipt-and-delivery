@@ -15,6 +15,7 @@ PERMISSION_ROLES: dict[str, tuple[str, ...]] = {
     "view_reports": ("admin", "supervisor"),
     "manage_settings": ("admin",),
     "manage_backups": ("admin",),
+    "manage_mfa_recovery": ("admin",),
     "sync_data": ("admin",),
     "use_devices": ("admin", "supervisor", "user"),
     "view_specimens": ("supervisor", "user", "auditor"),
