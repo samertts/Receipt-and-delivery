@@ -43,6 +43,10 @@ def test_production_accepts_explicit_https_origin_and_database():
         database_url="postgresql+psycopg://user:strong-pass@db:5432/lab_txn",
         allowed_origins="https://lab.example",
         redis_url="redis://default:strong-pass@valkey:6379/0",
+        clamav_host="clamav",
+        malware_scan_required=True,
+        clamav_timeout_seconds=15,
+        malware_scan_max_signature_age_hours=72,
     )
     settings.validate_runtime_security()
 
@@ -109,6 +113,35 @@ def test_production_rejects_redis_without_password():
     with pytest.raises(ValueError, match="REDIS_URL"):
         settings.validate_runtime_security()
 
+
+
+def test_production_rejects_disabled_malware_scanning():
+    settings = Settings(
+        environment="production",
+        secret_key=STRONG_SECRET,
+        mfa_encryption_key=MFA_KEY,
+        database_url="postgresql+psycopg://user:strong-pass@db:5432/lab_txn",
+        allowed_origins="https://lab.example",
+        redis_url="redis://default:strong-pass@valkey:6379/0",
+        clamav_host="clamav",
+        malware_scan_required=False,
+    )
+    with pytest.raises(ValueError, match="MALWARE_SCAN_REQUIRED"):
+        settings.validate_runtime_security()
+
+
+def test_production_rejects_missing_clamav_host():
+    settings = Settings(
+        environment="production",
+        secret_key=STRONG_SECRET,
+        mfa_encryption_key=MFA_KEY,
+        database_url="postgresql+psycopg://user:strong-pass@db:5432/lab_txn",
+        allowed_origins="https://lab.example",
+        redis_url="redis://default:strong-pass@valkey:6379/0",
+        malware_scan_required=True,
+    )
+    with pytest.raises(ValueError, match="CLAMAV_HOST"):
+        settings.validate_runtime_security()
 
 
 def test_development_secret_generation_is_stable_under_concurrency(tmp_path, monkeypatch):
