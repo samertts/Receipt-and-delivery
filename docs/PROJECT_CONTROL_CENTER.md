@@ -215,3 +215,10 @@ At the latest check on 2026-12-25 there were 25 open PRs. Newly added:
 5. Continue reviewing specimen, shipment, form, report, attachment and export endpoints for complete organization-scope enforcement.
 6. Reconcile PR #25, #26 and the security/documentation stack only after the base specimen branch has a validated exact-head commit.
 7. Refresh this document after each verified state change; the GitHub repository remains the source of truth.
+
+
+### Follow-up correction — 2026-12-25 07:42 UTC
+- PR #59 was closed as a duplicate after confirming that PR #55 already contains equivalent legacy desktop bootstrap test updates plus additional hardening and forced first-login password rotation. The PR #59 branch was not deleted.
+- Current open PR count is therefore **24** (the previously observed 25 included the now-closed #59).
+- PR #55 remains the preferred bootstrap fix stack. Its latest head is `23a4fccea9ae2305886f0e0b4f381a96a747dbcf`; its CI run was queued at the time of this check.
+- PR #60 remains the separate draft for disabling unscoped legacy sync outside local development/test. Its CI was queued at the time of this check.
