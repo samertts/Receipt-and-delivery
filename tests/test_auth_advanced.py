@@ -314,12 +314,13 @@ class TestSeedDefaultUsers:
 
         _db_mod.get_conn = cls._original_get_conn
 
-    def test_seed_users_creates_admin(self):
+    def test_seed_users_creates_admin(self, monkeypatch):
         from lab_system.app.services.user_service import (
             seed_default_users,
         )
         from lab_system.app.database import db as _db
 
+        monkeypatch.setenv("LAB_ADMIN_PASSWORD", "SeedAdmin@123")
         result = seed_default_users()
         assert result is True
         with _db.get_conn() as conn:
