@@ -39,6 +39,19 @@ This ADR records the target contract and the actual implementation state. A back
 - Refresh must not bypass MFA; refresh tokens are issued only after successful MFA.
 - Never trust client-supplied role, organization, MFA state, or challenge identity.
 
+### Controlled administrative MFA recovery (required before production)
+
+Administrative reset is a two-person workflow, not a direct reset endpoint:
+
+1. An authenticated administrator with MFA enabled requests recovery for a different target account. Require recent password re-authentication and a fresh TOTP or unused recovery code, a mandatory reason, and a ticket/incident reference where available.
+2. Persist a pending request with requester, target, reason, created/expiry timestamps and immutable request ID. Expire it after 30 minutes; do not expose the target's secret, recovery-code state or challenge material.
+3. A second, distinct administrator with MFA enabled and recent re-authentication reviews and approves or rejects the request. The requester, target user, and approver must all be distinct. Self-approval and approval by the target account are forbidden.
+4. Approval atomically disables and clears the target's old TOTP factor, pending enrollment secret and all unused recovery codes; consumes outstanding MFA challenges; increments `token_version`; and records the approval/execution audit event. The target must enroll a new factor before accessing privileged operations.
+5. Notify the target through an approved channel and record delivery outcome. Do not send recovery codes or provisioning secrets to administrators.
+6. Both request and approval are append-only audited with actor IDs, target ID, reason, request ID, timestamps, client address and outcome. Never log OTP values, recovery codes, provisioning URIs, encrypted/plain secrets or raw challenge tokens.
+
+A break-glass exception must be a separate offline, sealed, dual-custodian process with a short expiry, incident declaration and mandatory retrospective review. It must not become a permanent API bypass or shared credential.
+
 ### Recovery and backup codes
 
 - Generate 10 one-time recovery codes using a cryptographically secure random source.
