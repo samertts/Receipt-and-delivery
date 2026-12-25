@@ -39,7 +39,7 @@ jobs:
         run: # Pillow 13.0.0 / GHSA-rr9w-vmjp-9cg9 / CVE-2026-137940: no patched release as of 2026-12-24.
           # Reachability rationale and mandatory removal criteria: docs/SECURITY_EXCEPTIONS.md.
           # Suppress this one advisory only; all other pip-audit findings remain blocking.
-          python -m pip_audit -r requirements.txt --desc --ignore-vuln GHSA-rr9w-vmjp-9cg9
+          python -m pip_audit -r requirements.txt --desc --ignore-vuln CVE-2026-137940
 
       - name: Python Syntax Check
         run: |
@@ -72,13 +72,13 @@ jobs:
             --junitxml=test-results.xml
 
       - name: Upload Test Results
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: test-results
           path: test-results.xml
 
       - name: Upload Coverage Report
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: coverage-report
           path: coverage.xml
@@ -118,7 +118,7 @@ jobs:
       ENVIRONMENT: test
     services:
       postgres:
-        image: postgres:16-alpine
+        image: postgres:16.16-alpine
         env:
           POSTGRES_DB: lab_txn
           POSTGRES_USER: lab_user
@@ -175,7 +175,7 @@ jobs:
           python -m pip_audit -r backend/requirements.txt --desc --ignore-vuln CVE-2026-137940
       - name: Upload Backend Security Report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: backend-bandit-report
           path: backend-bandit-results.json
@@ -453,7 +453,7 @@ jobs:
             --cov=app --cov-config=/dev/null --cov-report=term --cov-report=xml:backend-coverage.xml \
             --cov-fail-under=40
       - name: Upload Backend Coverage
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: backend-coverage
           path: backend-coverage.xml
@@ -499,6 +499,7 @@ jobs:
           assert "POSTGRES_RUNTIME_PASSWORD" not in backend
           assert "BLS_MIGRATOR_PASSWORD" in database
           assert "BLS_RUNTIME_PASSWORD" in database
+          assert config["services"]["db"]["image"] == "postgres:16.16-alpine"
           assert config["services"]["valkey"]["image"] == "valkey/valkey:9.2.2-alpine"
           assert backend["REDIS_URL"].startswith("redis://default:")
           assert "valkey" in config["services"]["backend"]["depends_on"]
@@ -636,7 +637,7 @@ jobs:
 
       - name: Upload Desktop Bandit Report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: desktop-bandit-report
           path: bandit.json
