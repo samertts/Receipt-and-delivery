@@ -94,6 +94,7 @@ services:
       MALWARE_SCAN_REQUIRED: "true"
       MALWARE_SCAN_MAX_SIGNATURE_AGE_HOURS: "72"
       DATABASE_URL: "postgresql+psycopg://bls_migrator:${POSTGRES_MIGRATOR_PASSWORD:?Must set POSTGRES_MIGRATOR_PASSWORD}@db:5432/lab_txn"
+      REDIS_URL: "redis://default:${VALKEY_PASSWORD:?Must set VALKEY_PASSWORD}@valkey:6379/0"
     depends_on:
       db:
         condition: service_healthy
