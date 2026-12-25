@@ -296,3 +296,19 @@ The Phase 2 plan is preparation only. **No Phase 2 implementation is authorized 
 ### Repository snapshot refresh / تحديث لقطة المستودع
 
 At the latest check on 2026-12-25, 28 PRs were open. PR #23 remains Draft against `main`; PR #58 remains Draft against `main`; PR #64 is the Phase 2 planning-only draft against PR #23's feature branch; PR #66 is a Phase 1 historical label-scope fix draft against the same feature branch. Recheck live counts and head SHAs before any merge decision.
+
+
+### Phase 1 execution update — 2026-12-25 16:40 Asia/Baghdad
+
+- The previously validated PR #23 head `9c058f31bc817c80f999cc909439f3c9a1db6cbb` passed all six CI jobs (run #51752783489). The feature branch subsequently advanced to `b4de65b56f52b1cd6b4678e9be9cfb4a327854bd`; two CI runs for this newer exact head were in progress at the latest check. Do not transfer the older green result to the newer head.
+- PR #64's Phase 2 planning-only document passed its exact-head CI (run #51792125032). Phase 2 remains NOT STARTED.
+- PR #65's offline queue regression test branch passed CI (run #51792299702); the PR is now closed. This is test evidence, not authorization to add offline dispatch/receipt or custody transfer.
+- PR #66's historical specimen-label access fix has test/backend/frontend/lint/container jobs green; its quality job was still running at the latest check. Do not merge until exact-head full CI is complete.
+- PR #63's specimen catalogue governance branch likewise had core jobs green and quality still running at the latest check.
+- The original PR #60 legacy-sync gate is stale against an older Phase 1 base and its older CI failed two legacy desktop bootstrap tests. Those failures were subsequently fixed in the Phase 1 branch. To avoid rebasing or rewriting a shared branch, a replacement PR #67 was created on a new branch from the current Phase 1 line. It disables unscoped legacy sync push/pull/status outside development/dev/test and adds environment-gate tests. PR #67 remains Draft with CI pending; PR #60 is retained as historical work until replacement validation succeeds.
+- The canonical control-center document has been copied to PR #68, based on the current BLS integration branch. PR #58 remains a main-based draft whose current CI fails because that legacy base has high-severity npm audit findings and an Alembic database-not-up-to-date check. Do not treat PR #58's CI failure as a failure of the validated BLS feature branch; do not merge PR #58. PR #68 is the intended replacement after its exact-head CI passes.
+- The repository had 29 open PRs at this snapshot. Always refresh the count and branch heads before integration.
+
+**Current Phase 1 implementation status:** baseline CI evidence is positive on the previously validated exact head; current feature head and security/regression PRs still require exact-head CI completion and review. Phase 1 is not formally closed.
+
+**Phase 2 boundary:** PR #64 is the existing preparation artifact only. No Phase 2 implementation, schema changes, secret rotation, infrastructure changes or deployment were started by this work.
