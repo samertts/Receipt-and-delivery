@@ -320,7 +320,8 @@ class TestSeedDefaultUsers:
         )
         from lab_system.app.database import db as _db
 
-        monkeypatch.setenv("LAB_ADMIN_PASSWORD", "SeedAdmin@123")
+        bootstrap_password = "CI-Only-Admin@123"
+        monkeypatch.setenv("LAB_ADMIN_PASSWORD", bootstrap_password)
         result = seed_default_users()
         assert result is True
         with _db.get_conn() as conn:
@@ -328,4 +329,8 @@ class TestSeedDefaultUsers:
             assert row is not None
             assert row["role"] == "Admin"
             assert row["status"] == "Active"
-            assert row["password_changed_at"] != ""
+            assert row["password_changed_at"] == ""
+
+        from lab_system.app.services.user_service import authenticate
+
+        assert authenticate("admin", bootstrap_password) is not None

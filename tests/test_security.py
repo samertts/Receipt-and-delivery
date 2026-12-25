@@ -300,6 +300,10 @@ class TestValidators:
         monkeypatch.setenv("LAB_ADMIN_PASSWORD", "Custom@Pass123")
         assert _generate_admin_password() == "Custom@Pass123"
 
+        monkeypatch.setenv("LAB_ADMIN_PASSWORD", "weak")
+        with pytest.raises(ValidationError):
+            _generate_admin_password()
+
     def test_validate_required_empty(self):
         import pytest
         from lab_system.app.utils.validators import validate_required
