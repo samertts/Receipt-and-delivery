@@ -56,9 +56,16 @@ def test_staff_profile_update_is_audited(client, admin_token, db):
     assert "BLS-2026-001" in audit.details
 
 
-def test_organization_responsible_can_be_replaced_and_transfer_is_guarded(client, admin_token, db):
-    organization = Organization(name="Responsible Org", code="RESP-ORG", status="active")
-    destination = Organization(name="Destination Org", code="DEST-ORG", status="active")
+def test_organization_responsible_can_be_replaced_and_transfer_is_guarded(client, supervisor_token, db):
+    root = db.query(Organization).filter(Organization.code == "BLS-TEST-ROOT").one()
+    organization = Organization(
+        name="Responsible Org", code="RESP-ORG", status="active",
+        parent_organization_id=str(root.id),
+    )
+    destination = Organization(
+        name="Destination Org", code="DEST-ORG", status="active",
+        parent_organization_id=str(root.id),
+    )
     db.add_all([organization, destination])
     db.flush()
     first = User(
@@ -79,7 +86,7 @@ def test_organization_responsible_can_be_replaced_and_transfer_is_guarded(client
     )
     db.add_all([first, second])
     db.commit()
-    headers = {"Authorization": f"Bearer {admin_token}"}
+    headers = {"Authorization": f"Bearer {supervisor_token}"}
 
     assigned = client.put(
         f"/api/organizations/{organization.id}",
