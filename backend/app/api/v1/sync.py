@@ -6,11 +6,33 @@ from sqlalchemy.orm import Session
 
 from app.api.container_deps import get_sync_service
 from app.api.deps import require_permission
+from app.core.config import settings
+from app.core.exceptions import AppException
 from app.core.response_envelope import wrap_response
 from app.db.session import get_db
 from app.models.user import User
 
 router = APIRouter(prefix="/sync", tags=["المزامنة"])
+
+
+def _ensure_legacy_sync_enabled() -> None:
+    """Fail closed for unscoped legacy sync outside local development and tests.
+
+    BLS specimen offline registration uses the dedicated /bls endpoints and
+    idempotency keys. The generic SyncLog store has no tenant/user ownership
+    columns, so enabling its pull endpoint in a shared environment could
+    expose another institution's queued payloads.
+    """
+    if settings.environment.strip().lower() not in {"development", "dev", "test"}:
+        raise AppException(
+            status_code=410,
+            detail=(
+                "المزامنة العامة القديمة غير متاحة في البيئات المشتركة؛ "
+                "استخدم مسارات BLS-Track المخصصة للعينات إلى حين اعتماد "
+                "مزامنة متعددة المؤسسات ومقيدة بهوية الجهاز والمؤسسة."
+            ),
+            error_code="LEGACY_SYNC_DISABLED",
+        )
 
 
 class SyncEntry(BaseModel):
@@ -33,6 +55,7 @@ def sync_push(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_permission("sync_data")),
 ):
+    _ensure_legacy_sync_enabled()
     svc = get_sync_service(db)
     data = svc.push(
         entries=[entry.model_dump() for entry in request.entries],
@@ -58,6 +81,7 @@ def sync_pull(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_permission("sync_data")),
 ):
+    _ensure_legacy_sync_enabled()
     svc = get_sync_service(db)
     data = svc.pull(
         since=since,
@@ -76,6 +100,7 @@ def sync_status(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_permission("sync_data")),
 ):
+    _ensure_legacy_sync_enabled()
     svc = get_sync_service(db)
     data = svc.status()
     return wrap_response(data=data, message="حالة المزامنة")
