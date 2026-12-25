@@ -1,0 +1,173 @@
+# BLS-Track Project Control Center
+# مركز التحكم والمرجعية الموحدة لمشروع BLS-Track
+
+**Snapshot / تاريخ اللقطة:** 2026-12-25 (Asia/Baghdad)  
+**Repository / المستودع:** https://github.com/samertts/Receipt-and-delivery  
+**Default branch / الفرع الافتراضي:** `main`  
+**Status / الحالة:** Development and security hardening; NOT production approved / تطوير وتحسين أمني؛ غير معتمد للإنتاج.
+
+> This document is the canonical cross-conversation project reference. Update it whenever a material project decision, verified implementation, CI result, blocker, or operational constraint changes. A chat summary is not proof of implementation; Git commit, exact-head CI, tests, and operational evidence are required.
+>
+> هذه الوثيقة هي المرجع الموحد للمشروع بين محادثاته. يجب تحديثها عند أي قرار جوهري أو تنفيذ مثبت أو نتيجة CI أو مانع تشغيلي. ملخص المحادثة لا يثبت التنفيذ؛ الإثبات يكون بالكود والالتزام المحدد ونتائج الاختبار والدليل التشغيلي.
+
+## 1. Mission / الهدف
+
+BLS-Track manages individual laboratory specimen identity, receipt, dispatch, custody handover, acceptance/rejection, quarantine, recovery, and traceability across:
+
+1. Primary Health Care Centers (PHC)
+2. Sector laboratories
+3. Public Health Laboratories
+4. Health Directorates and authorized central administration
+
+The system is specimen-first. Do not convert legacy aggregate transaction records into fabricated individual specimens.
+
+النظام مخصص لإدارة هوية العينة المختبرية الفردية واستلامها وإرسالها وتسليم عهدتها وقبولها أو رفضها وحجرها واستعادتها وتتبعها بين مراكز الرعاية الصحية والمختبرات القطاعية ومختبرات الصحة العامة ودوائر الصحة. لا يجوز تحويل سجلات المعاملات الإجمالية القديمة إلى عينات فردية مصطنعة.
+
+## 2. Repository facts / حقائق المستودع
+
+- Public repository under MIT license (verify license and third-party notices before every reuse).
+- Default branch is `main`.
+- The repository contains legacy PySide6/SQLite desktop software and a newer FastAPI/PostgreSQL + Vue 3 PWA application.
+- The current BLS specimen implementation is being developed on `feature/bls-track-specimen-v2`, proposed by draft PR #23 against `main`.
+- At this snapshot there are **23 open pull requests** in the repository; they are drafts and must not be assumed merge-ready.
+- Many PRs are stacked on other feature branches. Merge by dependency order, never by creation date or in parallel without checking base/head relationships.
+
+المستودع يحتوي تطبيق سطح مكتب قديم PySide6/SQLite وتطبيق BLS أحدث باستخدام FastAPI/PostgreSQL وVue 3 PWA. التطوير الأساسي للعينات موجود في الفرع `feature/bls-track-specimen-v2) وطلب الدمج #23 باتجاه `main`. يوجد 23 طلب دمج مفتوحاً في لقطة هذا التاريخ، وجميعها مسودات؛ لا تعتبر جاهزة للدمج تلقائياً. كثير منها يعتمد على فروع أخرى، لذلك يكون الدمج حسب الاعتماديات وليس حسب تاريخ الإنشاء.
+
+## 3. Open PR inventory / جرد طلبات الدمج المفتوحة
+
+All entries below were observed open and draft on 2026-12-25. Recheck exact head SHA and CI before acting.
+
+| PR | Purpose | Head branch | Base branch |
+|---:|---|---|---|
+| #23 | Specimen traceability, PHC forms, offline workflows | `feature/bls-track-specimen-v2` | `main` |
+| #25 | UI modernization foundation | `feature/bls-ui-modernization-2026` | `feature/bls-track-specimen-v2` |
+| #26 | Official receipts, organization logos, staff Excel assistant | `feature/bls-receipts-staff-ai-2026` | `feature/bls-track-specimen-v2` |
+| #28 | Staff lifecycle and organization responsibility handover | `feature/bls-staff-lifecycle-2026` | `feature/bls-receipts-staff-ai-2026` |
+| #29 | Immutable administrative order archive | `feature/bls-admin-order-archive-2026` | `feature/bls-staff-lifecycle-2026` |
+| #32 | Device-local Arabic/English OCR | `feature/bls-device-local-ocr-2026` | `feature/bls-admin-order-archive-2026` |
+| #34 | Trusted reverse-proxy client IP chain | `fix/bls-trusted-proxy-chain-v2-2026-12` | `feature/bls-track-specimen-v2` |
+| #35 | Tenant isolation for reports and attachments | `fix/bls-tenant-isolation-reports-attachments-v2-2026-12` | `feature/bls-track-specimen-v2` |
+| #36 | National health expansion and Cloudflare profile | `docs/bls-national-health-expansion-v2-2026-12` | `feature/bls-track-specimen-v2` |
+| #37 | Backup, restore and disaster recovery runbook | `docs/bls-dr-backup-security-runbook-2026-12` | `feature/bls-track-specimen-v2` |
+| #39 | SQLAlchemy 2.1 compatibility evaluation | `experiment/sqlalchemy-2.1-compat-2026-12` | `feature/security-dependency-refresh-2026-12` |
+| #40 | Repository documentation and contribution workflow | `chore/repository-governance-2026-12` | `feature/bls-track-specimen-v2` |
+| #41 | GitHub security automation and OSS provenance | `chore/bls-github-automation-oss-2026` | `feature/bls-device-local-ocr-2026` |
+| #44 | Security automation and software supply chain | `chore/github-free-security-automation-2026` | `feature/bls-ui-modernization-2026` |
+| #45 | ClamAV pre-storage scan for administrative orders | `feature/bls-clamav-quarantine-2026` | `chore/bls-github-automation-oss-2026` |
+| #46 | BLS-Track specimen handoff contract with GULA LIS | `integration/gula-lab-contract-2026-12` | `feature/bls-track-specimen-v2` |
+| #49 | Two-person administrative MFA recovery | `security/mfa-admin-recovery-2026-12` | `feature/bls-track-specimen-v2` |
+| #50 | Repository portfolio reuse and consolidation policy | `architecture/repository-portfolio-governance-2026-12` | `feature/bls-track-specimen-v2` |
+| #54 | Secure archive uploads with ClamAV and AES-GCM | `feature/bls-archive-secure-storage-2026` | `feature/bls-admin-order-archive-2026` |
+| #55 | Fail-closed desktop admin bootstrap; stop credential logging | `security/admin-bootstrap-secret-2026-12` | `feature/bls-track-specimen-v2` |
+| #56 | Active organization scope and refresh-token revocation | `security/auth-session-org-scope-2026` | `feature/bls-ui-modernization-2026` |
+| #57 | PostgreSQL append-only audit log enforcement | `security/audit-log-immutability-2026` | `feature/bls-ui-modernization-2026` |
+
+### Dependency-aware integration plan / خطة الدمج حسب الاعتماديات
+
+1. Review and validate #23 first; it is the specimen-domain foundation and the only listed PR based directly on `main`.
+2. Validate #25 on top of the exact accepted #23 head.
+3. Validate #26 and independent #34, #35, #36, #37, #46, #49, #50, #55 against the intended common base; reconcile any changed base before merging.
+4. Validate #28 after #26; #29 after #28; #32 and #54 after #29.
+5. Validate #56 and #57 after #25, not directly against an unrelated stale base.
+6. Validate #41 before #45; validate #44 against the accepted UI base.
+7. Evaluate #39 only after the dependency-refresh branch is reviewed. Do not adopt a new major/minor dependency solely because it is the newest release.
+8. No merge until current exact-head CI, security review, migration review, and dependency checks pass.
+
+## 4. Confirmed blockers / موانع مثبتة
+
+The following are release blockers recorded in GitHub Issue #24. This list is not waived by green CI:
+
+### P0 — Legacy desktop administrator credential exposure
+- Public legacy releases `v1.0.0`, `v1.1.0`, `v1.1.0-rc1`, and `v1.1.0-rc2` were identified as containing a fixed/shared administrator credential or generated-password disclosure path.
+- The current `main` README and legacy code still expose insecure bootstrap behavior/documentation at this snapshot.
+- PR #55 proposes fail-closed bootstrap and removal of credential logging, but it is draft and targets the BLS feature branch, not `main`.
+- Treat affected historical installers as unsafe for real patient/specimen data. Do not distribute them for operational use. Preserve release metadata/checksums and an offline archive before any release-asset containment action. Never delete user databases or attachments.
+- A sanitized-copy migration and credential/session rotation procedure is required before existing installations can be considered safe.
+
+### P0 — MFA
+- Mandatory MFA for privileged roles is not yet demonstrated as complete.
+- Require TOTP or WebAuthn, secure recovery codes, audited recovery, enrollment/reset protections, and API/device bypass tests.
+
+### P0 — Desktop local data encryption
+- Legacy SQLite and local attachments are not proven comprehensively encrypted.
+- Either exclude the legacy desktop client from production handling of sensitive data or implement managed encryption, key rotation, migration, and tested recovery. Never embed a fixed key in source.
+
+### P0 — Backup and disaster recovery
+- A second physical site, WAL archiving, replication/fencing, backup monitoring, and restore/failover drills are not evidenced as operational.
+- Require an approved single RPO/RTO pair and successful restore/failover rehearsal before production.
+
+### P0 — Distributed API rate limiting
+- Process-local fallback is not an acceptable distributed control.
+- Require a shared gateway/Valkey/Redis limiter with fail-closed behavior and multi-worker/replica, restart, outage, and spoofed-header tests. A single Valkey node is not HA.
+
+### P0 — Offline custody boundary
+- Current offline PWA scope does not establish safe offline dispatch/receipt custody handover.
+- Define explicitly which operations are allowed offline. Do not confirm custody transfer offline until device-bound signing, replay protection, event ordering, conflict reconciliation, revocation/quarantine, and field tests are complete.
+
+### P0 — Clinical and field acceptance
+- PHC and NBS/DBS forms are drafts until formally approved by authorized Iraqi laboratory/public-health/clinical stakeholders.
+- Printer, barcode scanner, device, network, power-loss, and field workflows require controlled pilot evidence.
+
+### P1 — Tenant isolation and trusted ingress
+- Verify every endpoint, report, attachment, export, background task, and object lookup is organization-scoped; test IDOR with cross-tenant negative cases.
+- Trust forwarded client IP headers only from explicitly identified reverse proxies. Test spoofed X-Forwarded-For paths.
+- Keep database and cache on a private internal data network inaccessible to the frontend container.
+
+### P1 — Offline account revocation
+- Offline cached identity cannot receive immediate server-side role/facility revocation. Define and approve the offline grace period, device binding, queue quarantine, and reconnection revocation behavior.
+
+### P1 — Conflicting RTO values
+- Existing documentation has conflicting RTO values (60 minutes and 2 hours). Select one measured, funded, and formally approved target; do not present either as an achieved result.
+
+Full blocker record: https://github.com/samertts/Receipt-and-delivery/issues/24
+
+## 5. CI status discipline / قواعد نتائج CI
+
+- A queued run is not a pass.
+- A cancelled run is not a pass or a code failure.
+- A green run on an earlier commit does not validate a newer commit.
+- Record exact PR head SHA, workflow run URL, final conclusion, and failed job/log evidence.
+- Avoid unnecessary pushes that cancel active workflows. Batch related changes, then run one validation cycle per exact head.
+- CI never proves real-site backup, DR, clinical approval, or field acceptance.
+
+At the 2026-12-25 snapshot, several latest runs were queued and multiple earlier runs were cancelled while new commits were being pushed. No claim of full current-head green CI is made in this document.
+
+## 6. Operating rules / قواعد العمل الدائمة
+
+1. Protect `main`; develop through isolated branches and reviewed PRs.
+2. Never force-push shared branches or rewrite history without explicit necessity and verified backup.
+3. Never run destructive migrations or real-database migrations without a verified backup and rehearsal on a sanitized clone.
+4. Do not use real patient data, personal identifiers, passwords, tokens, or production secrets in chat, issues, commits, CI, or test fixtures.
+5. Use synthetic data in tests and demos.
+6. Keep all security-sensitive operations fail-closed.
+7. Use idempotency keys for specimen/custody commands; reject key reuse with a different payload.
+8. Preserve append-only custody/audit history and enforce critical immutability at the database layer.
+9. Use free GitHub Actions/security tools and OSS where appropriate, after license, provenance, vulnerability, maintenance, and compatibility review.
+10. Document third-party component name, version, license, source, changes, and risk exceptions.
+11. Keep Arabic and English documentation and user-facing workflows aligned.
+12. Do not claim Android/iOS native clients are complete; current mobile distribution is PWA unless separately verified.
+13. Do not claim production readiness from source-code completion or CI alone.
+14. No production deployment until all release blockers are evidenced closed and the data owner authorizes cutover.
+
+## 7. Immediate next actions / الإجراءات التالية
+
+1. Reduce CI churn and capture the final outcome of the newest exact-head runs.
+2. Review #23 diff, code, migrations, tests, and current workflow runs; maintain it as draft until all gates pass.
+3. Reconcile stacked PR dependencies and stale bases; create a single dependency graph and merge plan.
+4. Review P0 legacy credential exposure and publish a safe deprecation/containment plan for affected installers without deleting user data.
+5. Close MFA, tenant-isolation, trusted-proxy, and audit immutability gaps.
+6. Confirm database/network segmentation and distributed rate limiting.
+7. Complete offline scope decision and clinical form approval.
+8. Provision and test primary/secondary infrastructure, backup, restore, and DR.
+9. Run a controlled synthetic-data pilot, then a formally approved limited field pilot.
+
+## 8. Evidence log / سجل الأدلة
+
+- Repository metadata and default branch checked on 2026-12-25.
+- Open PR inventory fetched from GitHub on 2026-12-25; all 23 listed PRs were open drafts at snapshot time.
+- Issue #24 fetched on 2026-12-25 and used as the detailed production blocker register.
+- `README.md`, `SECURITY.md`, and `ARCHITECTURE.md` on `main` were inspected. The README still contained insecure legacy default-admin guidance at snapshot time.
+- Recent GitHub Actions runs were inspected. Several were queued and earlier runs cancelled; no unverified pass is claimed.
+
+**Maintainer note:** This document is a living control register, not a production certificate. Update the snapshot and evidence links after each material change.
