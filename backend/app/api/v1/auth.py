@@ -19,6 +19,7 @@ from app.models.user import User
 from app.schemas.auth import (
     ChangePasswordRequest,
     LoginRequest,
+    LogoutRequest,
     RefreshTokenRequest,
     TokenResponse,
 )
@@ -96,14 +97,20 @@ def current_user_profile(current_user: User = Depends(get_current_user)):
 def logout(
     request: Request,
     response: Response,
+    payload: LogoutRequest | None = None,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
     auth_header = request.headers.get("Authorization", "")
     bearer_token = auth_header[7:] if auth_header.lower().startswith("bearer ") else None
-    token = request_token(request, bearer_token)
+    access_token = request_token(request, bearer_token)
+    refresh_token = request_token(
+        request,
+        payload.refresh_token if payload else None,
+        cookie_name=REFRESH_COOKIE,
+    )
     svc = get_auth_service(db)
-    svc.logout(token, current_user, request=request)
+    svc.logout(access_token, current_user, refresh_token=refresh_token, request=request)
     if is_browser_api_request(request):
         clear_session_cookies(response)
     return wrap_response(data=None, message="تم تسجيل الخروج بنجاح")
@@ -118,13 +125,19 @@ def change_password(
 ):
     auth_header = request.headers.get("Authorization", "")
     bearer_token = auth_header[7:] if auth_header.lower().startswith("bearer ") else None
-    token = request_token(request, bearer_token)
+    access_token = request_token(request, bearer_token)
+    refresh_token = request_token(
+        request,
+        payload.refresh_token,
+        cookie_name=REFRESH_COOKIE,
+    )
     svc = get_auth_service(db)
     svc.change_password(
         payload.current_password,
         payload.new_password,
         current_user,
-        token=token,
+        token=access_token,
+        refresh_token=refresh_token,
         request=request,
     )
     return wrap_response(data=None, message="تم تغيير كلمة المرور بنجاح")

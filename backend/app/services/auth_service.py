@@ -97,9 +97,21 @@ class AuthService:
         )
         return {"access_token": new_access, "refresh_token": new_refresh}
 
-    def logout(self, token: str, current_user: User, request: Any = None) -> None:
+    def logout(
+        self,
+        token: str | None,
+        current_user: User,
+        refresh_token: str | None = None,
+        request: Any = None,
+    ) -> None:
+        self._validate_session_refresh_token(refresh_token, current_user)
+        # Persist both revocations in one database transaction. A partial
+        # commit could otherwise leave a copied refresh token renewable.
         if token:
-            self._blacklist_token(token)
+            self._blacklist_token(token, commit=False)
+        if refresh_token and refresh_token != token:
+            self._blacklist_token(refresh_token, commit=False)
+        self.db.commit()
         log_audit(
             user_id=str(current_user.id),
             action_type="logout",
@@ -115,6 +127,7 @@ class AuthService:
         current_user: User,
         token: Optional[str] = None,
         request: Any = None,
+        refresh_token: Optional[str] = None,
     ) -> None:
         if not verify_password(current_password, current_user.password_hash):
             raise UnauthorizedError("كلمة المرور الحالية غير صحيحة")
@@ -123,10 +136,15 @@ class AuthService:
         if pwd_error:
             raise ValidationError(pwd_error)
 
+        self._validate_session_refresh_token(refresh_token, current_user)
         current_user.password_hash = hash_password(new_password)
 
+        # Password update and both token revocations commit atomically.
         if token:
-            self._blacklist_token(token)
+            self._blacklist_token(token, commit=False)
+        if refresh_token and refresh_token != token:
+            self._blacklist_token(refresh_token, commit=False)
+        self.db.commit()
 
         log_audit(
             user_id=str(current_user.id),
@@ -135,6 +153,27 @@ class AuthService:
             details=f"تغيير كلمة المرور للمستخدم: {current_user.username}",
             db=self.db,
         )
+
+    @staticmethod
+    def _validate_session_refresh_token(
+        token: str | None, current_user: User
+    ) -> None:
+        if not token:
+            raise UnauthorizedError("رمز التحديث مطلوب لإنهاء الجلسة بأمان")
+        try:
+            payload = jwt.decode(
+                token,
+                settings.effective_secret_key,
+                algorithms=[settings.algorithm],
+                options={"verify_exp": False},
+            )
+        except Exception as exc:
+            raise UnauthorizedError("رمز التحديث غير صالح") from exc
+        if (
+            payload.get("type") != "refresh"
+            or payload.get("sub") != current_user.username
+        ):
+            raise UnauthorizedError("رمز التحديث لا يخص الجلسة الحالية")
 
     def _token_blacklisted(self, token: str) -> bool:
         return (
@@ -146,7 +185,13 @@ class AuthService:
             is not None
         )
 
-    def _blacklist_token(self, token: str, expires_at: datetime | None = None) -> None:
+    def _blacklist_token(
+        self,
+        token: str,
+        expires_at: datetime | None = None,
+        *,
+        commit: bool = True,
+    ) -> None:
         existing = (
             self.db.query(BlacklistedToken)
             .filter(
@@ -164,7 +209,8 @@ class AuthService:
             expires_at=expires_at,
         )
         self.db.add(entry)
-        self.db.commit()
+        if commit:
+            self.db.commit()
 
     @staticmethod
     def _decode_token_exp(token: str) -> datetime | None:

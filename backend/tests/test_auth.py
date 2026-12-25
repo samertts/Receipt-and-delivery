@@ -135,8 +135,11 @@ class TestLogout:
         assert response.status_code == 403
 
     def test_logout_success(self, client, admin_token):
+        from app.services.security import create_refresh_token
+
         response = client.post(
             "/api/v1/auth/logout",
+            json={"refresh_token": create_refresh_token("admin")},
             headers={"Authorization": f"Bearer {admin_token}"},
         )
         assert response.status_code == 200
@@ -165,11 +168,17 @@ class TestChangePassword:
             "/api/v1/auth/login",
             json={"username": "changepw", "password": "Old@1234"},
         )
-        token = _unwrap(login_resp.json())["access_token"]
+        tokens = _unwrap(login_resp.json())
+        token = tokens["access_token"]
+        refresh_token = tokens["refresh_token"]
 
         response = client.post(
             "/api/v1/auth/change-password",
-            json={"current_password": "Old@1234", "new_password": "New@5678"},
+            json={
+                "current_password": "Old@1234",
+                "new_password": "New@5678",
+                "refresh_token": refresh_token,
+            },
             headers={"Authorization": f"Bearer {token}"},
         )
         assert response.status_code == 200
@@ -181,17 +190,29 @@ class TestChangePassword:
         assert login_resp2.status_code == 200
 
     def test_change_password_wrong_current(self, client, admin_token):
+        from app.services.security import create_refresh_token
+
         response = client.post(
             "/api/v1/auth/change-password",
-            json={"current_password": "Wrong@123", "new_password": "New@5678"},
+            json={
+                "current_password": "Wrong@123",
+                "new_password": "New@5678",
+                "refresh_token": create_refresh_token("admin"),
+            },
             headers={"Authorization": f"Bearer {admin_token}"},
         )
         assert response.status_code == 401
 
     def test_change_password_weak_new(self, client, admin_token):
+        from app.services.security import create_refresh_token
+
         response = client.post(
             "/api/v1/auth/change-password",
-            json={"current_password": "Admin@123", "new_password": "weak"},
+            json={
+                "current_password": "Admin@123",
+                "new_password": "weak",
+                "refresh_token": create_refresh_token("admin"),
+            },
             headers={"Authorization": f"Bearer {admin_token}"},
         )
         assert response.status_code == 422
