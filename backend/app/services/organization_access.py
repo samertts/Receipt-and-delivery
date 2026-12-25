@@ -13,23 +13,37 @@ def organization_scope(db: Session, user: User) -> set[str] | None:
         return None
     if not user.organization_id:
         raise ForbiddenError("الحساب غير مرتبط بمؤسسة. اطلب من مدير النظام تعيين المؤسسة.")
+
+    # An active account is not sufficient when its assigned organization has
+    # been deactivated. Fail closed before granting any data scope.
+    active_root = db.query(Organization.id).filter(
+        Organization.id == user.organization_id,
+        Organization.status == "active",
+    ).first()
+    if active_root is None:
+        raise ForbiddenError("المؤسسة المرتبط بها الحساب غير فعالة؛ تم إيقاف الوصول التشغيلي.")
+
     # Ordinary users are restricted to their assigned facility. Supervisors
-    # and auditors receive the assigned organization plus its descendants.
+    # and auditors receive the active assigned organization plus active descendants.
     if user.role not in {"supervisor", "auditor"}:
         return {str(user.organization_id)}
+
     # A recursive CTE follows the indexed parent key instead of loading the
     # entire organization table on every request. UNION (not UNION ALL) also
     # prevents an accidental legacy cycle from recursing forever.
     scope_tree = (
         select(Organization.id.label("id"))
-        .where(Organization.id == user.organization_id)
+        .where(
+            Organization.id == user.organization_id,
+            Organization.status == "active",
+        )
         .cte(name="organization_scope", recursive=True)
     )
     scope_tree = scope_tree.union(
         select(Organization.id.label("id")).join(
             scope_tree,
             Organization.parent_organization_id == scope_tree.c.id,
-        )
+        ).where(Organization.status == "active")
     )
     rows = db.execute(select(scope_tree.c.id)).scalars().all()
     return {str(organization_id) for organization_id in rows}
@@ -59,7 +73,6 @@ def require_organization_access(
     return org
 
 
-
 def organization_descendants(db: Session, root_organization_id: str) -> set[str]:
     """Return one organization and all descendants using an indexed recursive CTE."""
     scope_tree = (
@@ -75,7 +88,6 @@ def organization_descendants(db: Session, root_organization_id: str) -> set[str]
     )
     rows = db.execute(select(scope_tree.c.id)).scalars().all()
     return {str(organization_id) for organization_id in rows}
-
 
 
 def organization_ancestors(db: Session, organization_id: str) -> set[str]:
