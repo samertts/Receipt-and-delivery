@@ -59,7 +59,7 @@ Track the mirror as a separate reliability workstream. It must verify upstream i
 
 ClamAV is GPL-2.0 and remains a separate internal service. Preserve upstream license/source notices when redistributing the image or deployment bundle. The official image is pinned to the 1.5.5 security release; review upstream patch releases before changing the pin.
 
-Measure memory, CPU, signature-update bandwidth, and scan latency on the target central and standby servers before production. A scan timeout or resource exhaustion must reject the upload rather than bypass scanning. Offline sites require the approved internal signature mirror before they can be accepted as operationally independent.
+The Compose defaults cap ClamAV at 3 GiB RAM and 2 CPUs through `CLAMAV_MEM_LIMIT` and `CLAMAV_CPU_LIMIT`; adjust these only after measuring the target server. Measure memory, CPU, signature-update bandwidth, and scan latency on the target central and standby servers before production. A scan timeout or resource exhaustion must reject the upload rather than bypass scanning. Offline sites require the approved internal signature mirror before they can be accepted as operationally independent.
 
 ## Automated verification
 
