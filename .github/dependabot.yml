@@ -67,6 +67,32 @@ updates:
       timezone: Asia/Baghdad
     open-pull-requests-limit: 5
 
+  - package-ecosystem: docker
+    directory: "/backend"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "08:00"
+      timezone: Asia/Baghdad
+    open-pull-requests-limit: 5
+    labels:
+      - dependencies
+      - containers
+      - backend
+
+  - package-ecosystem: docker
+    directory: "/frontend"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "08:20"
+      timezone: Asia/Baghdad
+    open-pull-requests-limit: 5
+    labels:
+      - dependencies
+      - containers
+      - frontend
+
   - package-ecosystem: github-actions
     directory: "/"
     schedule:
