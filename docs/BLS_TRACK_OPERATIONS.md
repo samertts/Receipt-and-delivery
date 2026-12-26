@@ -21,19 +21,17 @@ Shipment dispatch and receipt confirmations remain online-only in this release. 
 
 Use PostgreSQL physical streaming replication or a supported managed equivalent between the primary and secondary sites. Start with asynchronous replication; synchronous commit is a later decision only after measuring inter-site latency and availability. Never enable automatic promotion without fencing the old primary and a tested split-brain prevention procedure.
 
-Provisional service objectives for the pilot:
+Proposed pilot measures — numerical RPO/RTO and availability targets require formal service-owner approval after site capacity and network measurements:
 
 | Measure | Target | Evidence required |
 |---|---:|---|
-| Recovery point objective (RPO) | <= 5 minutes | measured WAL/archive lag during failure exercise |
-| Recovery time objective (RTO) | Pending formal approval | timed failover against the approved target; no numeric target is currently adopted or verified |
+| Recovery point objective (RPO) | TBD — not approved | measured WAL/archive lag during witnessed exercise |
+| Recovery time objective (RTO) | TBD — not approved | timed failover and service validation |
 | Backup freshness | <= 24 hours for full backup, continuous WAL archive | automated backup and archive monitoring |
 | Restore exercise | monthly | successful isolated restore report |
-| Primary availability | 99.9% monthly target | monitored service-level report; not yet achieved or certified |
+| Primary availability | TBD — requires approved service objective | monitored service-level report; not yet achieved or certified |
 
-These are acceptance targets, not current service guarantees. The Directorate must approve final RPO/RTO based on its network, power and staffing capability.
-
-**RTO decision status:** the earlier illustrative values of 60 minutes and 2 hours are both superseded. No numeric RTO is currently adopted, approved or measured. The Directorate service owner must formally approve one RTO after the primary/secondary topology and network capacity are established; production acceptance remains blocked until a timed recovery exercise proves that target.
+No numerical RPO/RTO or availability target is currently approved. Earlier documents contained conflicting RTO values of 60 minutes and 2 hours; both are withdrawn pending a single written decision by the service owner after measuring inter-site WAN, storage, power, staffing and recovery performance.
 
 ### Backup policy
 
