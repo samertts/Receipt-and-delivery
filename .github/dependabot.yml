@@ -1,4 +1,6 @@
 version: 2
+# Keep GitHub-managed default labels; custom labels are intentionally omitted
+# so Dependabot can apply/create its standard dependency and ecosystem labels.
 updates:
   - package-ecosystem: pip
     directory: "/backend"
