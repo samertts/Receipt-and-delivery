@@ -34,10 +34,10 @@ sudo apt install -y \
     libpq-dev
 ```
 
-### Node.js 20 LTS
+### Node.js 24 LTS (matches the frontend Docker image and CI)
 
 ```bash
-curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -
+curl -fsSL https://deb.nodesource.com/setup_24.x | sudo -E bash -
 sudo apt install -y nodejs
 node --version
 npm --version
@@ -57,8 +57,8 @@ The production stack uses `docker-compose.prod.yml` with:
 
 | Service | Image | Role |
 |---|---|---|
-| `db` | `postgres:16-alpine` | PostgreSQL with tuned config |
-| `backend` | Custom `backend/Dockerfile` | FastAPI via uvicorn; production schema changes are applied by a separate one-shot migration service |
+| `db` | `postgres:16.16-alpine` | PostgreSQL with the explicitly mounted production configuration |
+| `valkey` | `valkey/valkey:9.2.2-alpine` | Authenticated shared rate-limit store; a single node is not HA |\n| `backend` | Custom `backend/Dockerfile` | FastAPI via uvicorn; production schema changes are applied by a separate one-shot migration service |
 | `frontend` | Custom `frontend/Dockerfile` | Multi‑stage build: Vite produces static files → nginx:alpine serves them + proxies `/api/` to backend |
 
 No separate nginx reverse proxy is needed for a single-node pilot — the frontend container includes it. API calls from the SPA go to `/api/*` (same origin), and nginx forwards them to the backend. For a multi-site deployment, place an approved TLS-terminating gateway/load balancer in front of the sites. CORS must remain explicitly restricted to approved origins.
@@ -813,7 +813,7 @@ The approved target is one central production site and one physically separate s
 | Measure | Initial target |
 |---|---:|
 | RPO for a declared site disaster | 5 minutes maximum, subject to measured replication lag |
-| RTO for central-site failover | 2 hours |
+| RTO for central-site failover | Pending formal Directorate approval; no numeric target adopted or verified |
 | Backup restore exercise | Monthly |
 | Full failover exercise | Quarterly |
 | Replication lag alert | 60 seconds |
