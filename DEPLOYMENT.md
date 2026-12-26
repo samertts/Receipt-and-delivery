@@ -34,10 +34,10 @@ sudo apt install -y \
     libpq-dev
 ```
 
-### Node.js 24 LTS (matches the frontend Docker image and CI)
+### Node.js 20 LTS
 
 ```bash
-curl -fsSL https://deb.nodesource.com/setup_24.x | sudo -E bash -
+curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -
 sudo apt install -y nodejs
 node --version
 npm --version
@@ -57,8 +57,7 @@ The production stack uses `docker-compose.prod.yml` with:
 
 | Service | Image | Role |
 |---|---|---|
-| `db` | `postgres:16.16-alpine` | PostgreSQL with the explicitly mounted production configuration |
-| `valkey` | `valkey/valkey:9.2.2-alpine` | Authenticated shared rate-limit store; a single node is not HA |
+| `db` | `postgres:16-alpine` | PostgreSQL with tuned config |
 | `backend` | Custom `backend/Dockerfile` | FastAPI via uvicorn; production schema changes are applied by a separate one-shot migration service |
 | `frontend` | Custom `frontend/Dockerfile` | Multi‑stage build: Vite produces static files → nginx:alpine serves them + proxies `/api/` to backend |
 
@@ -798,7 +797,7 @@ docker image prune -f
 
 ## 13. BLS-Track two-site availability and disaster recovery
 
-The approved target is one central production site and one physically separate standby site, both hosted within Iraqi jurisdiction unless the competent authority explicitly approves otherwise.
+The proposed target architecture is one central production site and one physically separate standby site within Iraqi jurisdiction, subject to written approval by the competent Iraqi service/data owner.
 
 ### Database topology
 
@@ -813,14 +812,14 @@ The approved target is one central production site and one physically separate s
 
 | Measure | Initial target |
 |---|---:|
-| RPO for a declared site disaster | 5 minutes maximum, subject to measured replication lag |
-| RTO for central-site failover | Pending formal Directorate approval; no numeric target adopted or verified |
+| RPO for a declared site disaster | TBD — not approved; set after measured replication/restore tests |
+| RTO for central-site failover | TBD — not approved; resolve prior 60-minute vs 2-hour conflict |
 | Backup restore exercise | Monthly |
 | Full failover exercise | Quarterly |
-| Replication lag alert | 60 seconds |
+| Replication lag alert | Set from the approved RPO and measured standby replay behavior |
 | Backup age alert | 24 hours |
 
-These are engineering targets, not current guarantees. The authority must approve them after measuring WAN reliability, storage, and staffing. If replication lag exceeds the approved RPO, the dashboard must show degraded protection and the operator must not claim zero data loss.
+No numerical RPO/RTO is approved or guaranteed. The prior 2-hour RTO proposal conflicts with a 60-minute value in `docs/BLS_TRACK_OPERATIONS.md`; both are withdrawn until the service owner approves one measured target. Backup/failover cadence and alert thresholds must also be approved against actual Iraqi site capacity. If replay lag exceeds the approved RPO, protection must be marked degraded; never claim zero data loss.
 
 ### Controlled deployment and failover
 
