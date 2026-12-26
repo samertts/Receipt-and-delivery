@@ -58,7 +58,8 @@ The production stack uses `docker-compose.prod.yml` with:
 | Service | Image | Role |
 |---|---|---|
 | `db` | `postgres:16.16-alpine` | PostgreSQL with the explicitly mounted production configuration |
-| `valkey` | `valkey/valkey:9.2.2-alpine` | Authenticated shared rate-limit store; a single node is not HA |\n| `backend` | Custom `backend/Dockerfile` | FastAPI via uvicorn; production schema changes are applied by a separate one-shot migration service |
+| `valkey` | `valkey/valkey:9.2.2-alpine` | Authenticated shared rate-limit store; a single node is not HA |
+| `backend` | Custom `backend/Dockerfile` | FastAPI via uvicorn; production schema changes are applied by a separate one-shot migration service |
 | `frontend` | Custom `frontend/Dockerfile` | Multi‑stage build: Vite produces static files → nginx:alpine serves them + proxies `/api/` to backend |
 
 No separate nginx reverse proxy is needed for a single-node pilot — the frontend container includes it. API calls from the SPA go to `/api/*` (same origin), and nginx forwards them to the backend. For a multi-site deployment, place an approved TLS-terminating gateway/load balancer in front of the sites. CORS must remain explicitly restricted to approved origins.
