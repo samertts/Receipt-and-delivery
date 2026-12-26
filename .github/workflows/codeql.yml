@@ -5,6 +5,8 @@ on:
     branches:
       - main
       - "feature/**"
+      - "integration/**"
+      - "release/**"
       - "chore/**"
       - "fix/**"
   pull_request:
