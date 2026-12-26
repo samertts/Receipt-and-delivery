@@ -2,7 +2,7 @@
 
 ## Overview
 
-The system provides comprehensive backup and recovery capabilities for both the desktop application and web backend.
+The sections below describe the legacy desktop SQLite backup workflow only. They do not represent an implemented BLS-Track PostgreSQL backup service. The BLS production profile currently has no provisioned backup agent, WAL archive, replication, second-site recovery, or proven restore process. Do not treat this guide as evidence of production backup readiness.
 
 ## Desktop Application Backups
 
@@ -211,7 +211,7 @@ A backup is not accepted merely because the command succeeded. On a clean isolat
 ### Proposed operational objectives
 
 - RPO: TBD; requires a written service-owner target and witnessed measurement of WAL archive/replay lag.
-- RTO: TBD; the previous 60-minute and 2-hour proposals conflict and are withdrawn pending one approved, measured target.
+- RTO: TBD; no numerical target is approved. The previous 60-minute and 2-hour examples are superseded until one target is approved and measured.
 - Restore test: monthly; failover drill: quarterly.
 - Set replication-lag alerts from the approved RPO and measured standby replay behavior; a 24-hour backup-age alert is a proposed ceiling pending owner approval.
 

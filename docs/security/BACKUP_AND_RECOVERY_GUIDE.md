@@ -9,13 +9,13 @@
 | Objective | Initial target | Evidence required |
 |---|---:|---|
 | RPO after declared site disaster | **TBD — requires service-owner approval** | Measured WAL replay/archive lag during a witnessed exercise |
-| RTO for central-site failover | **TBD — resolve conflicting 60-minute and 2-hour references** | Timed fencing, promotion, application validation and service restoration |
+| RTO for central-site failover | **TBD — no numerical target approved; previous 60-minute and 2-hour proposals superseded** | Timed fencing, promotion, application validation and service restoration |
 | Full backup freshness | 24 hours maximum | Monitored successful base backup |
 | WAL archive | Continuous | No unarchived WAL gap; alert on archive failure and lag |
 | Restore exercise | Monthly | Isolated restore report with database and attachment checks |
 | DR exercise | Quarterly | Signed exercise report, observed RPO/RTO and corrective actions |
 
-The RPO/RTO values are intentionally unapproved until the Iraqi service owner resolves the documented conflict between the existing 60-minute and 2-hour RTO references and the actual site/network/storage capacity is measured. No numerical RPO/RTO is a guarantee until signed and demonstrated in a witnessed drill. Do not select the more optimistic target without evidence.
+The RPO/RTO values are intentionally unapproved. The previous 60-minute and 2-hour examples are superseded and must not be treated as commitments. The Iraqi service owner must approve one target only after site/network/storage capacity is measured and a witnessed recovery drill demonstrates it. No numerical RPO/RTO is a guarantee until signed and demonstrated.
 
 ## 2. Required architecture
 
@@ -109,6 +109,6 @@ At the current BLS development baseline:
 - Production Compose sets `AUTO_BACKUP_ENABLED=false`.
 - No backup agent, scheduled pgBackRest service, continuous WAL archive target, secondary-site replication, immutable repository or verified restore drill is proven by this repository.
 - PostgreSQL configuration has `wal_level=replica`, but this alone does not configure replication or backup.
-- The RPO/RTO values above are targets only.
+- RPO/RTO values are not approved and must not be treated as service commitments.
 
 Therefore BLS-Track is **not DR-certified** and must not receive live health data on the assumption that backup or failover is operational. Production acceptance requires evidence from the actual Iraqi hosting environment.

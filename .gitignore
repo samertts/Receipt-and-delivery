@@ -1,12 +1,23 @@
 __pycache__/
 *.pyc
 .env
+.env.*
+*.env
+*.env.*
+!.env.example
+!**/.env.example
+!deploy/.env.prod.example
 .venv/
 node_modules/
 frontend/dist/
 *.db
 *.db-wal
 *.db-shm
+*.sqlite
+*.sqlite3
+*.sqlite3-*
+*.bak
+*.backup
 backend/storage/
 storage/
 .pytest_cache/
@@ -22,5 +33,10 @@ coverage.xml
 coverage.json
 htmlcov/
 .generated_secret_key.json
+secrets/
+*.pem
+*.key
+*.p12
+*.pfx
 
 frontend/coverage/
