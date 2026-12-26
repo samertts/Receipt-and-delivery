@@ -56,3 +56,40 @@ The code/CI work above is progress, not full Phase 1 closure. These gates remain
 **Phase 2 remains NOT STARTED.** PR #64 is a planning artifact only. No MFA redesign, schema change, secret rotation, infrastructure change, or deployment under Phase 2 is authorized by this update.
 
 Stop Phase 1 work only after every applicable acceptance gate above is evidenced and the final report identifies any external approvals that cannot be completed from GitHub alone.
+
+
+---
+
+## Final evidence update — 2026-12-26
+
+This section supersedes the earlier in-progress CI snapshots in this report.
+
+**Final integrated feature head:** `260dd5cf72090e80e2eadd23443db51350f416f8`.
+
+**Exact-head CI:** PR #23 workflow [51911311411](https://github.com/samertts/Receipt-and-delivery/actions/runs/51911311411) completed successfully with all six jobs:
+1. Backend: migration from empty database, migration drift, least-privileged database role, append-only custody triggers, forward-only migration checks, Valkey atomic rate limiting, backend tests and coverage.
+2. Lint and security scans.
+3. Frontend audit, integration tests and production build.
+4. Root/legacy test suite.
+5. Container build, production Compose validation and Nginx configuration.
+6. Quality gate: tests, coverage threshold, security and lint.
+
+### Integrated PRs and superseded duplicates
+
+- PR #69 — bilingual current project control center; merged as `149e7a9e88fb82102b7a41d74124904ed584b03e`.
+- PR #72 — backup/restore/DR runbook, field acceptance checklist, and harmonized RPO/RTO documentation; passed all six CI jobs in [run 51910111677](https://github.com/samertts/Receipt-and-delivery/actions/runs/51910111677); merged as `260dd5cf72090e80e2eadd23443db51350f416f8`.
+- PRs #63 and #67 — specimen catalogue governance and fail-closed legacy sync gate; merged after exact-head CI passed.
+- PRs #65 and #66 — offline queue regression tests and custody-scoped label access; merged.
+- PRs #58, #60, #68 and #70 — closed as superseded, without merging their stale branches.
+
+### Remaining external Phase 1 acceptance gates
+
+1. Witnessed encrypted backup, isolated restore and failover drill on the actual central and physically separate Iraqi recovery sites.
+2. One signed RPO/RTO pair based on measured WAN, storage, power, staffing and recovery performance. Numerical targets remain unapproved.
+3. Written approval of PHC and NBS/DBS form versions and specimen acceptance/transport rules by the authorized Iraqi laboratory, public-health and clinical owners.
+4. Supervised synthetic-data pilot across PHC → sector → Public Health Laboratory, including barcode printers/scanners, weak connectivity and power-loss tests, followed by formal sign-off.
+5. Containment of historical insecure desktop installers and a formal decision to exclude the legacy SQLite desktop client from sensitive production use or prove encryption, key custody, migration and recovery.
+6. Repository governance confirmation before any merge to `main`; production deployment remains unauthorized.
+
+**Phase 1 status: repository-side integration and CI complete; formal operational/clinical acceptance remains OPEN.**  
+**Phase 2: NOT STARTED.** No Phase 2 runtime, schema, secret, infrastructure or deployment changes were made.
