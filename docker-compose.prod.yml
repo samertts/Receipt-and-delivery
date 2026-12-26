@@ -7,6 +7,9 @@ x-logging: &default-logging
 services:
   db:
     image: postgres:16.16-alpine
+    # Explicitly load the mounted tuning/replication configuration; a bind-mounted
+    # postgresql.conf is otherwise ignored by the official image defaults.
+    command: ["postgres", "-c", "config_file=/etc/postgresql/postgresql.conf"]
     container_name: lab_db
     networks:
       - data_net
