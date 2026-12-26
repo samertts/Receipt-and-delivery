@@ -8,9 +8,6 @@ updates:
       time: "06:00"
       timezone: Asia/Baghdad
     open-pull-requests-limit: 5
-    labels:
-      - dependencies
-      - backend
     groups:
       backend-minor-and-patch:
         update-types:
@@ -25,9 +22,6 @@ updates:
       time: "06:20"
       timezone: Asia/Baghdad
     open-pull-requests-limit: 5
-    labels:
-      - dependencies
-      - desktop
     groups:
       desktop-minor-and-patch:
         update-types:
@@ -42,9 +36,6 @@ updates:
       time: "06:40"
       timezone: Asia/Baghdad
     open-pull-requests-limit: 5
-    labels:
-      - dependencies
-      - frontend
     groups:
       frontend-minor-and-patch:
         update-types:
@@ -59,9 +50,6 @@ updates:
       time: "07:00"
       timezone: Asia/Baghdad
     open-pull-requests-limit: 5
-    labels:
-      - dependencies
-      - device-bridge
     groups:
       device-bridge-minor-and-patch:
         update-types:
@@ -76,9 +64,6 @@ updates:
       time: "07:20"
       timezone: Asia/Baghdad
     open-pull-requests-limit: 5
-    labels:
-      - dependencies
-      - containers
 
   - package-ecosystem: github-actions
     directory: "/"
@@ -88,9 +73,6 @@ updates:
       time: "07:40"
       timezone: Asia/Baghdad
     open-pull-requests-limit: 5
-    labels:
-      - dependencies
-      - github-actions
     groups:
       github-actions-minor-and-patch:
         update-types:
