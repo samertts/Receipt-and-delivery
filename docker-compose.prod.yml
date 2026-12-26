@@ -7,8 +7,7 @@ x-logging: &default-logging
 services:
   db:
     image: postgres:16.16-alpine
-    # Explicitly load the mounted tuning/replication configuration; a bind-mounted
-    # postgresql.conf is otherwise ignored by the official image defaults.
+    # Explicitly load the mounted PostgreSQL production configuration.
     command: ["postgres", "-c", "config_file=/etc/postgresql/postgresql.conf"]
     container_name: lab_db
     networks:
@@ -84,8 +83,9 @@ services:
       dockerfile: Dockerfile
     container_name: lab_backend
     networks:
-      - data_net
-      - app_net
+      data_net: {}
+      app_net:
+        ipv4_address: 172.29.240.20
     environment:
       ENVIRONMENT: production
       DEBUG: "false"
@@ -94,7 +94,7 @@ services:
       MFA_ENCRYPTION_KEY_PREVIOUS: ${MFA_ENCRYPTION_KEY_PREVIOUS:-}
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:?Must set explicit HTTPS ALLOWED_ORIGINS}
       RUN_MIGRATIONS: "false"
-      FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-172.16.0.0/12}
+      FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-172.29.240.10/32}
       DATABASE_URL: "postgresql+psycopg://bls_runtime:${POSTGRES_RUNTIME_PASSWORD:?Must set POSTGRES_RUNTIME_PASSWORD}@db:5432/lab_txn"
       APP_NAME: "${APP_NAME:-BLS-Track}"
       APP_VERSION: "${APP_VERSION:-1.2.0}"
@@ -137,7 +137,8 @@ services:
         VITE_API_URL: /api
     container_name: lab_frontend
     networks:
-      - app_net
+      app_net:
+        ipv4_address: 172.29.240.10
     depends_on:
       - backend
     ports:
@@ -152,6 +153,10 @@ networks:
   # Nginx and API share this network; API egress is needed for approved integrations.
   app_net:
     driver: bridge
+    ipam:
+      config:
+        - subnet: 172.29.240.0/24
+          gateway: 172.29.240.1
 
 volumes:
   pgdata:
