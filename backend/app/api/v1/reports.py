@@ -18,7 +18,7 @@ from reportlab.lib.units import mm
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFError, TTFont
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
-from sqlalchemy import func
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from app.api.deps import require_permission
@@ -28,6 +28,7 @@ from app.models.organization import Organization
 from app.models.transaction import Transaction
 from app.models.user import User
 from app.schemas.transaction import TransactionResponse
+from app.services.organization_access import data_access_scope
 
 router = APIRouter(prefix="/reports", tags=["التقارير"])
 logger = logging.getLogger(__name__)
@@ -50,6 +51,8 @@ _STATUS_LABELS_EN = {
 
 def _status_labels(lang: str) -> dict[str, str]:
     return _STATUS_LABELS_EN if lang == "en" else _STATUS_LABELS
+
+
 _PDF_FONT = "Helvetica"
 
 
@@ -61,14 +64,30 @@ def _end_datetime(value: date) -> datetime:
     return datetime.combine(value + timedelta(days=1), time.min, tzinfo=timezone.utc)
 
 
+def _apply_transaction_scope(query, db: Session, current_user: User):
+    """Limit report data to transactions involving the caller's permitted organizations."""
+    allowed_ids = data_access_scope(db, current_user)
+    if not allowed_ids:
+        return query.filter(Transaction.id.is_(None))
+    return query.filter(
+        or_(
+            Transaction.sender_organization_id.in_(allowed_ids),
+            Transaction.receiver_organization_id.in_(allowed_ids),
+        )
+    )
+
+
 def _query_transactions(
     db: Session,
     start_date: date | None,
     end_date: date | None,
     status: str,
     transaction_type: str,
+    current_user: User,
 ):
-    query = db.query(Transaction).order_by(Transaction.created_at.desc())
+    query = _apply_transaction_scope(
+        db.query(Transaction), db, current_user
+    ).order_by(Transaction.created_at.desc())
     if start_date:
         query = query.filter(Transaction.created_at >= _start_datetime(start_date))
     if end_date:
@@ -86,9 +105,10 @@ def _report_data(
     end_date: date | None,
     status: str,
     transaction_type: str,
+    current_user: User,
 ) -> dict[str, Any]:
     transactions = _query_transactions(
-        db, start_date, end_date, status, transaction_type
+        db, start_date, end_date, status, transaction_type, current_user
     ).all()
     by_status: dict[str, int] = {}
     by_type: dict[str, int] = {}
@@ -139,8 +159,8 @@ def _safe_filename_header(filename: str) -> dict[str, str]:
 def get_report_summary(
     start_date: date | None = Query(None, description="تاريخ البداية"),
     end_date: date | None = Query(None, description="تاريخ النهاية"),
-    status: str = Query("", description="الحالة"),
-    transaction_type: str = Query("", description="نوع المعاملة"),
+    status: str = Query(""),
+    transaction_type: str = Query(""),
     lang: str = Query("ar", pattern="^(ar|en)$"),
     current_user: User = Depends(require_permission("view_reports")),
     db: Session = Depends(get_db),
@@ -150,7 +170,7 @@ def get_report_summary(
 
         raise ValidationError("Start date must be before end date" if lang == "en" else "تاريخ البداية يجب أن يسبق تاريخ النهاية")
 
-    report = _report_data(db, start_date, end_date, status, transaction_type)
+    report = _report_data(db, start_date, end_date, status, transaction_type, current_user)
     report["summary"]["by_status"] = {
         key: report["summary"]["by_status"].get(key, 0) for key in _STATUS_LABELS
     } | {
@@ -173,10 +193,10 @@ def export_transactions_excel(
     status: str = Query(""),
     transaction_type: str = Query(""),
     lang: str = Query("ar", pattern="^(ar|en)$"),
-    _: User = Depends(require_permission("view_reports")),
+    current_user: User = Depends(require_permission("view_reports")),
     db: Session = Depends(get_db),
 ):
-    report = _report_data(db, start_date, end_date, status, transaction_type)
+    report = _report_data(db, start_date, end_date, status, transaction_type, current_user)
     labels = _status_labels(lang)
     workbook = Workbook()
     transactions_sheet = workbook.active
@@ -265,10 +285,10 @@ def export_transactions_pdf(
     status: str = Query(""),
     transaction_type: str = Query(""),
     lang: str = Query("ar", pattern="^(ar|en)$"),
-    _: User = Depends(require_permission("view_reports")),
+    current_user: User = Depends(require_permission("view_reports")),
     db: Session = Depends(get_db),
 ):
-    report = _report_data(db, start_date, end_date, status, transaction_type)
+    report = _report_data(db, start_date, end_date, status, transaction_type, current_user)
     labels = _status_labels(lang)
     font_name = _register_pdf_font()
     output = BytesIO()
@@ -357,12 +377,16 @@ async def get_governorate_report(
     current_user: User = Depends(require_permission("view_reports")),
     db: Session = Depends(get_db),
 ):
-    """Aggregate data across all institutions in a governorate."""
-    institutions = (
-        db.query(Organization)
-        .filter(Organization.governorate == governorate_name)
-        .all()
+    """Aggregate data only for institutions within the caller's organization scope."""
+    allowed_ids = data_access_scope(db, current_user)
+    institutions_query = db.query(Organization).filter(
+        Organization.governorate == governorate_name
     )
+    if not allowed_ids:
+        institutions_query = institutions_query.filter(Organization.id.is_(None))
+    else:
+        institutions_query = institutions_query.filter(Organization.id.in_(allowed_ids))
+    institutions = institutions_query.all()
     if not institutions:
         return {
             "governorate": governorate_name,
@@ -371,12 +395,24 @@ async def get_governorate_report(
         }
 
     institution_ids = [str(inst.id) for inst in institutions]
+    transaction_query = db.query(
+        Transaction.sender_organization_id, func.count(Transaction.id)
+    ).filter(
+        Transaction.created_at >= _start_datetime(start_date),
+        Transaction.created_at < _end_datetime(end_date),
+    )
+    if not allowed_ids:
+        transaction_query = transaction_query.filter(Transaction.id.is_(None))
+    else:
+        transaction_query = transaction_query.filter(
+            or_(
+                Transaction.sender_organization_id.in_(allowed_ids),
+                Transaction.receiver_organization_id.in_(allowed_ids),
+            )
+        )
     transaction_counts = (
-        db.query(Transaction.sender_organization_id, func.count(Transaction.id))
-        .filter(
-            Transaction.sender_organization_id.in_(institution_ids),
-            Transaction.created_at >= _start_datetime(start_date),
-            Transaction.created_at < _end_datetime(end_date),
+        transaction_query.filter(
+            Transaction.sender_organization_id.in_(institution_ids)
         )
         .group_by(Transaction.sender_organization_id)
         .all()
