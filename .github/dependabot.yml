@@ -1,66 +1,100 @@
 version: 2
+# Keep GitHub-managed default labels; custom labels are intentionally omitted
+# so Dependabot can apply/create its standard dependency and ecosystem labels.
 updates:
   - package-ecosystem: pip
-    directory: /backend
+    directory: "/backend"
     schedule:
       interval: weekly
-      day: sunday
-      time: "04:00"
-      timezone: Asia/Baghdad
-    open-pull-requests-limit: 5
-    groups:
-      backend-patch-minor:
-        update-types:
-          - patch
-          - minor
-
-  - package-ecosystem: pip
-    directory: /
-    schedule:
-      interval: weekly
-      day: sunday
-      time: "04:30"
-      timezone: Asia/Baghdad
-    open-pull-requests-limit: 3
-    groups:
-      desktop-patch-minor:
-        update-types:
-          - patch
-          - minor
-
-  - package-ecosystem: npm
-    directory: /frontend
-    schedule:
-      interval: weekly
-      day: sunday
-      time: "05:00"
-      timezone: Asia/Baghdad
-    open-pull-requests-limit: 5
-    groups:
-      frontend-patch-minor:
-        update-types:
-          - patch
-          - minor
-
-  - package-ecosystem: docker
-    directory: /
-    schedule:
-      interval: weekly
-      day: sunday
-      time: "05:30"
-      timezone: Asia/Baghdad
-    open-pull-requests-limit: 3
-
-  - package-ecosystem: github-actions
-    directory: /
-    schedule:
-      interval: weekly
-      day: sunday
+      day: monday
       time: "06:00"
       timezone: Asia/Baghdad
     open-pull-requests-limit: 3
     groups:
-      actions-patch-minor:
+      backend-minor-and-patch:
         update-types:
-          - patch
           - minor
+          - patch
+
+  - package-ecosystem: pip
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:20"
+      timezone: Asia/Baghdad
+    open-pull-requests-limit: 3
+    groups:
+      desktop-minor-and-patch:
+        update-types:
+          - minor
+          - patch
+
+  - package-ecosystem: npm
+    directory: "/frontend"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:40"
+      timezone: Asia/Baghdad
+    open-pull-requests-limit: 3
+    groups:
+      frontend-minor-and-patch:
+        update-types:
+          - minor
+          - patch
+
+  - package-ecosystem: pip
+    directory: "/device_bridge"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "07:00"
+      timezone: Asia/Baghdad
+    open-pull-requests-limit: 3
+    groups:
+      device-bridge-minor-and-patch:
+        update-types:
+          - minor
+          - patch
+
+  - package-ecosystem: docker
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "07:20"
+      timezone: Asia/Baghdad
+    open-pull-requests-limit: 3
+
+  - package-ecosystem: docker
+    directory: "/backend"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "08:00"
+      timezone: Asia/Baghdad
+    open-pull-requests-limit: 3
+
+  - package-ecosystem: docker
+    directory: "/frontend"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "08:20"
+      timezone: Asia/Baghdad
+    open-pull-requests-limit: 3
+
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "07:40"
+      timezone: Asia/Baghdad
+    open-pull-requests-limit: 3
+    groups:
+      github-actions-minor-and-patch:
+        update-types:
+          - minor
+          - patch
