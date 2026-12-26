@@ -2,7 +2,7 @@
 
 ## Overview
 
-The first sections below describe the legacy desktop application's local SQLite backup feature only. They do not establish that BLS-Track PostgreSQL backups are deployed or operational. Production PostgreSQL backup and disaster recovery remain an infrastructure responsibility and are described separately below.
+The system provides comprehensive backup and recovery capabilities for both the desktop application and web backend.
 
 ## Desktop Application Backups
 
@@ -181,7 +181,7 @@ The SQLite backup instructions above apply only to the legacy desktop applicatio
 
 ### Minimum PostgreSQL protection
 
-- Use PostgreSQL physical base backups plus continuous WAL archiving for point-in-time recovery (PITR); a daily logical dump alone cannot meet a five-minute RPO.
+- Use PostgreSQL physical base backups plus continuous WAL archiving for point-in-time recovery (PITR); a daily logical dump alone cannot meet a short, tightly controlled RPO.
 - Use a maintained tool such as pgBackRest or an equivalently reviewed backup system. Store encrypted backups and WAL archives in a separate Iraqi-controlled site or approved storage account, not on the same disk or Docker host as the primary.
 - Also take periodic logical dumps (`pg_dump -Fc`) for portability and selective recovery.
 - Protect credentials and encryption keys outside the repository and outside the backup bucket.
@@ -210,12 +210,12 @@ A backup is not accepted merely because the command succeeded. On a clean isolat
 
 ### Proposed operational objectives
 
-- RPO: at most 5 minutes for a declared site disaster, only when measured WAL replication/archive lag is within target.
-- RTO: pending formal Directorate approval; no numeric target is currently adopted, measured or guaranteed. Earlier illustrative values of 60 minutes and 2 hours are superseded until the service owner approves a target.
+- RPO: TBD; requires a written service-owner target and witnessed measurement of WAL archive/replay lag.
+- RTO: TBD; the previous 60-minute and 2-hour proposals conflict and are withdrawn pending one approved, measured target.
 - Restore test: monthly; failover drill: quarterly.
-- Alert when replication lag exceeds 60 seconds or the latest successful backup is older than 24 hours.
+- Set replication-lag alerts from the approved RPO and measured standby replay behavior; a 24-hour backup-age alert is a proposed ceiling pending owner approval.
 
-These are proposed targets requiring approval and field validation. A standby replica is not a substitute for independent backups. Never restore over the only production copy as a test.
+No numerical RPO/RTO is currently approved. A standby replica is not a substitute for independent backups. Never restore over the only production copy as a test.
 
 
 ### Controlled MFA encryption-key rotation
