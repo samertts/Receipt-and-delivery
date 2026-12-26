@@ -9,8 +9,6 @@ on:
       - "release/**"
       - "chore/**"
       - "fix/**"
-      - "integration/**"
-      - "release/**"
   pull_request:
   schedule:
     - cron: "17 3 * * 1"
