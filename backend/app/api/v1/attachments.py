@@ -7,6 +7,7 @@ import uuid
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.api.deps import require_permission
@@ -15,6 +16,7 @@ from app.db.session import get_db
 from app.models.attachment import Attachment
 from app.models.transaction import Transaction
 from app.models.user import User
+from app.services.organization_access import data_access_scope
 
 router = APIRouter(prefix="/attachments", tags=["المرفقات"])
 
@@ -40,17 +42,30 @@ def _detect_content_type(header: bytes) -> str | None:
     return None
 
 
+def _transaction_scope_filter(query, db: Session, user: User):
+    """Restrict attachment operations to transactions involving the user's scope."""
+    allowed_ids = data_access_scope(db, user)
+    if not allowed_ids:
+        return query.filter(Transaction.id.is_(None))
+    return query.filter(
+        or_(
+            Transaction.sender_organization_id.in_(allowed_ids),
+            Transaction.receiver_organization_id.in_(allowed_ids),
+        )
+    )
+
+
 async def _save_upload_to_disk(file: UploadFile) -> tuple[Path, int, str, str]:
     """Stream an upload to a private temporary file before validating and renaming it."""
     UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
     temporary_path: Path | None = None
-    digest = hashlib.sha256()
-    header = b""
-    size = 0
     fd, temporary_name = tempfile.mkstemp(prefix="upload-", suffix=".tmp", dir=UPLOAD_DIR)
     temporary_path = Path(temporary_name)
     try:
         with os.fdopen(fd, "wb") as stream:
+            digest = hashlib.sha256()
+            header = b""
+            size = 0
             while chunk := await file.read(CHUNK_SIZE):
                 if not header:
                     header = chunk[:8]
@@ -89,7 +104,11 @@ async def upload_attachment(
     current_user: User = Depends(require_permission("create_transaction")),
     db: Session = Depends(get_db),
 ):
-    transaction = db.query(Transaction).filter(Transaction.id == transaction_id).first()
+    transaction = _transaction_scope_filter(
+        db.query(Transaction).filter(Transaction.id == transaction_id),
+        db,
+        current_user,
+    ).first()
     if not transaction:
         raise HTTPException(status_code=404, detail="المعاملة غير موجودة")
 
@@ -126,7 +145,12 @@ async def download_attachment(
     current_user: User = Depends(require_permission("view_transactions")),
     db: Session = Depends(get_db),
 ):
-    attachment = db.query(Attachment).filter(Attachment.id == attachment_id).first()
+    attachment = (
+        db.query(Attachment)
+        .join(Transaction, Attachment.transaction_id == Transaction.id)
+        .filter(Attachment.id == attachment_id)
+    )
+    attachment = _transaction_scope_filter(attachment, db, current_user).first()
     if not attachment:
         raise HTTPException(status_code=404, detail="المرفق غير موجود")
 
