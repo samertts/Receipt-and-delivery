@@ -26,14 +26,14 @@ Provisional service objectives for the pilot:
 | Measure | Target | Evidence required |
 |---|---:|---|
 | Recovery point objective (RPO) | <= 5 minutes | measured WAL/archive lag during failure exercise |
-| Recovery time objective (RTO) | <= 60 minutes | timed failover and service validation |
+| Recovery time objective (RTO) | Pending formal approval | timed failover against the approved target; no numeric target is currently adopted or verified |
 | Backup freshness | <= 24 hours for full backup, continuous WAL archive | automated backup and archive monitoring |
 | Restore exercise | monthly | successful isolated restore report |
 | Primary availability | 99.9% monthly target | monitored service-level report; not yet achieved or certified |
 
 These are acceptance targets, not current service guarantees. The Directorate must approve final RPO/RTO based on its network, power and staffing capability.
 
-**Unresolved target mismatch:** this document proposes an RTO of 60 minutes, while `DEPLOYMENT.md` proposes 2 hours. The service owner must select and approve one target before production acceptance; neither value is currently measured or guaranteed.
+**RTO decision status:** the earlier illustrative values of 60 minutes and 2 hours are both superseded. No numeric RTO is currently adopted, approved or measured. The Directorate service owner must formally approve one RTO after the primary/secondary topology and network capacity are established; production acceptance remains blocked until a timed recovery exercise proves that target.
 
 ### Backup policy
 
