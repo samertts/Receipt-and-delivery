@@ -938,21 +938,39 @@ def test_collection_to_lab_limit_is_not_applied_at_intermediate_sector(
     assert rejected_sector_decision.status_code == 403
 
 
-def test_specimen_type_catalog_returns_reference_acceptance_rules(client, supervisor_token):
-    created = client.post(
+def test_global_specimen_catalog_is_readable_but_only_admin_writable(
+    client, supervisor_token, admin_token, db
+):
+    payload = {
+        "code": "BLS-CULTURE-01",
+        "name": "عينة زرع تجريبية",
+        "category": "microbiology",
+        "matrix": "clinical_specimen",
+        "container_type": "sterile_container",
+        "handling_instructions": "تطبق تعليمات المختبر المعتمدة",
+        "acceptance_rules": {"policy_reference": "LAB-SOP-001", "version": "1"},
+    }
+    supervisor_write = client.post(
         "/api/bls/specimen-types",
-        json={
-            "code": "BLS-CULTURE-01",
-            "name": "عينة زرع تجريبية",
-            "category": "microbiology",
-            "matrix": "clinical_specimen",
-            "container_type": "sterile_container",
-            "handling_instructions": "تطبق تعليمات المختبر المعتمدة",
-            "acceptance_rules": {"policy_reference": "LAB-SOP-001", "version": "1"},
-        },
+        json=payload,
         headers=_headers(supervisor_token),
     )
+    assert supervisor_write.status_code == 403
+
+    created = client.post(
+        "/api/bls/specimen-types",
+        json=payload,
+        headers=_headers(admin_token),
+    )
     assert created.status_code == 201
+    from app.models.audit_log import AuditLog
+    creation_audit = db.query(AuditLog).filter(
+        AuditLog.action_type == "specimen_type_created"
+    ).first()
+    assert creation_audit is not None
+    assert creation_audit.user_id is not None
+    assert "BLS-CULTURE-01" in creation_audit.changes_json
+
     listed = client.get("/api/bls/specimen-types", headers=_headers(supervisor_token))
     assert listed.status_code == 200
     row = next(x for x in _unwrap(listed) if x["code"] == "BLS-CULTURE-01")
@@ -1071,7 +1089,9 @@ def test_missing_specimen_can_be_recovered_with_audited_handover(
     assert _unwrap(replay)["status"] == "quarantined"
 
 
-def test_specimen_type_can_be_deactivated_without_deleting_history(client, supervisor_token):
+def test_global_specimen_type_status_changes_require_central_admin(
+    client, supervisor_token, admin_token, db
+):
     created = client.post(
         "/api/bls/specimen-types",
         json={
@@ -1083,24 +1103,39 @@ def test_specimen_type_can_be_deactivated_without_deleting_history(client, super
             "handling_instructions": "تعليمات معتمدة للاختبار",
             "acceptance_rules": {"policy_reference": "SOP-URINE-01"},
         },
-        headers=_headers(supervisor_token),
+        headers=_headers(admin_token),
     )
     assert created.status_code == 201
     type_id = _unwrap(created)["id"]
-    deactivated = client.patch(
+
+    denied = client.patch(
         f"/api/bls/specimen-types/{type_id}/status",
         json={"is_active": False},
         headers=_headers(supervisor_token),
     )
+    assert denied.status_code == 403
+
+    deactivated = client.patch(
+        f"/api/bls/specimen-types/{type_id}/status",
+        json={"is_active": False},
+        headers=_headers(admin_token),
+    )
     assert deactivated.status_code == 200
     assert _unwrap(deactivated)["is_active"] is False
+    from app.models.audit_log import AuditLog
+    status_audit = db.query(AuditLog).filter(
+        AuditLog.action_type == "specimen_type_status_changed"
+    ).first()
+    assert status_audit is not None
+    assert '"is_active_before": true' in status_audit.changes_json
+    assert '"is_active_after": false' in status_audit.changes_json
     listed = client.get("/api/bls/specimen-types", headers=_headers(supervisor_token))
     row = next(x for x in _unwrap(listed) if x["id"] == type_id)
     assert row["is_active"] is False
     reactivated = client.patch(
         f"/api/bls/specimen-types/{type_id}/status",
         json={"is_active": True},
-        headers=_headers(supervisor_token),
+        headers=_headers(admin_token),
     )
     assert reactivated.status_code == 200
     assert _unwrap(reactivated)["is_active"] is True

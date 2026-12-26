@@ -21,6 +21,7 @@ from reportlab.lib.utils import ImageReader
 from reportlab.pdfgen import canvas
 
 from app.api.deps import require_permission
+from app.core.audit import log_audit
 from app.core.exceptions import ConflictError, ForbiddenError, NotFoundError, ValidationError
 from app.db.session import get_db
 from app.domain.specimen_workflow import (
@@ -346,6 +347,7 @@ def list_specimen_types(
 @router.post("/specimen-types", status_code=201)
 def create_specimen_type(
     payload: SpecimenTypeCreate,
+    request: Request,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_permission("manage_specimen_catalog")),
 ):
@@ -367,7 +369,24 @@ def create_specimen_type(
         created_by=str(current_user.id),
     )
     db.add(row)
-    db.commit()
+    db.flush()
+    log_audit(
+        user_id=str(current_user.id),
+        action_type="specimen_type_created",
+        request=request,
+        details=f"Created global specimen type {row.code}.",
+        changes_json=json.dumps(
+            {
+                "specimen_type_id": str(row.id),
+                "code": row.code,
+                "category": row.category,
+                "matrix": row.matrix,
+            },
+            ensure_ascii=False,
+            sort_keys=True,
+        ),
+        db=db,
+    )
     db.refresh(row)
     return {"id": str(row.id), "code": row.code, "name": row.name}
 
@@ -376,6 +395,7 @@ def create_specimen_type(
 def update_specimen_type_status(
     type_id: str,
     payload: SpecimenTypeStatusUpdate,
+    request: Request,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_permission("manage_specimen_catalog")),
 ):
@@ -384,8 +404,27 @@ def update_specimen_type_status(
     ).with_for_update().first()
     if not row:
         raise NotFoundError("نوع العينة غير موجود")
-    row.is_active = payload.is_active
-    db.commit()
+    previous_status = bool(row.is_active)
+    next_status = bool(payload.is_active)
+    if previous_status != next_status:
+        row.is_active = next_status
+        log_audit(
+            user_id=str(current_user.id),
+            action_type="specimen_type_status_changed",
+            request=request,
+            details=f"Changed global specimen type {row.code} active status.",
+            changes_json=json.dumps(
+                {
+                    "specimen_type_id": str(row.id),
+                    "code": row.code,
+                    "is_active_before": previous_status,
+                    "is_active_after": next_status,
+                },
+                ensure_ascii=False,
+                sort_keys=True,
+            ),
+            db=db,
+        )
     db.refresh(row)
     return {
         "id": str(row.id),
