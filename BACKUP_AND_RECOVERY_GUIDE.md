@@ -181,7 +181,7 @@ The SQLite backup instructions above apply only to the legacy desktop applicatio
 
 ### Minimum PostgreSQL protection
 
-- Use PostgreSQL physical base backups plus continuous WAL archiving for point-in-time recovery (PITR); a daily logical dump alone cannot meet a five-minute RPO.
+- Use PostgreSQL physical base backups plus continuous WAL archiving for point-in-time recovery (PITR); a daily logical dump alone cannot meet a short, tightly controlled RPO.
 - Use a maintained tool such as pgBackRest or an equivalently reviewed backup system. Store encrypted backups and WAL archives in a separate Iraqi-controlled site or approved storage account, not on the same disk or Docker host as the primary.
 - Also take periodic logical dumps (`pg_dump -Fc`) for portability and selective recovery.
 - Protect credentials and encryption keys outside the repository and outside the backup bucket.
