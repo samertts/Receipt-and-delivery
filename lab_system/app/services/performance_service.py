@@ -48,17 +48,20 @@ def _get_process_memory_mb() -> float:
         except (AttributeError, OSError, TypeError):
             pass
 
+    # Prefer current RSS. resource.getrusage().ru_maxrss is a historical
+    # high-water mark on Unix, not current resident memory; using it made
+    # later tests report memory retained by earlier, unrelated test cases.
     try:
-        import resource
+        import psutil
 
-        usage = resource.getrusage(resource.RUSAGE_SELF)
-        divisor = 1024 * 1024 if sys.platform == "darwin" else 1024
-        return usage.ru_maxrss / divisor
+        return psutil.Process(os.getpid()).memory_info().rss / (1024 * 1024)
     except (ImportError, AttributeError, OSError):
         try:
-            import psutil
+            import resource
 
-            return psutil.Process().memory_info().rss / (1024 * 1024)
+            usage = resource.getrusage(resource.RUSAGE_SELF)
+            divisor = 1024 * 1024 if sys.platform == "darwin" else 1024
+            return usage.ru_maxrss / divisor
         except (ImportError, AttributeError, OSError):
             return 0.0
 
