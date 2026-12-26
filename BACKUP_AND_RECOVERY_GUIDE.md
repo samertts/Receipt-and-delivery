@@ -210,12 +210,12 @@ A backup is not accepted merely because the command succeeded. On a clean isolat
 
 ### Proposed operational objectives
 
-- RPO: at most 5 minutes for a declared site disaster, only when measured WAL replication/archive lag is within target.
-- RTO: at most 2 hours for central-site failover.
+- RPO: TBD; requires a written service-owner target and witnessed measurement of WAL archive/replay lag.
+- RTO: TBD; the previous 60-minute and 2-hour proposals conflict and are withdrawn pending one approved, measured target.
 - Restore test: monthly; failover drill: quarterly.
-- Alert when replication lag exceeds 60 seconds or the latest successful backup is older than 24 hours.
+- Set replication-lag alerts from the approved RPO and measured standby replay behavior; a 24-hour backup-age alert is a proposed ceiling pending owner approval.
 
-These are proposed targets requiring approval and field validation. A standby replica is not a substitute for independent backups. Never restore over the only production copy as a test.
+No numerical RPO/RTO is currently approved. A standby replica is not a substitute for independent backups. Never restore over the only production copy as a test.
 
 
 ### Controlled MFA encryption-key rotation
