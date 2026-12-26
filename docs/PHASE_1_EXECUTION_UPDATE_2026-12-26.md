@@ -56,3 +56,69 @@ The code/CI work above is progress, not full Phase 1 closure. These gates remain
 **Phase 2 remains NOT STARTED.** PR #64 is a planning artifact only. No MFA redesign, schema change, secret rotation, infrastructure change, or deployment under Phase 2 is authorized by this update.
 
 Stop Phase 1 work only after every applicable acceptance gate above is evidenced and the final report identifies any external approvals that cannot be completed from GitHub alone.
+
+
+## Phase 1 continuation — 2026-12-26
+
+**Current integration head:** `149e7a9e88fb82102b7a41d74124904ed584b03e`.
+**Exact-head CI:** [run 51909743518](https://github.com/samertts/Receipt-and-delivery/actions/runs/51909743518) completed successfully on this exact integration head: lint, frontend, backend, tests, Container Build and Compose Validation, and quality all passed.
+
+### Additional repository audit and corrections
+- Production Compose now explicitly selects the mounted PostgreSQL configuration file; a bind mount alone did not activate it.
+- The application version fallback and environment templates now match `VERSION=1.2.0`.
+- Deployment documentation now reflects Node 24, PostgreSQL 16.16 and Valkey 9.2.2.
+- RTO references no longer conflict: 60-minute and 2-hour examples are superseded; the Directorate must approve one measured target.
+- The backup guide now clearly separates the legacy desktop SQLite backup feature from an actually deployed BLS PostgreSQL backup/DR service.
+- A separate Draft PR #73 hardens `.gitignore` so local `.env.*` files, alternate `*.env` files, local database backups and private-key material are ignored while the two example environment templates remain tracked.
+
+### Current isolated PR state
+- PR #34 trusted-proxy hardening — rebased on the integration head; current-head CI run 51910235212.
+- PR #35 report/attachment tenant isolation — rebased on the integration head; current-head CI run 51910251589.
+- PR #36 national deployment documentation — rebased on the integration head; current-head CI run 51910268278.
+- PR #71 frontend-only UI extraction from stale PR #25 — rebased on the integration head; current-head CI run 51910289234.
+- PR #25 remains Draft and non-mergeable. Its frontend-only changes were isolated in PR #71; its remaining mixed backend/API/authorization/docs scope is not safe to merge as one unit.
+- PR #57's audit migration correction passed all six jobs on its corrected head, but it remains on the older UI branch and is not integrated.
+- PR #44 and PR #56 remain Draft on the older UI branch. PR #64 remains a planning-only Phase 2 document.
+
+### Phase 1 remains open
+The exact integration-head CI gate is now satisfied. Remaining acceptance gates require owner or real-world evidence:
+1. Configure branch protection/ruleset on `main`. The repository currently reports `protected=false` and an empty rulesets list; the connected GitHub integration cannot write this setting.
+2. Add deprecation/security warnings directly to the public historical GitHub release pages. Their current descriptions are empty; preserve the binaries, metadata and checksums, do not delete them.
+3. Approve the formal exclusion of the legacy PySide6/SQLite client from BLS production data handling, or authorize a complete encryption/migration/recovery programme. The safe recommendation is temporary exclusion.
+4. Provision a physically separate Iraqi recovery site and prove encrypted backup, WAL/archive/replication, fencing, restore, failover and a single approved RPO/RTO.
+5. Obtain written PHC and NBS/DBS clinical/public-health form approval.
+6. Run and sign off a supervised synthetic-data pilot on actual target devices, barcode printers/scanners, weak networks and power-loss scenarios.
+7. Close the remaining security findings in Issue #24.
+
+**Phase 2 remains NOT STARTED.** No new MFA/session/IDOR implementation, secret rotation, infrastructure deployment, production migration or release has been performed in this continuation.
+
+## Superseding status — 2026-12-26 (latest integration update)
+
+**Current integration head:** `260dd5cf72090e80e2eadd23443db51350f416f8`.
+**Exact-head CI:** [push run 51911306845](https://github.com/samertts/Receipt-and-delivery/actions/runs/51911306845) and [PR run 51911311411](https://github.com/samertts/Receipt-and-delivery/actions/runs/51911311411) both passed all six jobs on this exact head.
+
+### Latest repository state
+- The integration branch includes the Phase 1 field-acceptance checklist and PostgreSQL backup/DR runbook. These are planning/acceptance documents only; they do not provision infrastructure or constitute signed clinical/field acceptance.
+- Runtime documentation is being aligned to Node 24, PostgreSQL 16.16 and Valkey 9.2.2. The previous 60-minute and 2-hour RTO examples are superseded; no numerical RPO/RTO is approved.
+- PR #73 adds `.gitignore` protections and this report/control-center refresh. Its earlier head passed all six CI jobs; this updated head is rebased onto the latest integration commit and requires fresh CI.
+- PR #74 adds CodeQL, Dependabot and OpenSSF Scorecard and removes the direct-push dependency lock refresh workflow. CodeQL completed Python, JavaScript/TypeScript and GitHub Actions analysis on its prior head; the rebased head requires fresh validation.
+- PR #34 current head `8803cae26f1f8e21b2e9db07fb22e24822f264ca`, run 51912229615 in progress.
+- PR #35 current head `1d0ea73d5c1e1e876e649da7a42bbc34ebe63310`, run 51912240834 in progress.
+- PR #36 current head `fb50cb44ca4900da431087b9ab03ea7b84e43238`, run 51912273870 in progress.
+- PR #71 current head `3de75ab5c8c2a6f57e5fb03de92970622d9e4571`, run 51912284041 in progress.
+- PR #25 remains mixed-scope and non-mergeable. Its frontend-only portion is isolated in PR #71; remaining backend/API/security/docs changes require separate review.
+
+### Main ruleset correction
+The earlier snapshot saying that `main` was unprotected is superseded. GitHub now reports `main.protected=true` with active ruleset `BLS-MAIN-PROTECTION` (ID 30544680). It blocks deletion/non-fast-forward updates, requires strict CI checks and CodeQL scanning, dismisses stale approvals, resolves review threads, requires linear history, allows squash-only merges, and has no bypass actors. **However, `required_approving_review_count=0`; the owner must set it to 1 independent approval before any merge.**
+
+### Phase 1 remains OPEN
+Outstanding owner/real-world gates:
+1. Set the ruleset's required independent approvals to 1.
+2. Add visible deprecation/security warnings directly to the public GitHub release pages for historical Windows assets; preserve binaries, checksums and metadata.
+3. Approve temporary exclusion of the legacy PySide6/SQLite client from BLS production data handling, or authorize a complete encryption/recovery programme. Temporary exclusion remains the safer recommendation.
+4. Provision a separate Iraqi recovery site and prove encrypted backups, WAL/archive/replication, fencing, restore/failover, and one approved RPO/RTO.
+5. Obtain written clinical/public-health approval for PHC and NBS/DBS forms.
+6. Complete a supervised synthetic-data pilot on actual target devices, printers/scanners, weak networks and power-loss scenarios.
+7. Resolve the remaining mixed-scope PR #25 backend/API review and close the remaining findings in Issue #24.
+
+**Phase 2 remains NOT STARTED.** No PR merge, production deployment, production migration, real health-data use, or Phase 2 implementation has occurred in this continuation.

@@ -30,14 +30,14 @@ sudo apt install -y \
     nginx \
     certbot python3-certbot-nginx \
     ufw \
-    redis-server \
+
     libpq-dev
 ```
 
-### Node.js 20 LTS
+### Node.js 24
 
 ```bash
-curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -
+curl -fsSL https://deb.nodesource.com/setup_24.x | sudo -E bash -
 sudo apt install -y nodejs
 node --version
 npm --version
@@ -51,13 +51,16 @@ sudo apt install -y python3.12 python3.12-venv  # or use system Python 3.10
 
 ---
 
+The production Compose profile uses Valkey 9.2.2. For bare-metal deployments, use Valkey 9.2.x from a trusted package source, require authentication, and keep it on a private data network; do not expose it publicly.
+
 ## 2. Quick Start (Docker Compose — Production)
 
 The production stack uses `docker-compose.prod.yml` with:
 
 | Service | Image | Role |
 |---|---|---|
-| `db` | `postgres:16-alpine` | PostgreSQL with tuned config |
+| `db` | `postgres:16.16-alpine` | PostgreSQL with tuned config |
+| `valkey` | `valkey/valkey:9.2.2-alpine` | Authenticated cache/rate-limit store on private data network |
 | `backend` | Custom `backend/Dockerfile` | FastAPI via uvicorn; production schema changes are applied by a separate one-shot migration service |
 | `frontend` | Custom `frontend/Dockerfile` | Multi‑stage build: Vite produces static files → nginx:alpine serves them + proxies `/api/` to backend |
 
@@ -813,13 +816,13 @@ The proposed target architecture is one central production site and one physical
 | Measure | Initial target |
 |---|---:|
 | RPO for a declared site disaster | TBD — not approved; set after measured replication/restore tests |
-| RTO for central-site failover | TBD — not approved; resolve prior 60-minute vs 2-hour conflict |
+| RTO for central-site failover | TBD — no numerical target approved; prior proposals superseded |
 | Backup restore exercise | Monthly |
 | Full failover exercise | Quarterly |
 | Replication lag alert | Set from the approved RPO and measured standby replay behavior |
 | Backup age alert | 24 hours |
 
-No numerical RPO/RTO is approved or guaranteed. The prior 2-hour RTO proposal conflicts with a 60-minute value in `docs/BLS_TRACK_OPERATIONS.md`; both are withdrawn until the service owner approves one measured target. Backup/failover cadence and alert thresholds must also be approved against actual Iraqi site capacity. If replay lag exceeds the approved RPO, protection must be marked degraded; never claim zero data loss.
+No numerical RPO/RTO is approved or guaranteed. The previous 60-minute and 2-hour examples are superseded and are not commitments. The service owner must approve one RPO/RTO pair after site/network capacity and timed restore/failover drills. Backup/failover cadence and alert thresholds must also be approved against actual Iraqi site capacity. If replay lag exceeds the approved RPO, protection must be marked degraded; never claim zero data loss.
 
 ### Controlled deployment and failover
 
