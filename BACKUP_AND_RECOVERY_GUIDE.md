@@ -2,7 +2,7 @@
 
 ## Overview
 
-The system provides comprehensive backup and recovery capabilities for both the desktop application and web backend.
+The first sections below describe the legacy desktop application's local SQLite backup feature only. They do not establish that BLS-Track PostgreSQL backups are deployed or operational. Production PostgreSQL backup and disaster recovery remain an infrastructure responsibility and are described separately below.
 
 ## Desktop Application Backups
 
@@ -211,7 +211,7 @@ A backup is not accepted merely because the command succeeded. On a clean isolat
 ### Proposed operational objectives
 
 - RPO: at most 5 minutes for a declared site disaster, only when measured WAL replication/archive lag is within target.
-- RTO: at most 2 hours for central-site failover.
+- RTO: pending formal Directorate approval; no numeric target is currently adopted, measured or guaranteed. Earlier illustrative values of 60 minutes and 2 hours are superseded until the service owner approves a target.
 - Restore test: monthly; failover drill: quarterly.
 - Alert when replication lag exceeds 60 seconds or the latest successful backup is older than 24 hours.
 
