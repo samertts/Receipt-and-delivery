@@ -314,12 +314,13 @@ class TestSeedDefaultUsers:
 
         _db_mod.get_conn = cls._original_get_conn
 
-    def test_seed_users_creates_admin(self):
+    def test_seed_users_creates_admin(self, monkeypatch):
         from lab_system.app.services.user_service import (
             seed_default_users,
         )
         from lab_system.app.database import db as _db
 
+        monkeypatch.setenv("LAB_ADMIN_PASSWORD", "SeedAdmin@123")
         result = seed_default_users()
         assert result is True
         with _db.get_conn() as conn:
@@ -327,4 +328,9 @@ class TestSeedDefaultUsers:
             assert row is not None
             assert row["role"] == "Admin"
             assert row["status"] == "Active"
-            assert row["password_changed_at"] != ""
+            # First-run bootstrap credentials are temporary; force the admin
+            # to rotate the password on first successful sign-in.
+            assert row["password_changed_at"] == ""
+            from lab_system.app.services.user_service import needs_password_change
+
+            assert needs_password_change(dict(row)) is True

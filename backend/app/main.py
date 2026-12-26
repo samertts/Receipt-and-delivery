@@ -14,6 +14,7 @@ from app.api.v1 import (
     notifications,
     organizations,
     reports,
+    specimens,
     sync,
     transactions,
     users,
@@ -22,23 +23,15 @@ from app.core.config import settings
 from app.core.exceptions import AppException
 from app.core.logging import logger, setup_logging
 from app.core.response_envelope import wrap_response, error_response
-from app.core.security import rate_limit_middleware
+from app.core.security import RedisRateLimiter, api_rate_limiter, rate_limit_middleware
 
 
 ENVELOPE_EXCLUDE_PATHS = {
-    "/api/docs",
-    "/api/redoc",
-    "/api/openapi.json",
-    "/api/health",
-    "/api/health/live",
-    "/api/health/ready",
-    "/api/health/version",
-    "/api/health/dependencies",
-    "/api/v1/health",
-    "/api/v1/health/live",
-    "/api/v1/health/ready",
-    "/api/v1/health/version",
-    "/api/v1/health/dependencies",
+    "/api/docs", "/api/redoc", "/api/openapi.json",
+    "/api/health", "/api/health/live", "/api/health/ready",
+    "/api/health/version", "/api/health/dependencies",
+    "/api/v1/health", "/api/v1/health/live", "/api/v1/health/ready",
+    "/api/v1/health/version", "/api/v1/health/dependencies",
 }
 
 
@@ -46,6 +39,9 @@ ENVELOPE_EXCLUDE_PATHS = {
 async def lifespan(_app: FastAPI):
     setup_logging(level=settings.log_level)
     logger.info(f"Starting {settings.app_name} v{settings.app_version}")
+    if isinstance(api_rate_limiter, RedisRateLimiter):
+        api_rate_limiter.ping()
+        logger.info("Shared API rate-limit store is healthy")
     if "lab_user:lab_pass" in settings.database_url:
         logger.warning(
             "Default database credentials detected in database_url. "
@@ -165,6 +161,7 @@ app.include_router(attachments.router, prefix="/api")
 app.include_router(dashboard.router, prefix="/api")
 app.include_router(notifications.router, prefix="/api")
 app.include_router(reports.router, prefix="/api")
+app.include_router(specimens.router, prefix="/api")
 
 app.include_router(auth.router, prefix="/api/v1")
 app.include_router(users.router, prefix="/api/v1")
@@ -176,5 +173,6 @@ app.include_router(attachments.router, prefix="/api/v1")
 app.include_router(dashboard.router, prefix="/api/v1")
 app.include_router(notifications.router, prefix="/api/v1")
 app.include_router(reports.router, prefix="/api/v1")
+app.include_router(specimens.router, prefix="/api/v1")
 app.include_router(health.router, prefix="/api")
 app.include_router(health.router, prefix="/api/v1")

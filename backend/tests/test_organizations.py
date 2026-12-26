@@ -1,8 +1,43 @@
+from app.models.organization import Organization
+from app.models.user import User
+from app.services.security import hash_password
+
+
 def _unwrap(body: dict) -> dict:
     return body.get("data", body)
 
 
 class TestOrganizations:
+    def test_supervisor_search_only_returns_organizations_in_scope(self, client, db):
+        root = Organization(name="Search Root", code="SEARCH-ROOT", status="active")
+        outside = Organization(name="Search Outside", code="SEARCH-OUT", status="active")
+        db.add_all([root, outside])
+        db.flush()
+        supervisor = User(
+            username="search-supervisor",
+            full_name="Search Supervisor",
+            password_hash=hash_password("Search@123"),
+            role="supervisor",
+            status="active",
+            organization_id=str(root.id),
+        )
+        db.add(supervisor)
+        db.commit()
+        login = client.post(
+            "/api/v1/auth/login",
+            json={"username": "search-supervisor", "password": "Search@123"},
+        )
+        assert login.status_code == 200
+        body = login.json().get("data", login.json())
+        headers = {"Authorization": "Bearer " + body["access_token"]}
+
+        allowed = client.get("/api/organizations?q=Search%20Root", headers=headers)
+        denied = client.get("/api/organizations?q=Search%20Outside", headers=headers)
+        assert allowed.status_code == 200
+        assert denied.status_code == 200
+        assert any(item["code"] == "SEARCH-ROOT" for item in allowed.json()["data"])
+        assert not any(item["code"] == "SEARCH-OUT" for item in denied.json()["data"])
+
     def test_create_organization(self, client, admin_token):
         response = client.post(
             "/api/organizations",
@@ -39,3 +74,73 @@ class TestOrganizations:
             headers={"Authorization": f"Bearer {admin_token}"},
         )
         assert response.status_code == 200
+
+
+def test_organization_scope_returns_only_descendants(db):
+    from types import SimpleNamespace
+
+    from app.models.organization import Organization
+    from app.services.organization_access import organization_scope
+
+    root = Organization(name="Scope Root", code="SCOPE-ROOT", status="active")
+    other = Organization(name="Other Root", code="SCOPE-OTHER", status="active")
+    db.add_all([root, other])
+    db.flush()
+    child = Organization(
+        name="Scope Child", code="SCOPE-CHILD", status="active",
+        parent_organization_id=str(root.id),
+    )
+    sibling = Organization(
+        name="Other Child", code="SCOPE-OTHER-CHILD", status="active",
+        parent_organization_id=str(other.id),
+    )
+    db.add_all([child, sibling])
+    db.flush()
+    grandchild = Organization(
+        name="Scope Grandchild", code="SCOPE-GRANDCHILD", status="active",
+        parent_organization_id=str(child.id),
+    )
+    db.add(grandchild)
+    db.flush()
+
+    user = SimpleNamespace(role="supervisor", organization_id=str(root.id))
+    assert organization_scope(db, user) == {
+        str(root.id), str(child.id), str(grandchild.id)
+    }
+    assert organization_scope(db, SimpleNamespace(role="admin", organization_id=None)) is None
+
+
+
+def test_cannot_deactivate_parent_with_active_grandchild_under_inactive_child(db):
+    import pytest
+
+    from app.core.exceptions import ConflictError
+    from app.models.organization import Organization
+    from app.services.organization_service import OrganizationService
+
+    root = Organization(name="Hierarchy Root", code="HIER-ROOT", status="active")
+    db.add(root)
+    db.flush()
+    child = Organization(
+        name="Hierarchy Child",
+        code="HIER-CHILD",
+        status="inactive",
+        parent_organization_id=str(root.id),
+    )
+    db.add(child)
+    db.flush()
+    grandchild = Organization(
+        name="Hierarchy Grandchild",
+        code="HIER-GRANDCHILD",
+        status="active",
+        parent_organization_id=str(child.id),
+    )
+    db.add(grandchild)
+    db.commit()
+
+    with pytest.raises(ConflictError, match="مؤسسات تابعة نشطة"):
+        OrganizationService(db).update_organization(
+            str(root.id), status="inactive"
+        )
+    db.refresh(root)
+    assert root.status == "active"

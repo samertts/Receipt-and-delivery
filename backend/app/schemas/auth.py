@@ -13,6 +13,7 @@ class TokenResponse(BaseModel):
     access_token: str
     refresh_token: str = ""
     token_type: str = "bearer"
+    mfa_enrollment_required: bool = False
 
 
 class RefreshTokenRequest(BaseModel):
@@ -26,15 +27,14 @@ class ChangePasswordRequest(BaseModel):
 
 class UserCreate(BaseModel):
     username: str = Field(..., min_length=3, max_length=80, description="اسم المستخدم")
-    full_name: str = Field(
-        ..., min_length=1, max_length=180, description="الاسم الكامل"
-    )
+    full_name: str = Field(..., min_length=1, max_length=180, description="الاسم الكامل")
     password: str = Field(..., min_length=8, max_length=128, description="كلمة المرور")
     role: str = Field(
         default="user",
         pattern="^(admin|supervisor|user|auditor)$",
         description="الصلاحية: admin, supervisor, user, auditor",
     )
+    organization_id: Optional[str] = None
 
 
 class UserUpdate(BaseModel):
@@ -42,6 +42,7 @@ class UserUpdate(BaseModel):
     role: Optional[str] = Field(None, pattern="^(admin|supervisor|user|auditor)$")
     status: Optional[str] = Field(None, pattern="^(active|inactive)$")
     password: Optional[str] = Field(None, min_length=8, max_length=128)
+    organization_id: Optional[str] = None
 
 
 class UserResponse(BaseModel):
@@ -50,7 +51,27 @@ class UserResponse(BaseModel):
     full_name: str
     role: str
     status: str
+    organization_id: Optional[str] = None
     created_at: Optional[datetime] = None
     updated_at: Optional[datetime] = None
 
     model_config = {"from_attributes": True}
+
+class MFALoginVerifyRequest(BaseModel):
+    challenge_token: str = Field(..., min_length=32, max_length=128)
+    code: Optional[str] = Field(None, min_length=6, max_length=6)
+    recovery_code: Optional[str] = Field(None, min_length=32, max_length=39)
+
+
+class MFAEnrollmentStartRequest(BaseModel):
+    current_password: str = Field(..., min_length=1, max_length=128)
+
+
+class MFAEnrollmentVerifyRequest(BaseModel):
+    code: str = Field(..., min_length=6, max_length=6)
+
+
+class MFARecoveryRotateRequest(BaseModel):
+    current_password: str = Field(..., min_length=1, max_length=128)
+    code: Optional[str] = Field(None, min_length=6, max_length=6)
+    recovery_code: Optional[str] = Field(None, min_length=32, max_length=39)

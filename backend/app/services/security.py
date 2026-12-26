@@ -33,7 +33,8 @@ def hash_password(password: str) -> str:
 
 
 def create_access_token(
-    sub: str, role: str = "user", expires_delta: Optional[timedelta] = None
+    sub: str, role: str = "user", expires_delta: Optional[timedelta] = None,
+    token_version: int = 0,
 ) -> str:
     if expires_delta is None:
         expires_delta = timedelta(minutes=settings.access_token_expire_minutes)
@@ -45,13 +46,14 @@ def create_access_token(
         "exp": exp,
         "iat": datetime.now(timezone.utc),
         "type": "access",
+        "tv": token_version,
     }
     return jwt.encode(
         payload, settings.effective_secret_key, algorithm=settings.algorithm
     )
 
 
-def create_refresh_token(sub: str) -> str:
+def create_refresh_token(sub: str, token_version: int = 0) -> str:
     exp = datetime.now(timezone.utc) + timedelta(
         days=settings.refresh_token_expire_days
     )
@@ -60,6 +62,7 @@ def create_refresh_token(sub: str) -> str:
         "exp": exp,
         "iat": datetime.now(timezone.utc),
         "type": "refresh",
+        "tv": token_version,
     }
     return jwt.encode(
         payload, settings.effective_secret_key, algorithm=settings.algorithm

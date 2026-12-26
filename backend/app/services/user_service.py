@@ -1,4 +1,4 @@
-"""User service — business logic for user CRUD operations."""
+"""User service — user CRUD and mandatory org assignment for BLS field accounts."""
 
 from __future__ import annotations
 
@@ -7,11 +7,13 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from app.core.audit import log_audit
-from app.core.exceptions import ConflictError, NotFoundError, ValidationError
+from app.core.exceptions import ConflictError, ForbiddenError, NotFoundError, ValidationError
 from app.core.security import validate_password_strength
+from app.models.organization import Organization
 from app.models.user import User
 from app.repositories import UserRepository
 from app.services.security import hash_password
+from app.services.organization_access import organization_scope, require_organization_access
 
 
 class UserService:
@@ -20,20 +22,44 @@ class UserService:
         self.repo = UserRepository(db)
 
     def list_users(
-        self,
-        page: int = 1,
-        limit: int = 20,
-        role: str = "",
-        status: str = "",
+        self, page: int = 1, limit: int = 20, role: str = "", status: str = "",
+        search: str = "", current_user: User | None = None,
     ) -> tuple[list[User], int]:
-        filters = {}
+        query = self.db.query(User)
         if role:
-            filters["role"] = role
+            query = query.filter(User.role == role)
         if status:
-            filters["status"] = status
-        return self.repo.list(
-            page=page, limit=limit, filters=filters, order_by="created_at", desc=True
+            query = query.filter(User.status == status)
+        if search.strip():
+            term = search.strip()
+            query = query.filter(
+                User.username.ilike(f"%{term}%")
+                | User.full_name.ilike(f"%{term}%")
+            )
+        if current_user is not None and current_user.role != "admin":
+            allowed = organization_scope(self.db, current_user)
+            if allowed is not None:
+                query = query.filter(User.organization_id.in_(allowed))
+        total = query.count()
+        rows = (
+            query.order_by(User.created_at.desc())
+            .offset((page - 1) * limit)
+            .limit(limit)
+            .all()
         )
+        return rows, total
+
+    def _validate_org(self, organization_id: str | None, role: str) -> None:
+        # Legacy accounts may remain unassigned, but BLS-Track fails closed
+        # for every non-admin user until an organization is assigned.
+        if organization_id is None:
+            return
+        organization = self.db.query(Organization).filter(
+            Organization.id == organization_id,
+            Organization.status == "active",
+        ).first()
+        if not organization:
+            raise NotFoundError("المؤسسة المحددة غير موجودة أو غير فعالة")
 
     def create_user(
         self,
@@ -41,24 +67,38 @@ class UserService:
         full_name: str,
         password: str,
         role: str = "user",
+        organization_id: str | None = None,
         request: Any = None,
         current_user: User | None = None,
     ) -> User:
         existing = self.repo.find_by_username(username)
         if existing:
             raise ConflictError("اسم المستخدم موجود مسبقاً")
-
         error = validate_password_strength(password)
         if error:
             raise ValidationError(error)
-
+        if role != "admin" and organization_id is None:
+            raise ValidationError("يجب ربط حساب الموظف بمؤسسة قبل إنشاء الحساب")
+        if current_user is not None and current_user.role == "admin" and role != "admin":
+            raise ForbiddenError(
+                "لا يجوز لمسؤول النظام إنشاء حسابات تشغيلية أو اختيار كلمات مرورها؛ "
+                "يجب أن ينشئها مشرف المؤسسة ضمن نطاقه"
+            )
+        if current_user is not None and current_user.role == "supervisor":
+            if role not in {"user", "auditor"}:
+                raise ForbiddenError("يمكن للمشرف إنشاء حساب موظف أو مدقق ضمن نطاق مؤسسته فقط")
+            require_organization_access(
+                self.db, current_user, organization_id, active_only=True
+            )
+        self._validate_org(organization_id, role)
         user = self.repo.create(
             username=username,
             full_name=full_name,
             password_hash=hash_password(password),
             role=role,
+            organization_id=organization_id,
+            must_change_password=True,
         )
-
         log_audit(
             user_id=str(current_user.id) if current_user else "system",
             action_type="user_created",
@@ -68,10 +108,16 @@ class UserService:
         )
         return user
 
-    def get_user(self, user_id: str) -> User:
+    def get_user(self, user_id: str, current_user: User | None = None) -> User:
         user = self.repo.get(user_id)
         if not user:
             raise NotFoundError("المستخدم غير موجود")
+        if current_user is not None and current_user.role != "admin":
+            if not user.organization_id:
+                raise NotFoundError("المستخدم غير موجود")
+            require_organization_access(
+                self.db, current_user, user.organization_id, active_only=False
+            )
         return user
 
     def update_user(
@@ -81,13 +127,46 @@ class UserService:
         role: str | None = None,
         status: str | None = None,
         password: str | None = None,
+        organization_id: str | None = None,
         request: Any = None,
         current_user: User | None = None,
     ) -> User:
         user = self.repo.get(user_id)
         if not user:
             raise NotFoundError("المستخدم غير موجود")
-
+        if current_user is not None and current_user.role == "admin":
+            requested_role = role or user.role
+            if user.role != "admin" and any(
+                value is not None for value in (role, status, password, organization_id)
+            ):
+                raise ForbiddenError(
+                    "لا يجوز لمسؤول النظام ترقية حساب تشغيلي أو تعطيله أو تغيير مؤسسته "
+                    "أو كلمة مروره؛ تُدار هذه العمليات من خلال مشرف المؤسسة"
+                )
+            if user.role == "admin" and (
+                requested_role != "admin" or organization_id is not None
+            ):
+                raise ForbiddenError(
+                    "لا يجوز تحويل حساب مسؤول النظام إلى حساب تشغيلي أو ربطه بمؤسسة"
+                )
+        if current_user is not None and current_user.role == "admin" and user.role != "admin":
+            raise ForbiddenError(
+                "لا يجوز لمسؤول النظام تعطيل حساب تشغيلي؛ يتولى مشرف المؤسسة ذلك ضمن نطاقه"
+            )
+        if current_user is not None and current_user.role == "supervisor":
+            if user.role not in {"user", "auditor"} or not user.organization_id:
+                raise ForbiddenError("لا يملك المشرف إدارة حسابات مديري النظام أو المشرفين")
+            require_organization_access(
+                self.db, current_user, user.organization_id, active_only=False
+            )
+            if role is not None and role not in {"user", "auditor"}:
+                raise ForbiddenError("لا يمكن للمشرف رفع حساب إلى صلاحية إدارية أعلى")
+            if organization_id is not None:
+                require_organization_access(
+                    self.db, current_user, organization_id, active_only=True
+                )
+            if password is not None:
+                raise ForbiddenError("إعادة تعيين كلمات المرور تتطلب مسار تحقق معتمداً")
         is_self = current_user is not None and str(user.id) == str(current_user.id)
         if is_self and role is not None and role != current_user.role:
             raise ValidationError("لا يمكن تغيير صلاحية المستخدم الحالي")
@@ -95,32 +174,41 @@ class UserService:
             raise ValidationError("لا يمكن تعطيل المستخدم الحالي")
 
         target_role = role or user.role
-        target_status = status or user.status
+        if organization_id is not None:
+            self._validate_org(organization_id, target_role)
+        elif target_role != "admin" and not user.organization_id:
+            raise ValidationError("يجب ربط حساب الموظف بمؤسسة")
+        active_admins = self.db.query(User).filter(
+            User.role == "admin", User.status == "active"
+        ).count()
         if user.role == "admin" and user.status == "active" and (
-            target_role != "admin" or target_status != "active"
-        ):
-            active_admins = self.db.query(User).filter(
-                User.role == "admin", User.status == "active"
-            ).count()
-            if active_admins <= 1:
-                raise ValidationError("لا يمكن إزالة أو تعطيل آخر مدير نظام")
+            target_role != "admin" or status == "inactive"
+        ) and active_admins <= 1:
+            raise ValidationError("لا يمكن إزالة أو تعطيل آخر مدير نظام")
 
-        update_kwargs = {}
+        update_kwargs: dict[str, Any] = {}
         if full_name is not None:
             update_kwargs["full_name"] = full_name
         if role is not None:
             update_kwargs["role"] = role
         if status is not None:
             update_kwargs["status"] = status
+        if organization_id is not None:
+            update_kwargs["organization_id"] = organization_id
         if password:
             error = validate_password_strength(password)
             if error:
                 raise ValidationError(error)
             update_kwargs["password_hash"] = hash_password(password)
-
+            update_kwargs["must_change_password"] = True
         if update_kwargs:
+            security_changed = any(
+                key in update_kwargs
+                for key in ("role", "status", "organization_id", "password_hash")
+            )
+            if security_changed:
+                update_kwargs["token_version"] = user.token_version + 1
             user = self.repo.update(user_id, **update_kwargs)
-
         log_audit(
             user_id=str(current_user.id) if current_user else "system",
             action_type="user_updated",
@@ -131,32 +219,36 @@ class UserService:
         return user
 
     def delete_user(
-        self,
-        user_id: str,
-        request: Any = None,
-        current_user: User | None = None,
+        self, user_id: str, request: Any = None, current_user: User | None = None
     ) -> None:
         user = self.repo.get(user_id)
         if not user:
             raise NotFoundError("المستخدم غير موجود")
+        if current_user is not None and current_user.role == "admin" and user.role != "admin":
+            raise ForbiddenError(
+                "لا يجوز لمسؤول النظام تعطيل حساب تشغيلي؛ يتولى مشرف المؤسسة ذلك ضمن نطاقه"
+            )
+        if current_user is not None and current_user.role == "supervisor":
+            if user.role not in {"user", "auditor"} or not user.organization_id:
+                raise ForbiddenError("لا يملك المشرف تعطيل حسابات مديري النظام أو المشرفين")
+            require_organization_access(
+                self.db, current_user, user.organization_id, active_only=False
+            )
         if current_user and str(user.id) == str(current_user.id):
             raise ValidationError("لا يمكن حذف المستخدم الحالي")
-
         if user.role == "admin":
-            admin_count = (
-                self.db.query(User)
-                .filter(User.role == "admin", User.status == "active")
-                .count()
-            )
+            admin_count = self.db.query(User).filter(
+                User.role == "admin", User.status == "active"
+            ).count()
             if admin_count <= 1:
                 raise ValidationError("لا يمكن حذف آخر مدير نظام")
-
-        self.repo.delete(user_id)
-
+        # Preserve user references in audit/custody records: disable instead of delete.
+        user.status = "inactive"
+        user.token_version += 1
         log_audit(
             user_id=str(current_user.id) if current_user else "system",
-            action_type="user_deleted",
+            action_type="user_deactivated",
             request=request,
-            details=f"حذف مستخدم: {user.username}",
+            details=f"تعطيل مستخدم: {user.username}",
             db=self.db,
         )

@@ -1,5 +1,3 @@
-version: '3.9'
-
 x-logging: &default-logging
   driver: json-file
   options:
@@ -8,17 +6,25 @@ x-logging: &default-logging
 
 services:
   db:
-    image: postgres:16-alpine
+    image: postgres:16.16-alpine
+    # Explicitly load the mounted tuning/replication configuration; a bind-mounted
+    # postgresql.conf is otherwise ignored by the official image defaults.
+    command: ["postgres", "-c", "config_file=/etc/postgresql/postgresql.conf"]
     container_name: lab_db
+    networks:
+      - data_net
     environment:
       POSTGRES_DB: lab_txn
       POSTGRES_USER: lab_user
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Must set POSTGRES_PASSWORD}
+      BLS_MIGRATOR_PASSWORD: ${POSTGRES_MIGRATOR_PASSWORD:?Must set POSTGRES_MIGRATOR_PASSWORD}
+      BLS_RUNTIME_PASSWORD: ${POSTGRES_RUNTIME_PASSWORD:?Must set POSTGRES_RUNTIME_PASSWORD}
     ports:
-      - "127.0.0.1:5432:5432"
+      - "${POSTGRES_BIND_ADDRESS:-127.0.0.1}:5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./deploy/postgres/postgresql.conf:/etc/postgresql/postgresql.conf:ro
+      - ./deploy/postgres/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U lab_user -d lab_txn"]
       interval: 10s
@@ -27,17 +33,96 @@ services:
     restart: unless-stopped
     logging: *default-logging
 
+  valkey:
+    image: valkey/valkey:9.2.2-alpine
+    container_name: lab_valkey
+    networks:
+      - data_net
+    environment:
+      VALKEY_PASSWORD: ${VALKEY_PASSWORD:?Must set VALKEY_PASSWORD}
+    command:
+      - valkey-server
+      - --appendonly
+      - "yes"
+      - --appendfsync
+      - everysec
+      - --requirepass
+      - "${VALKEY_PASSWORD:?Must set VALKEY_PASSWORD}"
+    volumes:
+      - valkeydata:/data
+    healthcheck:
+      test: ["CMD", "valkey-cli", "--no-auth-warning", "-a", "${VALKEY_PASSWORD:?Must set VALKEY_PASSWORD}", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    logging: *default-logging
+
+  migrate:
+    profiles: ["migration"]
+    networks:
+      - data_net
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    environment:
+      ENVIRONMENT: production
+      SECRET_KEY: ${SECRET_KEY:?Must set a strong SECRET_KEY}
+      MFA_ENCRYPTION_KEY: ${MFA_ENCRYPTION_KEY:?Must set dedicated MFA_ENCRYPTION_KEY}
+      MFA_ENCRYPTION_KEY_PREVIOUS: ${MFA_ENCRYPTION_KEY_PREVIOUS:-}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:?Must set explicit HTTPS ALLOWED_ORIGINS}
+      DATABASE_URL: "postgresql+psycopg://bls_migrator:${POSTGRES_MIGRATOR_PASSWORD:?Must set POSTGRES_MIGRATOR_PASSWORD}@db:5432/lab_txn"
+    depends_on:
+      db:
+        condition: service_healthy
+    command: ["alembic", "-c", "/app/alembic.ini", "upgrade", "head"]
+    restart: "no"
+
   backend:
     build:
       context: ./backend
       dockerfile: Dockerfile
     container_name: lab_backend
-    env_file:
-      - .env
+    networks:
+      - data_net
+      - app_net
     environment:
-      DATABASE_URL: postgresql+psycopg://lab_user:${POSTGRES_PASSWORD}@db:5432/lab_txn
+      ENVIRONMENT: production
+      DEBUG: "false"
+      SECRET_KEY: ${SECRET_KEY:?Must set a strong SECRET_KEY}
+      MFA_ENCRYPTION_KEY: ${MFA_ENCRYPTION_KEY:?Must set dedicated MFA_ENCRYPTION_KEY}
+      MFA_ENCRYPTION_KEY_PREVIOUS: ${MFA_ENCRYPTION_KEY_PREVIOUS:-}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:?Must set explicit HTTPS ALLOWED_ORIGINS}
+      RUN_MIGRATIONS: "false"
+      FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-172.16.0.0/12}
+      DATABASE_URL: "postgresql+psycopg://bls_runtime:${POSTGRES_RUNTIME_PASSWORD:?Must set POSTGRES_RUNTIME_PASSWORD}@db:5432/lab_txn"
+      APP_NAME: "${APP_NAME:-BLS-Track}"
+      APP_VERSION: "${APP_VERSION:-1.2.0}"
+      ACCESS_TOKEN_EXPIRE_MINUTES: ${ACCESS_TOKEN_EXPIRE_MINUTES:-30}
+      REFRESH_TOKEN_EXPIRE_DAYS: ${REFRESH_TOKEN_EXPIRE_DAYS:-7}
+      ALGORITHM: ${ALGORITHM:-HS256}
+      DATABASE_POOL_SIZE: ${DATABASE_POOL_SIZE:-10}
+      DATABASE_MAX_OVERFLOW: ${DATABASE_MAX_OVERFLOW:-20}
+      STORAGE_ROOT: ${STORAGE_ROOT:-storage}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      CORS_ALLOW_CREDENTIALS: ${CORS_ALLOW_CREDENTIALS:-true}
+      RATE_LIMIT_LOGIN_MAX: ${RATE_LIMIT_LOGIN_MAX:-5}
+      RATE_LIMIT_LOGIN_WINDOW: ${RATE_LIMIT_LOGIN_WINDOW:-60}
+      RATE_LIMIT_API_MAX: ${RATE_LIMIT_API_MAX:-100}
+      RATE_LIMIT_API_WINDOW: ${RATE_LIMIT_API_WINDOW:-60}
+      PASSWORD_MIN_LENGTH: ${PASSWORD_MIN_LENGTH:-8}
+      REDIS_URL: "redis://default:${VALKEY_PASSWORD:?Must set VALKEY_PASSWORD}@valkey:6379/0"
+      GULA_BASE_URL: ${GULA_BASE_URL:-}
+      GULA_ACCESS_TOKEN: ${GULA_ACCESS_TOKEN:-}
+      GULA_TENANT_ID: ${GULA_TENANT_ID:-}
+      GULA_TIMEOUT_SECONDS: ${GULA_TIMEOUT_SECONDS:-5}
+      GULA_MAX_RETRIES: ${GULA_MAX_RETRIES:-3}
+      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-30}
+      AUTO_BACKUP_ENABLED: "false"
     depends_on:
       db:
+        condition: service_healthy
+      valkey:
         condition: service_healthy
     volumes:
       - lab_data:/app/storage
@@ -51,13 +136,24 @@ services:
       args:
         VITE_API_URL: /api
     container_name: lab_frontend
+    networks:
+      - app_net
     depends_on:
       - backend
     ports:
-      - "80:80"
+      - "127.0.0.1:8080:80"
     restart: unless-stopped
     logging: *default-logging
 
+networks:
+  # PostgreSQL and Valkey are unreachable from the frontend network.
+  data_net:
+    internal: true
+  # Nginx and API share this network; API egress is needed for approved integrations.
+  app_net:
+    driver: bridge
+
 volumes:
   pgdata:
+  valkeydata:
   lab_data:

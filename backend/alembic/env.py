@@ -60,16 +60,32 @@ def run_migrations_online() -> None:
         poolclass=pool.NullPool,
         future=True,
     )
-    with connectable.connect() as connection:
-        if connection.dialect.name == "postgresql":
-            connection.execute(text("SELECT pg_advisory_lock(:lock_key)"), {"lock_key": MIGRATION_LOCK_KEY})
-        try:
+    if connectable.dialect.name == "postgresql":
+        # The session-level lock uses a dedicated AUTOCOMMIT connection.
+        # Alembic gets a separate transaction so alembic_version writes commit.
+        with connectable.connect() as lock_connection:
+            lock_connection = lock_connection.execution_options(
+                isolation_level="AUTOCOMMIT"
+            )
+            lock_connection.execute(
+                text("SELECT pg_advisory_lock(:lock_key)"),
+                {"lock_key": MIGRATION_LOCK_KEY},
+            )
+            try:
+                with connectable.connect() as migration_connection:
+                    configure_context(connection=migration_connection)
+                    with context.begin_transaction():
+                        context.run_migrations()
+            finally:
+                lock_connection.execute(
+                    text("SELECT pg_advisory_unlock(:lock_key)"),
+                    {"lock_key": MIGRATION_LOCK_KEY},
+                )
+    else:
+        with connectable.connect() as connection:
             configure_context(connection=connection)
             with context.begin_transaction():
                 context.run_migrations()
-        finally:
-            if connection.dialect.name == "postgresql":
-                connection.execute(text("SELECT pg_advisory_unlock(:lock_key)"), {"lock_key": MIGRATION_LOCK_KEY})
 
 
 if context.is_offline_mode():
