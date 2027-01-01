@@ -62,7 +62,11 @@ def run_migrations_online() -> None:
     )
     with connectable.connect() as connection:
         if connection.dialect.name == "postgresql":
+            # pg_advisory_lock is session-scoped. Commit the implicit SQLAlchemy
+            # transaction opened by SELECT before Alembic manages migration
+            # transactions; the session lock survives this commit.
             connection.execute(text("SELECT pg_advisory_lock(:lock_key)"), {"lock_key": MIGRATION_LOCK_KEY})
+            connection.commit()
         try:
             configure_context(connection=connection)
             with context.begin_transaction():
@@ -70,6 +74,7 @@ def run_migrations_online() -> None:
         finally:
             if connection.dialect.name == "postgresql":
                 connection.execute(text("SELECT pg_advisory_unlock(:lock_key)"), {"lock_key": MIGRATION_LOCK_KEY})
+                connection.commit()
 
 
 if context.is_offline_mode():
