@@ -6,6 +6,14 @@
 **النطاق / Scope:** Repository-level review of the current default branches and documented implementation evidence. No clinical data was accessed or transferred.
 
 ## 1. القرار التنفيذي / Executive decision
+## قرار توقيت الدمج / Integration timing decision
+
+**قرار مالك المشروع المؤكد بتاريخ 2027-01-01:** يبقى BLS-Track وGULA مشروعين مستقلين أثناء البناء والاختبار والتأهيل. لا يبدأ دمج الشيفرة أو البيانات أو قواعد البيانات أو واجهات التشغيل بينهما الآن. لا تبدأ مرحلة التكامل إلا بعد اكتمال المشروعين بصورة مستقلة، واجتياز كل منهما اختبارات القبول والأمن والاستعادة، وتحقيق استقرار تشغيلي مثبت. عندها تبدأ دراسة تكامل نهائية، ثم تنفيذ الربط تدريجياً ببوابات موافقة جديدة.
+
+**Confirmed owner decision (2027-01-01):** BLS-Track and GULA remain independent projects throughout development, verification and qualification. No code, data, database or runtime integration starts now. Integration is deferred until both projects are independently complete, pass acceptance, security and recovery gates, and demonstrate operational stability. Only then will a final integration design and a separately approved, phased implementation begin.
+
+This document is an advance architecture assessment only. It is not permission or a work order to start integration implementation. Current engineering priority remains completion and stabilization of BLS-Track.
+
 
 **يوصى بالتكامل الوظيفي المنضبط، لا بدمج المستودعين أو نسخ أحد النظامين داخل الآخر.**
 
