@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 
-from fastapi import Request
+from typing import Any
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -31,7 +31,7 @@ class SpecimenCatalogService:
         *,
         payload: SpecimenTypeCreate,
         actor: User,
-        request: Request,
+        request: Any,
     ) -> SpecimenType:
         if self.repository.find_by_code(payload.code):
             raise ConflictError("رمز نوع العينة موجود مسبقاً")
@@ -114,8 +114,6 @@ class SpecimenCatalogService:
                 ),
                 db=self.db,
             )
-        else:
-            # Do not write a duplicate audit record for a no-op status request.
-            self.repository.refresh(specimen_type)
-
+        # Read back the committed row in both changed and no-op paths.
+        self.repository.refresh(specimen_type)
         return specimen_type
