@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-
 from typing import Any
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -87,7 +86,7 @@ class SpecimenCatalogService:
         type_id: str,
         is_active: bool,
         actor: User,
-        request: Request,
+        request: Any,
     ) -> SpecimenType:
         specimen_type = self.repository.get_for_update(type_id)
         if specimen_type is None:
