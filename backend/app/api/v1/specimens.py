@@ -44,8 +44,8 @@ from app.models.specimen import (
     SpecimenType,
 )
 from app.models.user import User
-from app.services.specimen_service import SpecimenService
 from app.services.specimen_catalog_service import SpecimenCatalogService
+from app.services.specimen_service import SpecimenService
 from app.services.organization_access import (
     organization_ancestors,
     organization_descendants,
