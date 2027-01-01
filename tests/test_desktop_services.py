@@ -5,6 +5,7 @@ Uses a temporary SQLite file for isolated testing (fixes :memory: isolation issu
 """
 
 import os
+import re
 import shutil
 import sqlite3
 import sys
@@ -139,7 +140,7 @@ class TestReceiptServiceFull:
 
         rid, rno = create_receipt(self._data(), [self._item()], 1, user=ADMIN_USER)
         assert rid > 0
-        assert rno.startswith("LAB-2026-")
+        assert re.fullmatch(r"LAB-\\d{4}-\\d{6}", rno) is not None
 
     def test_2_get_receipt(self):
         from lab_system.app.services.receipt_service import create_receipt, get_receipt
