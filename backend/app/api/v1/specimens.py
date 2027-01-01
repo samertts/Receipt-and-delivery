@@ -45,6 +45,7 @@ from app.models.specimen import (
 )
 from app.models.user import User
 from app.services.specimen_service import SpecimenService
+from app.services.specimen_catalog_service import SpecimenCatalogService
 from app.services.organization_access import (
     organization_ancestors,
     organization_descendants,
@@ -319,29 +320,31 @@ def _shipment_dict(db: Session, shipment: SpecimenShipment) -> dict[str, Any]:
     }
 
 
+def _specimen_type_dict(row: SpecimenType) -> dict[str, Any]:
+    return {
+        "id": str(row.id),
+        "code": row.code,
+        "name": row.name,
+        "category": row.category,
+        "matrix": row.matrix,
+        "container_type": row.container_type,
+        "transport_temp_min_c": row.transport_temp_min_c,
+        "transport_temp_max_c": row.transport_temp_max_c,
+        "max_transport_minutes": row.max_transport_minutes,
+        "requires_temperature_record": row.requires_temperature_record,
+        "handling_instructions": row.handling_instructions,
+        "acceptance_rules": json.loads(row.acceptance_rules_json),
+        "is_active": row.is_active,
+    }
+
+
 @router.get("/specimen-types")
 def list_specimen_types(
     db: Session = Depends(get_db),
     _: User = Depends(require_permission("view_specimen_catalog")),
 ):
-    rows = db.query(SpecimenType).order_by(
-        SpecimenType.category, SpecimenType.name
-    ).all()
-    return [
-        {
-            "id": str(row.id), "code": row.code, "name": row.name,
-            "category": row.category, "matrix": row.matrix,
-            "container_type": row.container_type,
-            "transport_temp_min_c": row.transport_temp_min_c,
-            "transport_temp_max_c": row.transport_temp_max_c,
-            "max_transport_minutes": row.max_transport_minutes,
-            "requires_temperature_record": row.requires_temperature_record,
-            "handling_instructions": row.handling_instructions,
-            "acceptance_rules": json.loads(row.acceptance_rules_json),
-            "is_active": row.is_active,
-        }
-        for row in rows
-    ]
+    rows = SpecimenCatalogService(db).list_types()
+    return [_specimen_type_dict(row) for row in rows]
 
 
 @router.post("/specimen-types", status_code=201)
@@ -351,43 +354,11 @@ def create_specimen_type(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_permission("manage_specimen_catalog")),
 ):
-    existing = db.query(SpecimenType).filter(SpecimenType.code == payload.code).first()
-    if existing:
-        raise ConflictError("رمز نوع العينة موجود مسبقاً")
-    row = SpecimenType(
-        code=payload.code,
-        name=payload.name,
-        category=payload.category,
-        matrix=payload.matrix,
-        container_type=payload.container_type,
-        transport_temp_min_c=payload.transport_temp_min_c,
-        transport_temp_max_c=payload.transport_temp_max_c,
-        max_transport_minutes=payload.max_transport_minutes,
-        requires_temperature_record=payload.requires_temperature_record,
-        handling_instructions=payload.handling_instructions,
-        acceptance_rules_json=json.dumps(payload.acceptance_rules, ensure_ascii=False),
-        created_by=str(current_user.id),
-    )
-    db.add(row)
-    db.flush()
-    log_audit(
-        user_id=str(current_user.id),
-        action_type="specimen_type_created",
+    row = SpecimenCatalogService(db).create_type(
+        payload=payload,
+        actor=current_user,
         request=request,
-        details=f"Created global specimen type {row.code}.",
-        changes_json=json.dumps(
-            {
-                "specimen_type_id": str(row.id),
-                "code": row.code,
-                "category": row.category,
-                "matrix": row.matrix,
-            },
-            ensure_ascii=False,
-            sort_keys=True,
-        ),
-        db=db,
     )
-    db.refresh(row)
     return {"id": str(row.id), "code": row.code, "name": row.name}
 
 
@@ -399,33 +370,12 @@ def update_specimen_type_status(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_permission("manage_specimen_catalog")),
 ):
-    row = db.query(SpecimenType).filter(
-        SpecimenType.id == type_id
-    ).with_for_update().first()
-    if not row:
-        raise NotFoundError("نوع العينة غير موجود")
-    previous_status = bool(row.is_active)
-    next_status = bool(payload.is_active)
-    if previous_status != next_status:
-        row.is_active = next_status
-        log_audit(
-            user_id=str(current_user.id),
-            action_type="specimen_type_status_changed",
-            request=request,
-            details=f"Changed global specimen type {row.code} active status.",
-            changes_json=json.dumps(
-                {
-                    "specimen_type_id": str(row.id),
-                    "code": row.code,
-                    "is_active_before": previous_status,
-                    "is_active_after": next_status,
-                },
-                ensure_ascii=False,
-                sort_keys=True,
-            ),
-            db=db,
-        )
-    db.refresh(row)
+    row = SpecimenCatalogService(db).set_active(
+        type_id=type_id,
+        is_active=payload.is_active,
+        actor=current_user,
+        request=request,
+    )
     return {
         "id": str(row.id),
         "code": row.code,
