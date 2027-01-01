@@ -140,7 +140,7 @@ class TestReceiptServiceFull:
 
         rid, rno = create_receipt(self._data(), [self._item()], 1, user=ADMIN_USER)
         assert rid > 0
-        assert re.fullmatch(r"LAB-\\d{4}-\\d{6}", rno) is not None
+        assert re.fullmatch(r"LAB-\d{4}-\d{6}", rno) is not None
 
     def test_2_get_receipt(self):
         from lab_system.app.services.receipt_service import create_receipt, get_receipt
