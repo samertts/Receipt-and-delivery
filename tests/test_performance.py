@@ -108,3 +108,29 @@ class TestPerformance:
         final = sys.getsizeof(data)
         # Should not use excessive memory
         assert final < 10_000_000, f"Memory usage: {final} bytes"
+
+
+    def test_query_optimizer_db_stats_and_read_only_explain(self, tmp_path):
+        from lab_system.app.services.performance_service import QueryOptimizer
+
+        db_path = tmp_path / "stats.db"
+        with sqlite3.connect(db_path) as conn:
+            conn.execute("CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT)")
+            conn.execute("INSERT INTO settings VALUES ('keep', 'yes')")
+        stats = QueryOptimizer.get_db_stats(db_path)
+        assert stats["pages"] > 0
+        assert stats["page_size"] > 0
+        assert stats["size_mb"] > 0
+        assert QueryOptimizer.explain_query(db_path, "SELECT * FROM settings")
+        assert QueryOptimizer.explain_query(db_path, "DELETE FROM settings") == []
+        assert QueryOptimizer.explain_query(db_path, "SELECT * FROM settings; DELETE FROM settings") == []
+        with sqlite3.connect(db_path) as conn:
+            assert conn.execute("SELECT value FROM settings WHERE key='keep'").fetchone() == ("yes",)
+
+    def test_p95_uses_nearest_rank(self):
+        from lab_system.app.services.performance_service import PerformanceMonitor
+
+        monitor = PerformanceMonitor()
+        for value in range(1, 21):
+            monitor.record_query_time(float(value))
+        assert monitor.p95_query_time_ms == 19.0

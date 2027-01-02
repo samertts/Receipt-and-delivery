@@ -103,28 +103,29 @@ const navGroups = computed(() => [
   {
     title: L.nav.operations,
     items: [
-      { path: '/dashboard', label: L.nav.dashboard, icon: ICONS.dashboard, permission: 'view_dashboard' },
-      { path: '/transactionslist', label: L.nav.transactions, icon: ICONS.transactions, permission: 'view_transactions' },
-      { path: '/newtransaction', label: L.nav.newTransaction, icon: ICONS.newTransaction, permission: 'create_transaction' },
+      { path: '/dashboard', label: 'لوحة القيادة', icon: ICONS.reports, permission: 'view_dashboard' },
+      { path: '/specimens', label: 'العينات والشحنات', icon: ICONS.transactions, permission: 'view_specimens' },
     ],
   },
   {
     title: L.nav.admin,
     items: [
       { path: '/organizations', label: L.nav.organizations, icon: ICONS.organizations, permission: 'view_organizations' },
+      { path: '/users', label: 'إدارة المستخدمين', icon: ICONS.auditLogs, permission: 'view_users' },
+      { path: '/form-templates', label: 'مكتبة النماذج', icon: ICONS.settings, permission: 'view_specimens' },
       { path: '/auditlogs', label: L.nav.auditLogs, icon: ICONS.auditLogs, permission: 'view_audit_logs' },
     ],
   },
   {
     title: L.nav.reports,
     items: [
-      { path: '/reports', label: L.nav.reportsTitle, icon: ICONS.reports, permission: 'view_reports' },
+      { path: '/specimen-reports', label: 'تقارير العينات', icon: ICONS.reports, permission: 'view_specimens' },
     ],
   },
   {
     title: L.nav.system,
     items: [
-      { path: '/settings', label: L.nav.settings, icon: ICONS.settings, permission: 'manage_settings' },
+      { path: '/profile', label: 'الملف الشخصي وأمان الحساب', icon: ICONS.settings },
       { path: '/devices', label: L.nav.devices, icon: ICONS.settings, permission: 'use_devices' },
     ],
   },

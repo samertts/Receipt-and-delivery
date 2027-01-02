@@ -1,3 +1,5 @@
+import hashlib
+import hmac
 import os
 import re
 import time
@@ -10,6 +12,10 @@ from app.core.config import settings
 from app.core.logging import logger
 from fastapi import Request
 from fastapi.responses import JSONResponse
+from starlette.concurrency import run_in_threadpool
+
+from app.db.session import SessionLocal
+from app.services.rate_limit_service import check_login_rate_limit
 
 PASSWORD_MIN_LENGTH = 8
 PASSWORD_MAX_LENGTH = 128
@@ -32,11 +38,8 @@ def validate_password_strength(password: str) -> Optional[str]:
 
 
 class MemoryRateLimiter:
-    """
-    SECURITY NOTE: Rate limiter state is lost on restart.
-    TODO: Implement Redis-backed or database-backed rate limiting for production.
-    For now, the in-memory limiter provides basic protection.
-    """
+    """Per-process fallback limiter; not a distributed security boundary."""
+
 
     def __init__(self, max_requests: int = 10, window_seconds: int = 60) -> None:
         self.max_requests = max_requests
@@ -68,73 +71,133 @@ class MemoryRateLimiter:
             return False
 
 
+class RateLimitBackendUnavailable(RuntimeError):
+    """Raised when the shared rate-limit store cannot enforce a limit."""
+
+
 class RedisRateLimiter:
-    def __init__(self, max_requests: int = 10, window_seconds: int = 60) -> None:
+    """Atomic sliding-window limiter backed by a Redis-protocol-compatible store."""
+
+    _SCRIPT = """
+    local redis_time = redis.call('TIME')
+    local now_ms = (tonumber(redis_time[1]) * 1000)
+        + math.floor(tonumber(redis_time[2]) / 1000)
+    local window_ms = tonumber(ARGV[1])
+    local max_requests = tonumber(ARGV[2])
+    local cutoff = now_ms - window_ms
+
+    redis.call('ZREMRANGEBYSCORE', KEYS[1], '-inf', cutoff)
+    local current_count = redis.call('ZCARD', KEYS[1])
+
+    if current_count >= max_requests then
+        redis.call('PEXPIRE', KEYS[1], window_ms)
+        return 1
+    end
+
+    redis.call('ZADD', KEYS[1], now_ms, ARGV[3])
+    redis.call('PEXPIRE', KEYS[1], window_ms)
+    return 0
+    """
+
+    def __init__(
+        self,
+        max_requests: int = 10,
+        window_seconds: int = 60,
+        redis_client=None,
+    ) -> None:
+        if max_requests < 1 or window_seconds < 1:
+            raise ValueError("Rate-limit count and window must be positive")
         self.max_requests = max_requests
         self.window_seconds = window_seconds
-        self._redis = None
+        self._key_secret = settings.effective_secret_key
 
-    def _ensure_redis(self):
-        if self._redis is None:
-            try:
-                import redis as _redis
+        if redis_client is not None:
+            self._redis = redis_client
+            return
 
-                redis_url = (
-                    settings.redis_url
-                    if hasattr(settings, "redis_url")
-                    else "redis://localhost:6379/0"
-                )
-                self._redis = _redis.from_url(redis_url, decode_responses=True)
-            except ImportError:
-                logger.warning(
-                    "redis package not installed, falling back to in-memory rate limiter"
-                )
-                return False
-            except Exception as e:
-                logger.warning(
-                    f"Redis connection failed: {e}, falling back to in-memory rate limiter"
-                )
-                return False
-        return True
+        if not settings.redis_url:
+            raise RuntimeError("REDIS_URL is required for a shared API rate limiter")
+
+        try:
+            import redis
+        except ImportError as exc:
+            raise RuntimeError("redis Python client is required for production") from exc
+
+        self._redis = redis.from_url(
+            settings.redis_url,
+            decode_responses=True,
+            socket_connect_timeout=2,
+            socket_timeout=2,
+            health_check_interval=30,
+        )
+
+    def ping(self) -> None:
+        try:
+            if not self._redis.ping():
+                raise RuntimeError("Shared rate-limit store returned an unsuccessful PING")
+        except Exception as exc:
+            raise RateLimitBackendUnavailable(
+                "Shared API rate-limit storage is unavailable"
+            ) from exc
 
     def is_rate_limited(self, key: str) -> bool:
-        if not self._ensure_redis():
-            return fallback_limiter.is_rate_limited(key)
+        key_digest = hmac.new(
+            self._key_secret.encode("utf-8"),
+            key.encode("utf-8"),
+            hashlib.sha256,
+        ).hexdigest()
+        redis_key = f"bls:api-rate-limit:{key_digest}"
+        window_ms = self.window_seconds * 1000
+        member = uuid4().hex
+
         try:
-            pipe = self._redis.pipeline()
-            now = int(time.time())
-            window_start = now - self.window_seconds
-            pipe.zremrangebyscore(key, 0, window_start)
-            pipe.zcard(key)
-            pipe.expire(key, self.window_seconds)
-            _, count, _ = pipe.execute()
-            if count >= self.max_requests:
-                return True
-            self._redis.zadd(key, {f"{now}:{uuid4().hex}": now})
-            return False
-        except Exception as e:
-            logger.warning(f"Redis rate limiter error: {e}, falling back to in-memory")
-            return fallback_limiter.is_rate_limited(key)
+            result = self._redis.eval(
+                self._SCRIPT,
+                1,
+                redis_key,
+                window_ms,
+                self.max_requests,
+                member,
+            )
+        except Exception as exc:
+            raise RateLimitBackendUnavailable(
+                "Shared API rate-limit storage is unavailable"
+            ) from exc
+        return bool(result)
 
 
-fallback_limiter = MemoryRateLimiter(max_requests=10, window_seconds=60)
-login_rate_limiter = MemoryRateLimiter(max_requests=5, window_seconds=60)
-api_rate_limiter = MemoryRateLimiter(max_requests=100, window_seconds=60)
+fallback_limiter = MemoryRateLimiter(
+    max_requests=settings.rate_limit_api_max,
+    window_seconds=settings.rate_limit_api_window,
+)
 
-try:
-    redis_url = getattr(settings, "redis_url", "")
-    if redis_url:
-        login_rate_limiter = RedisRateLimiter(
-            max_requests=settings.rate_limit_login_max,
-            window_seconds=settings.rate_limit_login_window,
-        )
+if settings.environment.lower() in {"prod", "production", "staging"}:
+    # Production configuration validation requires an authenticated shared store.
+    # No per-process fallback is allowed for production traffic.
+    api_rate_limiter = RedisRateLimiter(
+        max_requests=settings.rate_limit_api_max,
+        window_seconds=settings.rate_limit_api_window,
+    )
+elif settings.redis_url:
+    try:
         api_rate_limiter = RedisRateLimiter(
             max_requests=settings.rate_limit_api_max,
             window_seconds=settings.rate_limit_api_window,
         )
-        logger.info("Using Redis-backed rate limiter")
-except (ImportError, Exception) as e:
-    logger.info(f"Using in-memory rate limiter ({e})")
+        logger.info("Using shared Redis-protocol rate limiter")
+    except Exception as exc:
+        logger.warning("Shared rate limiter unavailable in development: %s", exc)
+        api_rate_limiter = fallback_limiter
+else:
+    api_rate_limiter = fallback_limiter
+
+
+def _check_database_login_limit(client_ip: str) -> bool:
+    db = SessionLocal()
+    try:
+        return check_login_rate_limit(db, client_ip)
+    finally:
+        db.close()
 
 
 async def rate_limit_middleware(request: Request, call_next):
@@ -155,10 +218,21 @@ async def rate_limit_middleware(request: Request, call_next):
     client_ip = request.client.host if request.client else "unknown"
 
     if "/auth/login" in request.url.path:
-        if login_rate_limiter.is_rate_limited(client_ip):
+        try:
+            db_limited = await run_in_threadpool(_check_database_login_limit, client_ip)
+        except Exception:
+            logger.exception("Shared login rate-limit storage is unavailable")
+            return JSONResponse(
+                status_code=503,
+                content={
+                    "detail": "خدمة تسجيل الدخول غير متاحة مؤقتاً؛ تعذر التحقق من حدود المحاولات",
+                    "error_code": "RATE_LIMIT_BACKEND_UNAVAILABLE",
+                },
+            )
+        if db_limited:
             logger.warning(
-                "Rate limit exceeded",
-                extra={"ip_address": client_ip, "path": request.url.path},
+                "Login rate limit exceeded",
+                extra={"path": request.url.path},
             )
             return JSONResponse(
                 status_code=429,
@@ -167,14 +241,31 @@ async def rate_limit_middleware(request: Request, call_next):
                     "error_code": "RATE_LIMIT",
                 },
             )
-    elif api_rate_limiter.is_rate_limited(client_ip):
-        return JSONResponse(
-            status_code=429,
-            content={
-                "detail": "طلبات كثيرة - الرجاء المحاولة لاحقاً",
-                "error_code": "RATE_LIMIT",
-            },
-        )
+    else:
+        try:
+            api_limited = await run_in_threadpool(
+                api_rate_limiter.is_rate_limited, client_ip
+            )
+        except RateLimitBackendUnavailable:
+            logger.exception("Shared API rate-limit storage is unavailable")
+            if settings.environment.lower() in {"prod", "production", "staging"}:
+                return JSONResponse(
+                    status_code=503,
+                    content={
+                        "detail": "خدمة الطلبات غير متاحة مؤقتاً؛ تعذر التحقق من حدود الاستخدام",
+                        "error_code": "RATE_LIMIT_BACKEND_UNAVAILABLE",
+                    },
+                )
+            api_limited = fallback_limiter.is_rate_limited(client_ip)
+
+        if api_limited:
+            return JSONResponse(
+                status_code=429,
+                content={
+                    "detail": "طلبات كثيرة - الرجاء المحاولة لاحقاً",
+                    "error_code": "RATE_LIMIT",
+                },
+            )
 
     response = await call_next(request)
     return response

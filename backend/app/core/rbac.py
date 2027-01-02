@@ -6,7 +6,8 @@ PERMISSION_ROLES: dict[str, tuple[str, ...]] = {
     "create_transaction": ("admin", "supervisor", "user"),
     "edit_transaction": ("admin", "supervisor"),
     "delete_transaction": ("admin",),
-    "manage_users": ("admin",),
+    # Supervisors administer accounts only inside their assigned organization subtree.
+    "manage_users": ("admin", "supervisor"),
     "view_users": ("admin", "supervisor"),
     "view_audit_logs": ("admin", "auditor"),
     "manage_organizations": ("admin", "supervisor"),
@@ -16,6 +17,17 @@ PERMISSION_ROLES: dict[str, tuple[str, ...]] = {
     "manage_backups": ("admin",),
     "sync_data": ("admin",),
     "use_devices": ("admin", "supervisor", "user"),
+    "view_specimens": ("supervisor", "user", "auditor"),
+    "view_specimen_catalog": ("admin", "supervisor", "user", "auditor"),
+    "view_specimen_routes": ("admin", "supervisor", "user", "auditor"),
+    "view_form_templates": ("admin", "supervisor", "user", "auditor"),
+    "create_specimens": ("supervisor", "user"),
+    "dispatch_shipments": ("supervisor", "user"),
+    "receive_shipments": ("supervisor", "user"),
+    "manage_specimen_catalog": ("admin",),
+    "manage_specimen_routes": ("admin", "supervisor"),
+    "manage_form_templates": ("admin", "supervisor"),
+    "submit_specimen_forms": ("supervisor", "user"),
 }
 
 ROLE_PERMISSIONS: dict[str, tuple[str, ...]] = {

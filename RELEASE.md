@@ -2,6 +2,8 @@
 
 **Iraqi Laboratory Receipt & Delivery Management System**
 
+> **Historical release notice:** This document describes the legacy v1.0.0 desktop application, not the current BLS-Track specimen workflow. The old shared login credential shipped with that historical release is deprecated and must not be used. Do not use the v1.0.0 binary with live patient or specimen data.
+
 ## Installation
 
 ### Option 1: Windows Installer (Recommended)
@@ -10,9 +12,7 @@
 2. Double-click the installer
 3. Follow the wizard — default settings are recommended
 4. Launch from Start Menu or Desktop shortcut
-5. Login with default credentials:
-   - **Username:** `admin`
-   - **Password:** `Admin@123`
+5. This legacy release used a shared default login in its original distribution. That credential is deprecated; do not use this historical binary with sensitive or production data.
 
 ### Option 2: Portable EXE (No Install)
 
@@ -93,9 +93,9 @@ The workflow builds both EXE and Setup.exe and publishes them as a GitHub Releas
 ## First Run
 
 1. Launch the application
-2. Login with default credentials: `admin` / `Admin@123`
-3. **Change the default password immediately** via Settings → Users
-4. The dashboard shows system health status
+2. Do not use historical shared credentials or this legacy client for live specimen data.
+3. For current BLS-Track, use the PWA and the one-time administrator bootstrap documented in the repository README.
+4. The dashboard shows legacy receipt-system status only.
 5. All required data directories are auto-created on first launch
 
 ## Project Structure
@@ -140,13 +140,9 @@ To upgrade from a previous installation:
 | Installer       | Inno Setup, Arabic UI, data-preserving uninstall |
 | CI/CD           | GitHub Actions, automated build on tag push |
 
-## Default Credentials
+## Legacy Credential Status
 
-| User   | Password   | Role  |
-|--------|------------|-------|
-| admin  | Admin@123  | Admin |
-
-> **SECURITY:** Change the default password immediately after first login.
+The original v1.0.0 distribution used a shared default credential. It is deliberately omitted here and is deprecated. This historical credential is not a supported login for the current BLS-Track branch. Provision individual accounts; never reuse shared defaults.
 
 ## License
 

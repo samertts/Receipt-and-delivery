@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import hashlib
 from typing import Any, Optional
 
 from app.core.jwt_compat import ExpiredSignatureError, JWTError, jwt
@@ -14,6 +15,8 @@ from app.core.exceptions import UnauthorizedError, ValidationError
 from app.core.security import validate_password_strength
 from app.models.blacklisted_token import BlacklistedToken
 from app.models.user import User
+from app.models.user_mfa import MFAChallenge, UserMFA
+from app.services.mfa_service import MFAService
 from app.repositories import UserRepository
 from app.services.security import (
     create_access_token,
@@ -52,13 +55,78 @@ class AuthService:
             )
             raise UnauthorizedError("الحساب غير نشط")
 
-        access_token = create_access_token(sub=user.username, role=user.role)
-        refresh_token = create_refresh_token(sub=user.username)
+        mfa_credential = (
+            self.db.query(UserMFA)
+            .filter(UserMFA.user_id == str(user.id))
+            .first()
+        )
+        if mfa_credential and mfa_credential.enabled:
+            challenge_token = MFAService(self.db).create_login_challenge(user)
+            log_audit(
+                user_id=str(user.id),
+                action_type="mfa_challenge_created",
+                request=request,
+                details=f"إنشاء تحدي مصادقة ثنائية للمستخدم: {user.username}",
+                db=self.db,
+            )
+            return {"mfa_required": True, "challenge_token": challenge_token}
+
+        access_token = create_access_token(
+            sub=user.username, role=user.role, token_version=user.token_version
+        )
+        refresh_token = create_refresh_token(
+            sub=user.username, token_version=user.token_version
+        )
         log_audit(
             user_id=str(user.id),
             action_type="login_success",
             request=request,
             details=f"تسجيل دخول ناجح: {user.username} ({user.role})",
+            db=self.db,
+        )
+        return {
+            "access_token": access_token,
+            "refresh_token": refresh_token,
+            "mfa_enrollment_required": MFAService.is_mandatory_role(user),
+        }
+
+    def verify_mfa_login(
+        self,
+        challenge_token: str,
+        code: str | None = None,
+        recovery_code: str | None = None,
+        request: Any = None,
+    ) -> dict[str, Any]:
+        try:
+            user = MFAService(self.db).verify_login_challenge(
+                challenge_token, code=code, recovery_code=recovery_code
+            )
+        except UnauthorizedError:
+            challenge_hash = hashlib.sha256(challenge_token.encode("utf-8")).hexdigest()
+            failed_challenge = (
+                self.db.query(MFAChallenge)
+                .filter(MFAChallenge.token_hash == challenge_hash)
+                .first()
+            )
+            log_audit(
+                user_id=failed_challenge.user_id if failed_challenge else "unknown",
+                action_type="mfa_login_failed",
+                request=request,
+                details="فشل التحقق من تحدي المصادقة الثنائية",
+                db=self.db,
+            )
+            raise
+        access_token = create_access_token(
+            sub=user.username, role=user.role, token_version=user.token_version
+        )
+        refresh_token = create_refresh_token(
+            sub=user.username, token_version=user.token_version
+        )
+        log_audit(
+            user_id=str(user.id),
+            action_type="mfa_login_success",
+            request=request,
+            details=f"تسجيل دخول ناجح بالمصادقة الثنائية: {user.username}",
             db=self.db,
         )
         return {"access_token": access_token, "refresh_token": refresh_token}
@@ -83,11 +151,17 @@ class AuthService:
         user = self.user_repo.find_by_username(username)
         if not user or user.status != "active":
             raise UnauthorizedError("المستخدم غير موجود أو غير نشط")
+        if token_data.get("tv", 0) != user.token_version:
+            raise UnauthorizedError("تم إبطال جلسة الدخول")
 
         self._blacklist_token(token)
 
-        new_access = create_access_token(sub=user.username, role=user.role)
-        new_refresh = create_refresh_token(sub=user.username)
+        new_access = create_access_token(
+            sub=user.username, role=user.role, token_version=user.token_version
+        )
+        new_refresh = create_refresh_token(
+            sub=user.username, token_version=user.token_version
+        )
         log_audit(
             user_id=str(user.id),
             action_type="token_refreshed",
@@ -124,6 +198,8 @@ class AuthService:
             raise ValidationError(pwd_error)
 
         current_user.password_hash = hash_password(new_password)
+        current_user.must_change_password = False
+        current_user.token_version += 1
 
         if token:
             self._blacklist_token(token)

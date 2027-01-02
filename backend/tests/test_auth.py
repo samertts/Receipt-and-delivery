@@ -63,7 +63,7 @@ class TestLoginAPI:
         )
         assert response.status_code == 200
         data = _unwrap(response.json())
-        assert data == {"authenticated": True}
+        assert data == {"authenticated": True, "mfa_enrollment_required": True}
         assert _cookie_from_response(response, "lab_access_token")
         assert _cookie_from_response(response, "lab_refresh_token")
         assert _cookie_from_response(response, "lab_csrf_token")
@@ -179,6 +179,94 @@ class TestChangePassword:
             json={"username": "changepw", "password": "New@5678"},
         )
         assert login_resp2.status_code == 200
+
+    def test_first_login_password_rotation_blocks_operations_until_changed(self, client, db):
+        from app.models.user import User
+
+        user = User(
+            username="rotate-first-login",
+            full_name="Rotate First Login",
+            password_hash=hash_password("Temp@12345"),
+            role="admin",
+            status="active",
+            must_change_password=True,
+        )
+        db.add(user)
+        db.commit()
+
+        login = client.post(
+            "/api/v1/auth/login",
+            json={"username": "rotate-first-login", "password": "Temp@12345"},
+        )
+        assert login.status_code == 200
+        token = _unwrap(login.json())["access_token"]
+        headers = {"Authorization": f"Bearer {token}"}
+
+        profile = client.get("/api/v1/auth/me", headers=headers)
+        assert profile.status_code == 200
+        assert profile.json()["data"]["must_change_password"] is True
+
+        blocked = client.get("/api/users", headers=headers)
+        assert blocked.status_code == 403
+        assert "تغيير كلمة المرور المؤقتة" in blocked.json()["message"]
+
+        changed = client.post(
+            "/api/v1/auth/change-password",
+            json={"current_password": "Temp@12345", "new_password": "Personal@6789"},
+            headers=headers,
+        )
+        assert changed.status_code == 200
+        db.refresh(user)
+        assert user.must_change_password is False
+
+        relogin = client.post(
+            "/api/v1/auth/login",
+            json={"username": "rotate-first-login", "password": "Personal@6789"},
+        )
+        assert relogin.status_code == 200
+        new_token = _unwrap(relogin.json())["access_token"]
+        allowed = client.get(
+            "/api/users",
+            headers={"Authorization": f"Bearer {new_token}"},
+        )
+        assert allowed.status_code == 200
+
+    def test_password_change_revokes_other_active_sessions(self, client, db):
+        from app.models.user import User
+
+        user = User(
+            username="multi-session-user",
+            full_name="Multi Session User",
+            password_hash=hash_password("OldPass@123"),
+            role="user",
+            status="active",
+        )
+        db.add(user)
+        db.commit()
+
+        first_login = client.post(
+            "/api/v1/auth/login",
+            json={"username": "multi-session-user", "password": "OldPass@123"},
+        )
+        second_login = client.post(
+            "/api/v1/auth/login",
+            json={"username": "multi-session-user", "password": "OldPass@123"},
+        )
+        first_token = _unwrap(first_login.json())["access_token"]
+        second_token = _unwrap(second_login.json())["access_token"]
+
+        changed = client.post(
+            "/api/v1/auth/change-password",
+            json={"current_password": "OldPass@123", "new_password": "NewPass@456"},
+            headers={"Authorization": f"Bearer {first_token}"},
+        )
+        assert changed.status_code == 200
+
+        stale_session = client.get(
+            "/api/v1/auth/me",
+            headers={"Authorization": f"Bearer {second_token}"},
+        )
+        assert stale_session.status_code == 401
 
     def test_change_password_wrong_current(self, client, admin_token):
         response = client.post(

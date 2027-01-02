@@ -17,11 +17,15 @@ def list_users(
     limit: int = Query(20, le=100),
     role: str = Query("", description="تصفية حسب الصلاحية"),
     status: str = Query("", pattern="^(active|inactive)?$", description="تصفية حسب حالة الحساب"),
+    q: str = Query("", max_length=120, description="بحث باسم المستخدم أو الاسم الكامل"),
     db: Session = Depends(get_db),
-    _: User = Depends(require_permission("view_users")),
+    current_user: User = Depends(require_permission("view_users")),
 ):
     svc = get_user_service(db)
-    items, total = svc.list_users(page=page, limit=limit, role=role, status=status)
+    items, total = svc.list_users(
+        page=page, limit=limit, role=role, status=status, search=q,
+        current_user=current_user,
+    )
     return paginated_response(
         items=[UserResponse.model_validate(u).model_dump(mode="json") for u in items],
         total=total,
@@ -43,6 +47,7 @@ def create_user(
         full_name=payload.full_name,
         password=payload.password,
         role=payload.role,
+        organization_id=payload.organization_id,
         request=request,
         current_user=current_user,
     )
@@ -52,10 +57,10 @@ def create_user(
 def get_user(
     user_id: str,
     db: Session = Depends(get_db),
-    _: User = Depends(require_permission("view_users")),
+    current_user: User = Depends(require_permission("view_users")),
 ):
     svc = get_user_service(db)
-    return svc.get_user(user_id)
+    return svc.get_user(user_id, current_user=current_user)
 
 
 @router.put("/{user_id}", response_model=UserResponse)
@@ -73,6 +78,7 @@ def update_user(
         role=payload.role,
         status=payload.status,
         password=payload.password,
+        organization_id=payload.organization_id,
         request=request,
         current_user=current_user,
     )

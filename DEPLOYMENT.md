@@ -58,10 +58,10 @@ The production stack uses `docker-compose.prod.yml` with:
 | Service | Image | Role |
 |---|---|---|
 | `db` | `postgres:16-alpine` | PostgreSQL with tuned config |
-| `backend` | Custom `backend/Dockerfile` | FastAPI via uvicorn workers, auto‑runs `init_db()` on start |
+| `backend` | Custom `backend/Dockerfile` | FastAPI via uvicorn; production schema changes are applied by a separate one-shot migration service |
 | `frontend` | Custom `frontend/Dockerfile` | Multi‑stage build: Vite produces static files → nginx:alpine serves them + proxies `/api/` to backend |
 
-No separate nginx reverse proxy is needed — the frontend container includes it. API calls from the SPA go to `/api/*` (same origin), and nginx forwards them to the backend. CORS is not needed in production since there's no cross-origin traffic.
+No separate nginx reverse proxy is needed for a single-node pilot — the frontend container includes it. API calls from the SPA go to `/api/*` (same origin), and nginx forwards them to the backend. For a multi-site deployment, place an approved TLS-terminating gateway/load balancer in front of the sites. CORS must remain explicitly restricted to approved origins.
 
 ### 2.1 Install Docker
 
@@ -88,33 +88,60 @@ chmod 600 .env
 
 ### 2.3 Configure `.env`
 
-Edit `.env` and fill in the required values:
-
-```ini
-SECRET_KEY=<run: python3 -c "import secrets; print(secrets.token_hex(32))">
-POSTGRES_PASSWORD=<generate a strong random password>
-```
-
-All other variables have sensible defaults. See `deploy/.env.prod.example` for the full list.
-
-### 2.4 Build and Start
+Copy `deploy/.env.prod.example` to `.env`, set `SECRET_KEY`, and generate **three different database passwords**. Use 32 random bytes encoded as hexadecimal (64 characters), which is URI-safe:
 
 ```bash
-docker compose -f docker-compose.prod.yml up -d --build
+openssl rand -hex 32   # POSTGRES_PASSWORD
+openssl rand -hex 32   # POSTGRES_MIGRATOR_PASSWORD
+openssl rand -hex 32   # POSTGRES_RUNTIME_PASSWORD
+openssl rand -hex 32   # VALKEY_PASSWORD
+```
+
+Put each independently generated value in its matching `.env` field. Do not reuse values or send them in chat, GitHub issues, logs or source control. Keep `.env` readable only by the deployment operator (`chmod 600 .env`).
+
+The database identities are deliberately separated:
+- `lab_user` is the PostgreSQL bootstrap administrator; only the database container's initialization process receives it.
+- `bls_migrator` owns the application schema and is used only by the one-shot Alembic migration service.
+- `bls_runtime` is used by FastAPI. It is not a superuser or schema owner, and it cannot update, delete or truncate `sample_custody_events`.
+
+The API's distributed request limiter uses a private, password-protected Valkey service (BSD-licensed, Redis-protocol compatible). The application performs each sliding-window check in one Lua script, and production startup requires a healthy shared store. If the store becomes unavailable, API requests fail with HTTP 503 rather than falling back to per-process memory. Valkey is a single service in this Compose profile, so production high availability still requires a separately provisioned/monitored second Valkey node or an approved redundant topology.
+
+The initialization script in `deploy/postgres/init` runs **only when PostgreSQL initializes an empty data directory**. It does not run again when an existing `pgdata` volume is mounted. For an existing installation, do not delete the volume and do not start the new application against it until a verified backup, a sanitized-clone rehearsal and a DBA-led role/ownership migration have been completed. See [Database role migration for existing data](#database-role-migration-for-existing-data).
+
+### 2.4 Build, migrate once, and start
+
+Do not let every backend replica run Alembic at startup. Apply migrations exactly once from the designated deployment operator after a verified backup:
+
+```bash
+docker compose -f docker-compose.prod.yml build
+docker compose -f docker-compose.prod.yml up -d db
+docker compose -f docker-compose.prod.yml ps db
+docker compose -f docker-compose.prod.yml --profile migration run --rm migrate
+docker compose -f docker-compose.prod.yml up -d backend frontend
 docker compose -f docker-compose.prod.yml ps
 ```
 
-### 2.5 Create Initial Admin User
+Keep `RUN_MIGRATIONS=false` on all application nodes. The migration profile is a one-shot job; do not run it concurrently on primary and standby sites.
+
+### 2.5 Create the initial administrator (one time only)
+
+The bootstrap command is available only as a container-side CLI; there is no unauthenticated HTTP bootstrap endpoint. It refuses to create an administrator if an admin account already exists.
 
 ```bash
-docker compose -f docker-compose.prod.yml exec backend python -c "
-from app.db.session import SessionLocal
-from app.services.user import create_user
-db = SessionLocal()
-create_user(db, email='admin@example.com', password='<strong-password>', is_superuser=True)
-db.close()
-"
+read -r -p "Admin username: " BLS_BOOTSTRAP_USERNAME
+read -r -p "Admin full name: " BLS_BOOTSTRAP_FULL_NAME
+read -r -s -p "Strong admin password: " BLS_BOOTSTRAP_PASSWORD
+echo
+export BLS_BOOTSTRAP_USERNAME BLS_BOOTSTRAP_FULL_NAME BLS_BOOTSTRAP_PASSWORD
+docker compose -f docker-compose.prod.yml exec \
+  -e BLS_BOOTSTRAP_USERNAME \
+  -e BLS_BOOTSTRAP_FULL_NAME \
+  -e BLS_BOOTSTRAP_PASSWORD \
+  backend python -m scripts.bootstrap_admin
+unset BLS_BOOTSTRAP_USERNAME BLS_BOOTSTRAP_FULL_NAME BLS_BOOTSTRAP_PASSWORD
 ```
+
+Use a unique password of at least the configured password policy. Store it in the approved Iraqi government credential vault; never commit it to `.env`, shell scripts, CI variables or Git. The CLI prints the created username and ID, never the password.
 
 ### 2.6 Verify
 
@@ -149,17 +176,31 @@ For greater control or when Docker is not an option.
 
 ### 3.1 PostgreSQL Setup
 
+Create three independent roles. Keep the PostgreSQL superuser outside the application and migration environment:
+
 ```bash
 sudo -u postgres psql
 ```
 
 ```sql
-CREATE USER lab_user WITH PASSWORD '<strong-password>';
-CREATE DATABASE lab_txn OWNER lab_user;
+CREATE ROLE bls_migrator LOGIN PASSWORD '<unique-64-hex-migrator-secret>'
+  NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT;
+CREATE ROLE bls_runtime LOGIN PASSWORD '<different-64-hex-runtime-secret>'
+  NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT;
+CREATE DATABASE lab_txn OWNER bls_migrator;
 \c lab_txn
-CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
+ALTER SCHEMA public OWNER TO bls_migrator;
+REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+GRANT CONNECT ON DATABASE lab_txn TO bls_migrator, bls_runtime;
+GRANT USAGE ON SCHEMA public TO bls_runtime;
+ALTER DEFAULT PRIVILEGES FOR ROLE bls_migrator IN SCHEMA public
+  GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO bls_runtime;
+ALTER DEFAULT PRIVILEGES FOR ROLE bls_migrator IN SCHEMA public
+  GRANT USAGE, SELECT ON SEQUENCES TO bls_runtime;
 \q
 ```
+
+The SQL above is for a **new empty database**. For an existing database, do not run it blindly: inspect existing object ownership and permissions on a sanitized clone first. The application runtime role must not own the database, schema, tables or custody history.
 
 ### 3.2 Frontend Build
 
@@ -184,18 +225,20 @@ cp ../.env.example .env
 # Edit .env with production values
 ```
 
-Ensure `DATABASE_URL` in `.env` points to the local PostgreSQL:
+Ensure the backend service environment uses the limited runtime identity:
 
 ```ini
-DATABASE_URL=postgresql+psycopg://lab_user:<strong-password>@localhost:5432/lab_txn
+DATABASE_URL=postgresql+psycopg://bls_runtime:<runtime-secret>@localhost:5432/lab_txn
 ```
 
 ### 3.4 Run Migrations
 
+Run migrations separately with the schema-owner identity. Do not put this URL in the FastAPI service environment:
+
 ```bash
 cd /opt/lab-receipt-system/backend
 source venv/bin/activate
-alembic upgrade head
+DATABASE_URL='postgresql+psycopg://bls_migrator:<migrator-secret>@localhost:5432/lab_txn' alembic -c alembic.ini upgrade head
 ```
 
 ### 3.5 Create Storage Directory
@@ -350,16 +393,19 @@ sudo cp /opt/lab-receipt-system/backend/.env /etc/lab-system/env
 sudo chmod 600 /etc/lab-system/env
 ```
 
-The `.env` file **must** include:
+The FastAPI service environment must contain only the runtime database URL and application settings. Do not copy the database bootstrap or migration secrets into the backend service environment.
 
 | Variable | Description | Example |
 |---|---|---|
-| `SECRET_KEY` | JWT signing key (generate with `secrets.token_hex(32)`) | `a1b2c3...` |
-| `DATABASE_URL` | PostgreSQL connection string | `postgresql+psycopg://user:pass@localhost:5432/lab_txn` |
+| `SECRET_KEY` | JWT signing key (generate with `secrets.token_hex(32)`) | protected 64-hex value |
+| `DATABASE_URL` | Limited application connection | `postgresql+psycopg://bls_runtime:…@localhost:5432/lab_txn` |
+| `REDIS_URL` | Authenticated private Valkey connection (required in production) | `redis://default:…@valkey:6379/0` |
 | `ALLOWED_ORIGINS` | Comma-separated allowed CORS origins | `https://lab.yourdomain.com` |
 | `DEBUG` | Must be `false` in production | `false` |
 | `LOG_LEVEL` | `INFO` or `WARNING` | `INFO` |
 | `STORAGE_ROOT` | Path to uploaded files directory | `storage` |
+
+The one-shot migration environment alone receives `DATABASE_URL=postgresql+psycopg://bls_migrator:…@…/lab_txn`. The PostgreSQL bootstrap secret is restricted to the database initialization/operator environment.
 
 ---
 
@@ -388,31 +434,21 @@ Restart:
 sudo systemctl restart postgresql
 ```
 
-### 6.2 Initialize Database Schema
+### 6.2 Apply Database Migrations
 
-The backend automatically runs `Base.metadata.create_all()` on startup via `start.sh`. No manual migration step is needed for the initial deployment.
-
-To initialize manually (e.g. before starting the service):
+Production and staging must use Alembic migrations; `Base.metadata.create_all()` is disabled in these environments. Run migrations once from a designated operator shell after a verified backup, never from every application replica.
 
 ```bash
 cd /opt/lab-receipt-system/backend
 source venv/bin/activate
-python -c "from app.db.session import init_db; init_db()"
+alembic -c alembic.ini upgrade head
+alembic -c alembic.ini current
+alembic -c alembic.ini check
 ```
 
-### 6.3 Seed Initial Data
+### 6.3 Create the Initial Administrator
 
-```bash
-cd /opt/lab-receipt-system/backend
-source venv/bin/activate
-python -c "
-from app.db.session import SessionLocal
-from app.services.user import create_user
-db = SessionLocal()
-create_user(db, email='admin@example.com', password='<strong-password>', is_superuser=True)
-db.close()
-"
-```
+Use the one-time audited bootstrap CLI described in section 2.5. Do not call undocumented `create_user` functions or insert plaintext credentials into scripts. The bootstrap command refuses to run if any administrator already exists.
 
 ---
 
@@ -641,6 +677,23 @@ The backend exposes `GET /api/health`. Monitor with any external uptime service.
 
 ---
 
+## Database role migration for existing data
+
+**Do not remove or recreate the PostgreSQL volume.** PostgreSQL's `/docker-entrypoint-initdb.d` scripts are skipped for an already initialized data directory. A pre-existing installation therefore will not automatically gain `bls_migrator` and `bls_runtime`.
+
+Before switching an existing installation:
+1. Stop application writes using the currently approved maintenance procedure.
+2. Take a full PostgreSQL backup and a separate copy of the attachment/storage volume; encrypt both and verify checksums.
+3. Restore the backup into an isolated, sanitized rehearsal database. Do not rehearse on the live database.
+4. Inspect owners of the database, schema, tables, sequences, views and functions. Plan a reviewed ownership transfer to `bls_migrator`; do not assume changing the database owner changes ownership of existing tables.
+5. Create `bls_migrator` and `bls_runtime` with independent secrets. Assign the database and application schema to `bls_migrator`. Grant the runtime role only the required DML rights on ordinary application tables and `SELECT, INSERT` on `sample_custody_events`.
+6. Run the new Alembic migration as `bls_migrator`; connect the application as `bls_runtime`. Confirm the app can register/read/update ordinary specimen records and can append/read custody events, while UPDATE, DELETE and TRUNCATE against custody events fail with PostgreSQL permission errors.
+7. Validate application startup, migration status, attachment access, audit history and restore. Only then schedule the reviewed production cutover with a rollback/restore plan.
+
+The migration rehearsal must preserve all existing specimen IDs, receipts, audit records and attachment bytes. Never invent individual specimens from aggregate historical transaction counts. If ownership or permission checks are unclear, stop and involve the database owner; do not use `docker compose down -v`, `DROP DATABASE`, or `TRUNCATE` as a workaround.
+
+---
+
 ## 11. Updating
 
 ### 11.1 Bare-Metal Update
@@ -740,3 +793,42 @@ docker image prune -f
 | 5432 | PostgreSQL | 127.0.0.1 (container) | Database (not exposed) |
 | 8000 | uvicorn | container internal | FastAPI backend (not exposed) |
 | 9100 | node_exporter | 127.0.0.1 | Metrics (optional) |
+
+
+## 13. BLS-Track two-site availability and disaster recovery
+
+The proposed target architecture is one central production site and one physically separate standby site within Iraqi jurisdiction, subject to written approval by the competent Iraqi service/data owner.
+
+### Database topology
+
+- Use one writable PostgreSQL primary at a time.
+- Use PostgreSQL physical streaming replication to a standby. For an inter-site link, asynchronous replication is normally the availability-preserving starting point; monitor replay lag and explicitly accept that failover may lose transactions not yet replicated.
+- Do not run two independently writable databases and do not treat the offline specimen queue as database replication.
+- Promote the standby only through a controlled failover procedure with fencing of the old primary to prevent split-brain writes.
+- Keep independent encrypted base backups and WAL archives. Replication is not a backup: accidental deletion or logical corruption can replicate.
+- Keep encryption keys separate from the backup storage and restrict access to named administrators.
+
+### Initial service objectives (proposed, not yet measured)
+
+| Measure | Initial target |
+|---|---:|
+| RPO for a declared site disaster | TBD — not approved; set after measured replication/restore tests |
+| RTO for central-site failover | TBD — not approved; resolve prior 60-minute vs 2-hour conflict |
+| Backup restore exercise | Monthly |
+| Full failover exercise | Quarterly |
+| Replication lag alert | Set from the approved RPO and measured standby replay behavior |
+| Backup age alert | 24 hours |
+
+No numerical RPO/RTO is approved or guaranteed. The prior 2-hour RTO proposal conflicts with a 60-minute value in `docs/BLS_TRACK_OPERATIONS.md`; both are withdrawn until the service owner approves one measured target. Backup/failover cadence and alert thresholds must also be approved against actual Iraqi site capacity. If replay lag exceeds the approved RPO, protection must be marked degraded; never claim zero data loss.
+
+### Controlled deployment and failover
+
+1. Confirm the latest backup and WAL archive are complete and verified.
+2. Confirm replication health and standby replay lag.
+3. Apply schema migrations once on the designated primary before rolling out application nodes.
+4. Keep standby application nodes in a non-writable/standby state until failover is declared.
+5. During failover, fence the old primary, promote the standby, verify database identity and schema version, then direct application traffic to the new primary.
+6. Rebuild the former primary as a replica; never reconnect it as an independent writer.
+7. Record approvals, timestamps, operators, data-loss estimate, and post-failover reconciliation in the audit record.
+
+No automatic failover is enabled by this repository alone. It requires infrastructure-level fencing, monitoring, replication, secure networking and rehearsed operator procedures.

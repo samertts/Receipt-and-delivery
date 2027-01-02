@@ -1,4 +1,4 @@
-# API Documentation - نظام إدارة الاستلام المختبري
+# BLS-Track API Reference and Legacy Compatibility - نظام تتبع العينات المختبرية
 
 Base URL: `/api`
 
@@ -12,25 +12,99 @@ Interactive docs: `/api/docs` (Swagger) | `/api/redoc` (ReDoc)
 
 يعيد بيانات المستخدم الحالي، الدور، الصلاحيات الفعلية، وجميع الأدوار المدعومة. يتطلب access token صالحًا.
 
-### POST /api/auth/refresh
+### POST /api/auth/login
 
-Authenticate user and receive JWT token.
+Authenticate using an individually provisioned account. There is no shared default username or password.
 
 **Request:**
 ```json
 {
-  "username": "admin",
-  "password": "Admin@123"
+  "username": "<configured-username>",
+  "password": "<securely-provisioned-password>"
 }
 ```
 
 **Response:**
-```json
-{
-  "access_token": "eyJhbGciOiJIUzI1NiIs...",
-  "token_type": "bearer"
-}
+
+- Browser clients receive Secure, HttpOnly session cookies; JavaScript does not receive or store JWT values.
+- Non-browser API clients receive a token response and must protect tokens in the client credential store.
+
+The initial administrator is created once through `backend/scripts/bootstrap_admin.py` using protected environment variables. Never place actual credentials in documentation, source control, screenshots, or issue comments.
+
+### POST /api/auth/refresh
+
+Refresh the browser session using the Secure, HttpOnly refresh cookie and the CSRF protection required by the endpoint. Browser JavaScript must not read, store, or send the refresh token value.
+
+### POST /api/auth/logout
+
+Revoke the current session and clear browser session cookies. Requires an authenticated session.
+
+### POST /api/auth/change-password
+
+Change the authenticated user's password. The request body is defined by the OpenAPI schema; never include real passwords in logs or example payloads.
+
+### MFA / المصادقة الثنائية
+
+| Method | Path | Purpose |
+|---|---|---|
+| POST | `/api/auth/mfa/enroll/start` | Start TOTP enrollment; returns a one-time QR image and manual setup key |
+| POST | `/api/auth/mfa/enroll/verify` | Verify enrollment code, enable MFA, rotate existing sessions, and show one-time recovery codes |
+| POST | `/api/auth/mfa/verify-login` | Complete a password-authenticated MFA challenge using a TOTP or one recovery code |
+| GET | `/api/auth/mfa/status` | Return whether MFA is enabled and required for the current role |
+
+TOTP uses RFC 6238 (six digits, 30-second period). The login challenge expires after five minutes and permits at most five failed attempts. TOTP time-step reuse is rejected. Recovery codes are one-time and stored only as password hashes. Administrators and supervisors are required to enroll before accessing protected operations in production/staging.
+
+Production and staging require an independent `MFA_ENCRYPTION_KEY`: Base64-encoded 32-byte key material, provisioned from the deployment secret manager. It must not be reused from `SECRET_KEY`, committed to source control, or stored in the database. Generate a key with:
+
+```bash
+python3 -c "import base64,secrets; print(base64.b64encode(secrets.token_bytes(32)).decode())"
 ```
+
+The current implementation does not yet provide factor reset, recovery-code regeneration, or a first-administrator break-glass workflow. MFA remains under security and operational validation and is not a production approval.
+
+---
+
+## BLS-Track specimen workflow API
+
+All endpoints in this section are mounted under `/api/bls`. They operate on individually registered laboratory specimens and their chain of custody, not on aggregate counts in legacy receipts.
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/specimen-types` | List active specimen types |
+| POST | `/specimen-types` | Create a specimen type |
+| PATCH | `/specimen-types/{type_id}/status` | Change specimen-type status |
+| POST | `/specimens` | Register an individual specimen |
+| GET | `/specimens` | Search/list specimens within the user's authorized organization scope |
+| GET | `/specimens/by-barcode/{barcode_value}` | Resolve a specimen by barcode |
+| GET | `/specimens/{specimen_id}` | Read specimen details and custody history |
+| GET | `/specimens/{specimen_id}/label.pdf` | Generate specimen label PDF |
+| GET | `/routes` | List configured specimen routes |
+| POST | `/routes` | Create a specimen route |
+| POST | `/routes/{route_id}/deactivate` | Deactivate a route |
+| POST | `/shipments` | Create a shipment for a permitted route |
+| GET | `/shipments` | List shipments visible to the current organization |
+| POST | `/shipments/{shipment_id}/receive` | Record receipt of a shipment |
+| POST | `/specimens/{specimen_id}/decision` | Record an authorized laboratory decision |
+| POST | `/specimens/{specimen_id}/recover` | Record recovery of a missing specimen |
+| GET | `/reports/summary` | Read specimen and shipment summary metrics |
+| GET | `/form-templates` | List versioned form templates |
+| POST | `/form-templates` | Create a form-template draft |
+| POST | `/form-templates/{template_id}/publish` | Publish an approved template version |
+| POST | `/form-templates/{template_id}/retire` | Retire a template version |
+| GET | `/form-submissions` | List authorized form submissions |
+| POST | `/form-submissions` | Submit a form against a template version |
+
+The full request/response schemas, validation constraints and authorization dependencies are published by the running service at `/api/openapi.json` and `/api/docs`. Do not infer a clinical acceptance rule from a schema or metadata field: specimen handling and final acceptance/rejection remain under the responsible laboratory's approved procedures.
+
+**Offline boundary:** the current PWA queue supports offline specimen registration only. Shipment dispatch/receipt and form submission require a live server connection. Do not use legacy `/api/sync` endpoints as a substitute for the BLS specimen queue.
+
+**Privacy:** QR labels carry opaque identifiers and barcode values carry a specimen reference. Do not place patient name, national ID, phone, address, diagnosis, or other direct identifiers in labels or free-form specimen metadata.
+
+---
+
+## Legacy transaction compatibility API
+
+The following transaction endpoints preserve the earlier receipt/count workflow for historical compatibility. They are not the current BLS individual-specimen workflow. Do not create new live specimen custody records through aggregate transaction items.
 
 ---
 
@@ -223,7 +297,9 @@ Delete transaction (admin only).
 
 ---
 
-## Users
+## Legacy user administration API
+
+The following endpoints belong to the earlier compatibility API. Current BLS authentication and authorization must be verified against the live OpenAPI specification.
 
 ### GET /api/users
 

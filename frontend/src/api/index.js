@@ -1,51 +1,34 @@
 import client from './client'
-
-export const authApi = {
-  login: (data) => client.post('/auth/login', data),
-  me: () => client.get('/auth/me'),
-  refresh: (data) => client.post('/auth/refresh', data),
-  logout: () => client.post('/auth/logout'),
-  changePassword: (data) => client.post('/auth/change-password', data),
+export const authApi={login:d=>client.post('/auth/login',d),verifyMfaLogin:d=>client.post('/auth/mfa/verify-login',d),me:()=>client.get('/auth/me'),refresh:d=>client.post('/auth/refresh',d),logout:()=>client.post('/auth/logout'),changePassword:d=>client.post('/auth/change-password',d),mfaStatus:()=>client.get('/auth/mfa/status'),mfaEnrollStart:d=>client.post('/auth/mfa/enroll/start',d),mfaEnrollVerify:d=>client.post('/auth/mfa/enroll/verify',d),mfaRotateRecoveryCodes:d=>client.post('/auth/mfa/recovery-codes/rotate',d)}
+export const transactionsApi={list:p=>client.get('/transactions',{params:p}),get:id=>client.get(`/transactions/${id}`),create:d=>client.post('/transactions',d),update:(id,d)=>client.put(`/transactions/${id}`,d),delete:id=>client.delete(`/transactions/${id}`)}
+export const usersApi={list:p=>client.get('/users',{params:p}),get:id=>client.get(`/users/${id}`),create:d=>client.post('/users',d),update:(id,d)=>client.put(`/users/${id}`,d),delete:id=>client.delete(`/users/${id}`)}
+export const organizationsApi={list:p=>client.get('/organizations',{params:p}),get:id=>client.get(`/organizations/${id}`),create:d=>client.post('/organizations',d),update:(id,d)=>client.put(`/organizations/${id}`,d),delete:id=>client.delete(`/organizations/${id}`)}
+export const blsApi={
+ specimenTypes:()=>client.get('/bls/specimen-types'),
+ createSpecimenType:d=>client.post('/bls/specimen-types',d),
+ updateSpecimenTypeStatus:(id,d)=>client.patch(`/bls/specimen-types/${id}/status`,d),
+ specimens:p=>client.get('/bls/specimens',{params:p||{}}),
+ specimen:id=>client.get(`/bls/specimens/${id}`),
+ specimenByBarcode:t=>client.get(`/bls/specimens/by-barcode/${encodeURIComponent(t)}`),
+ specimenLabel:id=>client.get(`/bls/specimens/${id}/label.pdf`,{responseType:'blob'}),
+ createSpecimen:d=>client.post('/bls/specimens',d),
+ shipments:p=>client.get('/bls/shipments',{params:p||{}}),
+ createShipment:d=>client.post('/bls/shipments',d),
+ receiveShipment:(id,d)=>client.post(`/bls/shipments/${id}/receive`,d),
+ decideSpecimen:(id,d)=>client.post(`/bls/specimens/${id}/decision`,d),
+ recoverSpecimen:(id,d)=>client.post(`/bls/specimens/${id}/recover`,d),
+ routes:()=>client.get('/bls/routes'),
+ reportSummary:p=>client.get('/bls/reports/summary',{params:p||{}}),
+ createRoute:d=>client.post('/bls/routes',d),
+ deactivateRoute:id=>client.post(`/bls/routes/${id}/deactivate`),
+ formTemplates:p=>client.get('/bls/form-templates',{params:p||{}}),
+ createFormTemplate:d=>client.post('/bls/form-templates',d),
+ publishFormTemplate:id=>client.post(`/bls/form-templates/${id}/publish`),
+ retireFormTemplate:id=>client.post(`/bls/form-templates/${id}/retire`),
+ formSubmissions:p=>client.get('/bls/form-submissions',{params:p||{}}),
+ submitForm:d=>client.post('/bls/form-submissions',d)
 }
-
-export const transactionsApi = {
-  list: (params) => client.get('/transactions', { params }),
-  get: (id) => client.get(`/transactions/${id}`),
-  create: (data) => client.post('/transactions', data),
-  update: (id, data) => client.put(`/transactions/${id}`, data),
-  delete: (id) => client.delete(`/transactions/${id}`),
-}
-
-export const usersApi = {
-  list: (params) => client.get('/users', { params }),
-  get: (id) => client.get(`/users/${id}`),
-  create: (data) => client.post('/users', data),
-  update: (id, data) => client.put(`/users/${id}`, data),
-  delete: (id) => client.delete(`/users/${id}`),
-}
-
-export const organizationsApi = {
-  list: (params) => client.get('/organizations', { params }),
-  get: (id) => client.get(`/organizations/${id}`),
-  create: (data) => client.post('/organizations', data),
-  update: (id, data) => client.put(`/organizations/${id}`, data),
-  delete: (id) => client.delete(`/organizations/${id}`),
-}
-
-export const auditLogsApi = {
-  list: (params) => client.get('/audit-logs', { params }),
-}
-
-export const dashboardApi = {
-  summary: (params = {}) => client.get('/dashboard/summary', { params }),
-}
-
-export const reportsApi = {
-  summary: (params = {}) => client.get('/reports/summary', { params }),
-  exportExcel: (params = {}) => client.get('/reports/transactions.xlsx', { params, responseType: 'blob' }),
-  exportPdf: (params = {}) => client.get('/reports/transactions.pdf', { params, responseType: 'blob' }),
-}
-
-export const healthApi = {
-  check: () => client.get('/health'),
-}
+export const auditLogsApi={list:p=>client.get('/audit-logs',{params:p})}
+export const dashboardApi={summary:p=>client.get('/dashboard/summary',{params:p||{}})}
+export const reportsApi={summary:p=>client.get('/reports/summary',{params:p||{}}),exportExcel:p=>client.get('/reports/transactions.xlsx',{params:p,responseType:'blob'}),exportPdf:p=>client.get('/reports/transactions.pdf',{params:p,responseType:'blob'})}
+export const healthApi={check:()=>client.get('/health')}

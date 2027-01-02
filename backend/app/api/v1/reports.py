@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from datetime import date, datetime, time, timedelta, timezone
 from io import BytesIO
 from pathlib import Path
@@ -15,7 +16,7 @@ from reportlab.lib.pagesizes import A4, landscape
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
 from reportlab.pdfbase import pdfmetrics
-from reportlab.pdfbase.ttfonts import TTFont
+from reportlab.pdfbase.ttfonts import TTFError, TTFont
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 from sqlalchemy import func
 from sqlalchemy.orm import Session
@@ -29,6 +30,7 @@ from app.models.user import User
 from app.schemas.transaction import TransactionResponse
 
 router = APIRouter(prefix="/reports", tags=["التقارير"])
+logger = logging.getLogger(__name__)
 
 _STATUS_LABELS = {
     "approved": "معتمدة",
@@ -240,8 +242,8 @@ def _register_pdf_font() -> str:
         try:
             pdfmetrics.registerFont(TTFont("DejaVuSans", str(font_path)))
             _PDF_FONT = "DejaVuSans"
-        except Exception:
-            pass
+        except (OSError, ValueError, TTFError) as exc:
+            logger.warning("Unable to register DejaVu PDF font; falling back to Helvetica: %s", exc)
     return _PDF_FONT
 
 

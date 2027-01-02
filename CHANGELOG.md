@@ -1,3 +1,14 @@
+# [Unreleased] - 2026-12-24
+
+## Security and maintenance
+- Upgrade FastAPI to 0.168.4 and SQLAlchemy to 2.0.59 while retaining the supported SQLAlchemy 2.0 maintenance line.
+- Upgrade PyJWT to 2.15.1 and remove the resolved PYSEC-2026-4140 CI suppression.
+- Upgrade cryptography to 51.0.1 for backend and desktop dependency sets.
+- Upgrade the PostgreSQL 16 container to 16.16.
+- Add weekly Dependabot coverage for Python, npm, Docker, and GitHub Actions updates.
+- Make MFA encryption-key rotation and its immutable audit event commit in the same database transaction; add rollback tests for audit failures.
+- Keep the Pillow ImageMath advisory as a documented temporary exception until a fixed stable release is available.
+
 # Changelog - نظام إدارة الاستلام المختبري
 
 جميع التغييرات المهمة على المشروع سيتم توثيقها في هذا الملف.
@@ -275,7 +286,7 @@ v1.1.0
 
 ## Notes
 
-* Default Credentials: admin / Admin@123
+* Historical v1.0.0 shared default credentials were shipped in the original desktop release; deprecated and must not be used for production. No shared default credentials are supported by the current BLS-Track branch.
 * Desktop Application Works Fully Offline
 * Web Platform Requires PostgreSQL
 * This version represents the initial production baseline

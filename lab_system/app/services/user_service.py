@@ -1,7 +1,4 @@
-import logging
 import os
-import secrets
-import string
 from datetime import datetime, timedelta
 
 from lab_system.app.auth.permissions import with_permission
@@ -10,17 +7,18 @@ from lab_system.app.database import db as _db
 from lab_system.app.utils.errors import AuthenticationError, ValidationError
 from lab_system.app.utils.validators import validate_password
 
-logger = logging.getLogger(__name__)
-
-
-_ADMIN_PASSWORD_CHARS = string.ascii_letters + string.digits + "!@#$%^&*"
-
 
 def _generate_admin_password() -> str:
-    env_pw = os.environ.get("LAB_ADMIN_PASSWORD")
-    if env_pw:
-        return env_pw
-    return "".join(secrets.choice(_ADMIN_PASSWORD_CHARS) for _ in range(16))
+    """Require an operator-provided bootstrap secret; never create an undisclosed password."""
+    env_pw = os.environ.get("LAB_ADMIN_PASSWORD", "")
+    if not env_pw:
+        raise ValidationError(
+            "يجب تعيين LAB_ADMIN_PASSWORD من المشغل قبل إنشاء أول مدير؛ لا تُنشأ كلمة مرور مجهولة"
+        )
+    password_error = validate_password(env_pw)
+    if password_error:
+        raise ValidationError(password_error)
+    return env_pw
 
 
 def seed_default_users():
@@ -28,7 +26,6 @@ def seed_default_users():
     admin_password = ""
     with _db.get_conn() as conn:
         if conn.execute("SELECT COUNT(*) c FROM users").fetchone()["c"] == 0:
-            now = datetime.now().isoformat(timespec="microseconds")
             admin_password = _generate_admin_password()
             conn.execute(
                 "INSERT INTO users(full_name,username,password_hash,role,status,password_changed_at) VALUES(?,?,?,?,?,?)",
@@ -38,7 +35,7 @@ def seed_default_users():
                     hash_password(admin_password),
                     "Admin",
                     "Active",
-                    now,
+                    "",
                 ),
             )
             created = True
@@ -48,7 +45,6 @@ def seed_default_users():
         log_action(
             None, "admin_seeded", "Default admin account created on first startup"
         )
-        logger.debug(f"Admin password generated: {admin_password}")
     return created
 
 

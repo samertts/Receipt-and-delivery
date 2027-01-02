@@ -42,9 +42,7 @@ class TransactionCreate(BaseModel):
     transaction_date: str = Field(..., max_length=30)
     notes: str = Field(default="", max_length=2000)
     transport_info: str = Field(default="", max_length=255)
-    status: str = Field(
-        default="draft", pattern="^(draft|approved|rejected|archived|cancelled)$"
-    )
+    status: str = Field(default="draft", pattern="^(draft|approved|rejected|archived|cancelled)$")
     items: list[TransactionItemCreate] = Field(..., min_length=1)
 
 
@@ -74,9 +72,7 @@ class TransactionUpdate(BaseModel):
     transaction_date: Optional[str] = Field(None, max_length=30)
     notes: Optional[str] = Field(None, max_length=2000)
     transport_info: Optional[str] = Field(None, max_length=255)
-    status: Optional[str] = Field(
-        None, pattern="^(draft|approved|rejected|archived|cancelled)$"
-    )
+    status: Optional[str] = Field(None, pattern="^(draft|approved|rejected|archived|cancelled)$")
     items: Optional[list[TransactionItemUpdate]] = None
 
 
@@ -131,6 +127,10 @@ class TransactionResponse(BaseModel):
 class OrganizationCreate(BaseModel):
     name: str = Field(..., min_length=1, max_length=255)
     code: str = Field(..., min_length=1, max_length=50)
+    org_type: str = Field(default="other", max_length=80)
+    facility_level: str = Field(default="other", max_length=40)
+    governorate: str = Field(default="بابل", max_length=80)
+    parent_organization_id: Optional[str] = None
     address: str = Field(default="", max_length=255)
     phone: str = Field(default="", max_length=50)
     email: str = Field(default="", max_length=150)
@@ -140,15 +140,25 @@ class OrganizationCreate(BaseModel):
 class OrganizationUpdate(BaseModel):
     name: Optional[str] = Field(None, min_length=1, max_length=255)
     code: Optional[str] = Field(None, min_length=1, max_length=50)
+    org_type: Optional[str] = Field(None, max_length=80)
+    facility_level: Optional[str] = Field(None, max_length=40)
+    governorate: Optional[str] = Field(None, max_length=80)
+    parent_organization_id: Optional[str] = None
     address: Optional[str] = Field(None, max_length=255)
     phone: Optional[str] = Field(None, max_length=50)
     email: Optional[str] = Field(None, max_length=150)
+    status: Optional[str] = Field(None, pattern="^(active|inactive)$")
 
 
 class OrganizationResponse(BaseModel):
     id: str
     name: str
     code: str
+    org_type: str = "other"
+    facility_level: str = "other"
+    governorate: str = ""
+    parent_organization_id: Optional[str] = None
+    status: str = "active"
     address: str
     phone: str
     email: str
