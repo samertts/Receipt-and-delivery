@@ -21,7 +21,6 @@ from reportlab.lib.utils import ImageReader
 from reportlab.pdfgen import canvas
 
 from app.api.deps import require_permission
-from app.core.audit import log_audit
 from app.core.exceptions import ConflictError, ForbiddenError, NotFoundError, ValidationError
 from app.db.session import get_db
 from app.domain.specimen_workflow import (
