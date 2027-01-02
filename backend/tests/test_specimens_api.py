@@ -1436,3 +1436,36 @@ def test_specimen_detail_barcode_label_and_routes_respect_tenant_scope(
         row["sender_organization_id"] != str(sender.id)
         for row in _unwrap(routes)
     )
+
+
+@pytest.mark.parametrize(
+    "patient_ref",
+    [
+        "PATIENT-JaneDoe",
+        "SITE-123456789012",
+        "LOCAL-JaneDoe1984",
+        "LOCAL-REF-A17F3C9D-82E6-1B10-95A7-C3D9E2B6A401",
+    ],
+)
+def test_specimen_schema_rejects_non_opaque_patient_references(patient_ref):
+    """Names and identifiers must not be smuggled through a human-readable prefix."""
+    from pydantic import ValidationError as PydanticValidationError
+
+    from app.schemas.specimens import SpecimenCreate
+
+    valid_payload = {
+        "specimen_type_id": "00000000-0000-4000-8000-000000000001",
+        "origin_organization_id": "00000000-0000-4000-8000-000000000002",
+        "patient_ref": patient_ref,
+        "order_ref": "SYNTHETIC-ORDER-001",
+        "program_code": "PHC",
+        "collected_at": datetime.now(timezone.utc).isoformat(),
+        "collected_by": "SYNTHETIC-COLLECTOR",
+        "priority": "routine",
+        "metadata": {},
+        "origin_device_id": "SYNTHETIC-DEVICE",
+        "idempotency_key": "synthetic-reference-regression-001",
+    }
+
+    with pytest.raises(PydanticValidationError):
+        SpecimenCreate.model_validate(valid_payload)
